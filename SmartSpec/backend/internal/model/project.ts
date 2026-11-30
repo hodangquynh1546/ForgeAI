@@ -1,4 +1,5 @@
 import { attachProjectHooks } from "../hooks/design-changed";
+import { attachCoreProjectHooks } from "../hooks/core-changed";
 import { InferSchemaType, model, Schema } from "mongoose";
 
 // Định nghĩa schema lịch sử thành viên
@@ -133,4 +134,5 @@ projectSchema.index({ "work_link.project_id": 1 }, { sparse: true });
 // Kiểu dữ liệu cho project
 type ProjectSchemaInferType = InferSchemaType<typeof projectSchema>;
 attachProjectHooks(projectSchema); // tạo/đổi tên/đổi thành viên → đồng bộ WorkHub ngay
+attachCoreProjectHooks(projectSchema); // Lõi sở hữu dự án: sự kiện một chiều sang module Công việc
 export default model<ProjectSchemaInferType>("projects", projectSchema);

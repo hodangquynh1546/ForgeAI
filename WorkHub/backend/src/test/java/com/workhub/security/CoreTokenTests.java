@@ -6,17 +6,13 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import java.nio.charset.StandardCharsets;
-import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
 
-import javax.crypto.spec.SecretKeySpec;
-
 import com.jayway.jsonpath.JsonPath;
-import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import org.junit.jupiter.api.Test;
 
+import com.workhub.support.CoreTokens;
 import com.workhub.support.TestApi;
 import com.workhub.user.UserRepository;
 
@@ -24,11 +20,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
-import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
-import org.springframework.security.oauth2.jwt.JwsHeader;
-import org.springframework.security.oauth2.jwt.JwtClaimsSet;
-import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
-import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 
 /** The shared login: tokens issued by ForgeAI Core are accepted and mapped onto this module's users. */
@@ -36,8 +27,7 @@ import org.springframework.test.web.servlet.MockMvc;
 @AutoConfigureMockMvc
 class CoreTokenTests {
 
-	/** Same value as workhub.core.jwt-secret in the surefire configuration (pom.xml). */
-	static final String CORE_SECRET = "test-only-core-secret-not-for-use-0123456789";
+	static final String CORE_SECRET = CoreTokens.SECRET;
 
 	@Autowired
 	private MockMvc mockMvc;
@@ -46,21 +36,11 @@ class CoreTokenTests {
 	private UserRepository users;
 
 	static String coreToken(String secret, Map<String, Object> extra) {
-		var key = new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256");
-		var encoder = new NimbusJwtEncoder(new ImmutableSecret<>(key));
-		Instant now = Instant.now();
-		JwtClaimsSet.Builder claims = JwtClaimsSet.builder()
-			.issuer("forgeai-core")
-			.issuedAt(now)
-			.expiresAt(now.plusSeconds(900))
-			.claim("typ", "access");
-		extra.forEach(claims::claim);
-		return encoder.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims.build()))
-			.getTokenValue();
+		return CoreTokens.token(secret, extra);
 	}
 
 	static String coreToken(String coreId, String email, String name) {
-		return coreToken(CORE_SECRET, Map.of("sub", coreId, "email", email, "name", name));
+		return CoreTokens.token(coreId, email, name);
 	}
 
 	private static String coreId() {

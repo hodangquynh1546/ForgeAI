@@ -13,6 +13,8 @@ public interface ProjectMemberRepository extends JpaRepository<ProjectMember, UU
 
 	List<ProjectMember> findAllByProjectIdAndUserId(UUID projectId, UUID userId);
 
+	List<ProjectMember> findAllByProjectId(UUID projectId);
+
 	boolean existsByProjectIdAndUserId(UUID projectId, UUID userId);
 
 	List<ProjectMember> findAllByProjectIdAndRole(UUID projectId, ProjectRole role);

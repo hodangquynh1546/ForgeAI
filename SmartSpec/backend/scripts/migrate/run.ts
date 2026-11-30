@@ -10,9 +10,13 @@
  *   --snapshot file.json   đọc ảnh chụp đã lưu thay vì nối CSDL (đối soát lại, chạy offline)
  *   --save-snapshot        lưu snapshot.json cạnh báo cáo (KHÔNG chứa hash mật khẩu)
  *   --reconcile            in danh sách sai khác giữa hai bên (sau khi gộp phải rỗng)
+ *   --apply --i-have-a-backup   THỰC HIỆN kế hoạch (Lõi ghi Mongo; Công việc qua /api/integrations/core/events,
+ *                          cần WORK_API_URL + INTEGRATION_KEY), rồi đọc lại và đối soát. Ghi nhật ký apply-journal.jsonl.
+ *                          Dừng khi còn xung đột, trừ khi thêm --accept-conflicts.
  *
  * Kết quả: <out>/plan.json (máy đọc), <out>/report.md (người đọc). Mã thoát 0; 2 khi có xung đột cần xử lý tay.
  */
+import "dotenv/config";
 import fs from "fs";
 import path from "path";
 import { buildPlan, reconcile, renderReport, Snapshot } from "./plan";
@@ -65,6 +69,27 @@ async function main() {
 
   console.log(JSON.stringify(plan.stats, null, 2));
   console.log(`→ ${path.join(out, "report.md")}`);
+
+  if (flag("apply")) {
+    if (from) { console.error("--apply cần nối CSDL thật (không dùng --snapshot)"); process.exit(64); }
+    if (!flag("i-have-a-backup")) { console.error("--apply ghi dữ liệu: sao lưu cả hai CSDL rồi thêm --i-have-a-backup"); process.exit(64); }
+    if (plan.conflicts.length && !flag("accept-conflicts")) { console.error(`Còn ${plan.conflicts.length} xung đột (report.md). Xử lý tay hoặc thêm --accept-conflicts.`); process.exit(2); }
+    const { applyPlan, connectCore, disconnectCore, writeTemporaryPasswords } = await import("./apply");
+    const journal = path.join(out, "apply-journal.jsonl");
+    await connectCore(arg("mongo") ?? process.env.MONGO_URI!);
+    try {
+      const r = await applyPlan(plan, snapshot, (e) => fs.appendFileSync(journal, JSON.stringify(e) + "\n"));
+      writeTemporaryPasswords(out, r.temporary);
+      console.log(`Đã ghi ${r.coreWrites} thay đổi ở Lõi; ${r.workFailures} lỗi phía Công việc (xem ${journal}).`);
+    } finally {
+      await disconnectCore();
+    }
+    const after = await readSnapshot({ mongo: arg("mongo") ?? process.env.MONGO_URI!, pg: arg("pg") ?? process.env.WORK_DB_URL!, bridgeDb: arg("bridge-db") });
+    const issues = reconcile(after);
+    fs.writeFileSync(path.join(out, "reconcile-after.json"), JSON.stringify(issues, null, 2));
+    console.log(issues.length ? `Đối soát sau khi gộp: ${issues.length} sai khác (reconcile-after.json)` : "Đối soát sau khi gộp: khớp");
+    process.exit(issues.length ? 3 : 0);
+  }
   process.exit(plan.conflicts.length ? 2 : 0);
 }
 

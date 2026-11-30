@@ -807,7 +807,7 @@ export class SyncEngine {
       try { mine = await this.wh.call(decrypt(u.token_enc, this.cfg.secret), "GET", "/api/me/projects"); } catch { continue; }
       for (const p of mine) {
         if (!p.mine || p.status === "ARCHIVED" || this.store.projectByWorkhubId(p.id) || this.provisioning > 0) continue;
-        const r = await this.ss("/api/integrations/workhub/project-upsert", { create: true, ownerSsUserId: u.ss_user_id, name: p.name, description: p.description ?? "" });
+        const r = await this.ss("/api/integrations/workhub/project-upsert", { create: true, ownerSsUserId: u.ss_user_id, name: p.name, description: p.description ?? "", whProjectId: p.id });
         if (!r.ssProjectId) continue;
         this.store.saveProject({
           ss_project_id: r.ssProjectId, owner_ss_user_id: u.ss_user_id, wh_workspace_id: p.workspaceId, wh_team_id: p.teamId,

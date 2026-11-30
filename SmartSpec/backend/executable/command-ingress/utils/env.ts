@@ -25,6 +25,9 @@ const env = cleanEnv(process.env, {
   // = INTEGRATION_WEBHOOK_SECRET bên WorkHub). Trống = không báo khoá tài khoản/thu hồi phiên sang Công việc.
   WORK_API_URL: str({ default: 'http://localhost:8080' }),
   INTEGRATION_KEY: str({ default: '' }),
+  // Sự kiện một chiều Lõi → Công việc (người dùng, dự án, thành viên). Bật sau khi tắt ForgeBridge (sprint 6) hoặc trên
+  // môi trường thử: hai đường cùng chạy sẽ cùng tạo dự án.
+  CORE_EVENTS_ENABLED: bool({ default: false }),
 });
 
 export default env;

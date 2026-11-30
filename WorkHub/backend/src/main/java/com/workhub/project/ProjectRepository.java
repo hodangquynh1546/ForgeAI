@@ -10,6 +10,8 @@ import org.springframework.data.repository.query.Param;
 
 public interface ProjectRepository extends JpaRepository<Project, UUID> {
 
+	java.util.Optional<Project> findByCoreProjectId(String coreProjectId);
+
 	/** Projects with member count and the user's project and team roles; visibility is filtered by the caller. */
 	String ROWS = """
 			select new com.workhub.project.ProjectRow(p.id, p.workspaceId, p.teamId, t.name, p.projectKey, p.name,

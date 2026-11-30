@@ -23,6 +23,17 @@ npx ts-node --transpile-only scripts/migrate/run.ts \
 Kết quả trong `migrate-out/` (đã git-ignore): `report.md` (người đọc), `plan.json`, `reconcile.json`,
 `snapshot.json` (không chứa hash mật khẩu; dùng lại bằng `--snapshot`). Mã thoát 2 = còn xung đột cần xử lý tay.
 
+## Thực thi (sprint 5 trên bản sao, sprint 6 thật)
+
+```sh
+# 1. sao lưu: mongodump + pg_dump (WorkHub/scripts/backup.sh); 2. dừng ForgeBridge; 3. chạy:
+WORK_API_URL=http://localhost:8080 INTEGRATION_KEY=<INTEGRATION_WEBHOOK_SECRET của WorkHub> npx ts-node --transpile-only scripts/migrate/run.ts --mongo … --pg … --bridge-db … --out ./migrate-out   --apply --i-have-a-backup
+```
+
+Dừng ngay nếu còn xung đột (trừ khi `--accept-conflicts`). Sau khi ghi, script đọc lại cả hai CSDL và đối soát
+(`reconcile-after.json`, mã thoát 3 nếu còn lệch). Chạy lại an toàn: kế hoạch được lập lại từ trạng thái hiện tại.
+Mật khẩu tạm cho tài khoản không mang được mật khẩu: `temporary-passwords.csv` (gửi rồi xoá).
+
 ## Luật gộp (`plan.ts`, có test)
 
 - **Người dùng** khớp theo email (không phân biệt hoa thường). Có ở cả hai → liên kết (`core_id`); mật khẩu bên Công

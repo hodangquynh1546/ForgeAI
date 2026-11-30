@@ -7,6 +7,8 @@ import Usecase from "../../../../../internal/model/usecase";
 import Testcase from "../../../../../internal/model/testcase";
 import ApiKey from "../../../../../internal/model/api_key";
 import LogModel from "../../../../../internal/model/log";
+import CoreOutbox from "../../../../../internal/model/core_outbox";
+import { enqueueEverything, eventsEnabled } from "../../core/events";
 import { requireAuthorizedUser, requireRole } from "../../../middlewares/auth";
 import env from "../../../utils/env";
 
@@ -43,6 +45,20 @@ export default function initAdminRoute(): express.Router {
       mongo: mongoose.connection.readyState === 1 ? "connected" : "disconnected",
       mode: env.DEV ? "development" : "production", workhubIntegration: env.WORKHUB_ENABLED,
     } });
+  }));
+
+  // Sự kiện Lõi → Công việc: trạng thái hàng đợi và đồng bộ lại toàn bộ (sau khi gộp dữ liệu).
+  router.get("/core-events", wrap(async (_req, res) => {
+    const [pending, failing, sentLastDay] = await Promise.all([
+      CoreOutbox.countDocuments({ pending: true }), CoreOutbox.countDocuments({ pending: true, attempts: { $gt: 0 } }),
+      CoreOutbox.countDocuments({ pending: false, sent_at: { $gte: new Date(Date.now() - 86_400_000) } }),
+    ]);
+    const errors = await CoreOutbox.find({ pending: true, attempts: { $gt: 0 } }).sort({ attempts: -1 }).limit(20).lean();
+    res.json({ success: true, data: { enabled: eventsEnabled(), pending, failing, sentLastDay, errors } });
+  }));
+  router.post("/core-events/resync", wrap(async (_req, res) => {
+    if (!eventsEnabled()) return void res.status(409).json({ success: false, code: "CORE_EVENTS_DISABLED", message: "Chưa bật CORE_EVENTS_ENABLED / INTEGRATION_KEY" });
+    res.json({ success: true, data: await enqueueEverything() });
   }));
 
   router.get("/system/logs", wrap(async (req, res) => {

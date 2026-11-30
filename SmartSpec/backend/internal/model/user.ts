@@ -1,5 +1,6 @@
 import { toInteger } from "lodash";
 import { InferSchemaType, model, Schema } from "mongoose";
+import { attachCoreUserHooks } from "../hooks/core-changed";
 
 const userSchema = new Schema({
   email: { type: String, required: true, unique: true }, 
@@ -39,6 +40,8 @@ const userSchema = new Schema({
   created_at: { type: Date, default: Date.now }, // Ngày tạo tài khoản
   updated_at: { type: Date },
 });
+
+attachCoreUserHooks(userSchema); // email/tên/khoá đổi → sự kiện Lõi → Công việc
 
 type userSchemaInferType = InferSchemaType<typeof userSchema>;
 export default model<userSchemaInferType>("users", userSchema);
