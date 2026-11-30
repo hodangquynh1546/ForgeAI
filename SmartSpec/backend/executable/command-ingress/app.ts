@@ -6,6 +6,7 @@ import appLogger from "../../lib/logger";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import path from "path";
 import express from "express";
+import mongoose from "mongoose";
 import env from "./utils/env";
 import logger from "./middlewares/logger";
 import morgan from "morgan";
@@ -204,6 +205,12 @@ const createHttpServer = (redisClient: any) => {
 
   const testcaseService = new TestcaseService();
   const testcaseController = new TestcaseController();
+  // Health check cho cổng chung, staging và giám sát: chỉ báo "ok" khi MongoDB đang kết nối.
+  app.get("/api/health", (_req, res) => {
+    const mongoUp = mongoose.connection.readyState === 1;
+    res.status(mongoUp ? 200 : 503).json({ status: mongoUp ? "ok" : "degraded", mongo: mongoUp, uptime: Math.round(process.uptime()) });
+  });
+
   // Setup route
 
   app.use(

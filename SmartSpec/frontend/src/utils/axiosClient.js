@@ -1,6 +1,6 @@
 import axios from "axios";
 
-const backendBaseURL = import.meta.env.VITE_BACKEND_URL || "http://localhost:8000";
+const backendBaseURL = (import.meta.env.VITE_BACKEND_URL ?? "http://localhost:8000");
 
 // Tạo instance riêng
 const axiosClient = axios.create({

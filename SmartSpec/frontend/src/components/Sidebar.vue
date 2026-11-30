@@ -225,7 +225,7 @@ export default {
       }
 
       const cleanUrl = avatarUrl.startsWith('/') ? avatarUrl : `/${avatarUrl}`
-      const baseUrl = import.meta.env.VITE_BACKEND_URL || 'http://localhost:8000'
+      const baseUrl = (import.meta.env.VITE_BACKEND_URL ?? 'http://localhost:8000')
       const fullUrl = `${baseUrl}${cleanUrl}`
 
       console.log('🔗 Sidebar constructed avatar URL:', fullUrl)
