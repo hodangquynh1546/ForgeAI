@@ -1,3 +1,6 @@
 .DS_Store
 .forge-run/
 .playwright-mcp/
+
+# migration dry-run output (may contain e-mail addresses)
+migrate-out/

@@ -87,6 +87,18 @@ const projectSchema = new Schema({
   },
   // Thông tin phản chiếu từ WorkHub (sprint đang chạy...), do ForgeBridge cập nhật
   workhub: { type: Schema.Types.Mixed, default: null },
+  // Dự án tương ứng ở module Công việc (backend WorkHub): id/khoá/workspace/team. Lõi giữ liên kết này (trước chỉ nằm ở
+  // ForgeBridge); từ sprint 4 Lõi tự tạo dự án Công việc và ghi vào đây.
+  work_link: {
+    type: new Schema({
+      project_id: { type: String, required: true },
+      project_key: { type: String, default: null },
+      workspace_id: { type: String, default: null },
+      team_id: { type: String, default: null },
+      linked_at: { type: Date, default: Date.now },
+    }, { _id: false }),
+    default: null,
+  },
   owner_id: {
     type: Schema.Types.ObjectId,
     ref: 'users',
@@ -114,6 +126,9 @@ const projectSchema = new Schema({
 }, {
   timestamps: true
 });
+
+// tra dự án Lõi từ id dự án Công việc (liên kết dự án, thông báo, sự kiện)
+projectSchema.index({ "work_link.project_id": 1 }, { sparse: true });
 
 // Kiểu dữ liệu cho project
 type ProjectSchemaInferType = InferSchemaType<typeof projectSchema>;

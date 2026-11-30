@@ -41,6 +41,11 @@ export class BridgeClient {
     return this.call<{ url: string }>("POST", `/v1/users/${ssUserId}/sso`, { next });
   }
 
+  /** Mọi liên kết dự án SmartSpec ↔ WorkHub mà Bridge giữ (bản đồ cho Lõi và script gộp dữ liệu). */
+  projectLinks() {
+    return this.call<Array<{ ssProjectId: string; ownerSsUserId: string; whProjectId: string; whProjectKey: string; whWorkspaceId: string; whTeamId: string; archived: boolean; paused: boolean }>>("GET", "/v1/project-links");
+  }
+
   projectStatus(ssProjectId: string) {
     return this.call<any>("GET", `/v1/projects/${ssProjectId}`);
   }

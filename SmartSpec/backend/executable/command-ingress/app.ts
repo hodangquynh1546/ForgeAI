@@ -1,6 +1,7 @@
 import initImportRoute from "./features/import/adapter/route";
 import initAccessTokenRoute from "./features/access_token/adapter/route";
 import initAdminRoute from "./features/admin/adapter/route";
+import initWorkRoute from "./features/work/adapter/route";
 import initWorkhubRoute, { initWorkhubCallbackRoute } from "./features/workhub/adapter/route";
 import appLogger from "../../lib/logger";
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -233,6 +234,7 @@ const createHttpServer = (redisClient: any) => {
   app.use('/api/tokens', initAccessTokenRoute());
   app.use('/api/import', initImportRoute());
   app.use('/api/workhub', initWorkhubRoute());
+  app.use('/api/work', initWorkRoute());
   app.use('/api/integrations/workhub', initWorkhubCallbackRoute());
   app.use('/api/input', initInputHandleRoute(inputHandleController));
   app.use('/api/usecaseManagement', initUsecaseRoute(usecaseController));
