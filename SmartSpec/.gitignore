@@ -1,0 +1,22 @@
+coverage
+/backend/dist/
+**/.env
+**/.env.*
+!**/.env.example
+
+*.jpg
+
+*.mp3
+backend/executable/command-ingress/output/usecase_doc.json
+backend/executable/command-ingress/uploads_ocr/
+
+*.docx
+/backend/uploads/avatars
+/backend/uploads/avatars
+
+# Runtime artifacts
+/backend/debug_images/
+/backend/uploads_Audio/
+/backend/uploads/*
+!/backend/uploads/avatars/
+*.log
