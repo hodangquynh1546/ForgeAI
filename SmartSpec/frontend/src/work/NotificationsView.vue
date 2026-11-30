@@ -1,0 +1,145 @@
+<script setup>
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { wh } from './client'
+import { errorMessage } from './errors'
+import { useResource } from './useResource'
+import { onRealtime, startRealtime } from './realtime'
+import { timeAgo } from './chat/typing'
+import { smartspecProjectOf } from './projectMap'
+import './work.css'
+
+/**
+ * Thông báo của phân hệ Công việc (được giao việc, nhắc tên, họp, cảnh báo tiến độ) + cách nhận từng loại.
+ * Trang cấp ứng dụng (không thuộc một dự án). Gộp với thông báo của Đặc tả là việc của sprint 6.
+ */
+const router = useRouter()
+const NOTIFICATION_LABELS = {
+  ISSUE_ASSIGNED: { name: 'Được giao công việc', hint: 'Khi ai đó giao công việc cho bạn' },
+  ISSUE_STATUS_CHANGED: { name: 'Công việc đổi trạng thái', hint: 'Công việc bạn giao hoặc báo cáo được chuyển cột' },
+  ISSUE_COMMENTED: { name: 'Bình luận mới', hint: 'Có bình luận ở công việc bạn phụ trách hoặc báo cáo' },
+  MENTIONED: { name: 'Được nhắc đến', hint: 'Ai đó gõ @tên bạn trong bình luận hoặc trao đổi' },
+  INVITED_TO_TEAM: { name: 'Được thêm vào team', hint: 'Khi bạn được thêm vào một team' },
+  INVITED_TO_PROJECT: { name: 'Được thêm vào dự án', hint: 'Khi bạn được thêm vào một dự án' },
+  MEETING_INVITED: { name: 'Được mời họp', hint: 'Khi bạn được thêm vào danh sách tham dự' },
+  MEETING_CANCELLED: { name: 'Cuộc họp bị hủy', hint: 'Cuộc họp bạn tham dự bị hủy' },
+  MEETING_REMINDER: { name: 'Nhắc giờ họp', hint: 'Trước giờ họp theo thời gian nhắc đã đặt' },
+  SPRINT_STARTED: { name: 'Sprint bắt đầu', hint: 'Sprint của dự án bạn tham gia bắt đầu' },
+  SPRINT_COMPLETED: { name: 'Sprint kết thúc', hint: 'Sprint của dự án bạn tham gia kết thúc' },
+  TASK_BLOCKED: { name: 'Công việc bị chặn', hint: 'Việc bạn phụ trách, hoặc cả dự án nếu bạn là quản lý, bị đánh dấu Blocked' },
+  ALERT_OVERDUE: { name: 'Quá hạn', hint: 'Công việc đã quá hạn' },
+  ALERT_DUE_SOON: { name: 'Sắp đến hạn', hint: 'Công việc sắp đến hạn' },
+  ALERT_SPRINT_AT_RISK: { name: 'Sprint có nguy cơ', hint: 'Sprint còn ít ngày mà nhiều việc chưa xong (dành cho người điều hành)' },
+  ALERT_SCOPE_CHANGE: { name: 'Phạm vi sprint đổi', hint: 'Sprint thêm nhiều việc sau khi bắt đầu (dành cho người điều hành)' },
+  ALERT_OVERLOAD: { name: 'Quá tải', hint: 'Một thành viên đang giữ quá nhiều việc' },
+  ALERT_NO_PROGRESS: { name: 'Không có tiến triển', hint: 'Việc đang làm lâu không được cập nhật' },
+}
+
+const unreadOnly = ref(false)
+const size = ref(30)
+const { data, error, reload } = useResource(computed(() => `/api/notifications?size=${size.value}${unreadOnly.value ? '&unread=true' : ''}`))
+const prefs = useResource('/api/notification-preferences')
+const prefsError = ref(null)
+let off = null
+onMounted(() => {
+  startRealtime()
+  off = onRealtime('notification', reload)
+})
+onBeforeUnmount(() => off?.())
+
+const readAll = async () => {
+  await wh('/api/notifications/read-all', { method: 'POST' }).catch(() => {})
+  reload()
+}
+
+/**
+ * Liên kết trong thông báo là đường dẫn của WorkHub (/issues/<id>, /projects/<idWorkHub>/…). Đổi sang trang trong
+ * ứng dụng chung: cần id dự án SmartSpec tương ứng, tra qua liên kết ForgeBridge của các dự án của người dùng (một lần).
+ */
+async function open(n) {
+  wh(`/api/notifications/${n.id}/read`, { method: 'POST' }).then(reload).catch(() => {})
+  if (!n.link) return
+  const ss = n.projectId ? await smartspecProjectOf(n.projectId) : null
+  if (!ss) return
+  const issue = /^\/issues\/([^/?#]+)/.exec(n.link)
+  const inProject = /^\/projects\/[^/]+(\/.*)?$/.exec(n.link)
+  if (issue) router.push(`/project/${ss}/work/issues/${issue[1]}`)
+  else if (inProject) router.push(`/project/${ss}/work${inProject[1] ?? ''}`)
+  else router.push(`/project/${ss}/work`)
+}
+
+async function changePref(type, inApp, email) {
+  prefsError.value = null
+  try {
+    await wh('/api/notification-preferences', { method: 'PUT', body: { type, inApp, email } })
+    prefs.reload()
+  } catch (e) {
+    prefsError.value = errorMessage(e)
+  }
+}
+const group = (alert) => (prefs.data.value ?? []).filter((p) => p.alert === alert)
+</script>
+
+<template>
+  <div class="wk" style="padding: 20px var(--gutter); max-width: 1200px; margin: 0 auto">
+    <div class="wk-between">
+      <h2 style="font-size: 20px">Thông báo công việc</h2>
+      <router-link to="/dashboard" class="wk-muted wk-small">← Danh sách dự án</router-link>
+    </div>
+    <div class="wk-two">
+      <section class="wk-col">
+        <div class="wk-filters">
+          <span class="wk-segmented" role="group" aria-label="Lọc">
+            <button type="button" :class="{ on: !unreadOnly }" @click="unreadOnly = false">Tất cả</button>
+            <button type="button" :class="{ on: unreadOnly }" @click="unreadOnly = true">Chưa đọc{{ data && data.unread > 0 ? ` (${data.unread})` : '' }}</button>
+          </span>
+          <button v-if="data && data.unread > 0" type="button" class="wk-btn wk-btn-secondary wk-btn-small" @click="readAll">Đánh dấu đã đọc tất cả</button>
+        </div>
+        <p v-if="error" class="wk-error-line">{{ error }}</p>
+        <p v-if="!data && !error" class="wk-muted">Đang tải…</p>
+        <section v-if="data?.items.length === 0" class="wk-card wk-stack">
+          <h2>{{ unreadOnly ? 'Bạn đã đọc hết' : 'Chưa có thông báo nào' }}</h2>
+          <p class="wk-muted wk-prewrap">Thông báo xuất hiện khi bạn được giao việc, được nhắc đến, có cuộc họp sắp tới hoặc cảnh báo tiến độ.</p>
+        </section>
+        <button
+          v-for="n in data?.items ?? []"
+          :key="n.id"
+          type="button"
+          class="wk-card wk-stack"
+          :style="{ textAlign: 'left', cursor: n.link ? 'pointer' : 'default', gap: '3px', borderLeft: n.read ? '' : '3px solid var(--ink)', font: 'inherit', color: 'var(--text)' }"
+          @click="open(n)"
+        >
+          <span class="wk-row">
+            <strong>{{ n.title }}</strong>
+            <span v-if="n.alert" class="wk-badge">Cảnh báo</span>
+            <span v-if="!n.read" class="wk-badge">Mới</span>
+          </span>
+          <span v-if="n.body" class="wk-muted">{{ n.body }}</span>
+          <span class="wk-muted wk-small">{{ timeAgo(n.createdAt) }}</span>
+        </button>
+        <div v-if="data && data.total > data.items.length">
+          <button type="button" class="wk-btn wk-btn-secondary" @click="size += 30">Xem thêm ({{ data.items.length }}/{{ data.total }})</button>
+        </div>
+      </section>
+
+      <section class="wk-card wk-stack">
+        <h2>Cách nhận thông báo</h2>
+        <p class="wk-muted wk-small">Chọn từng loại có hiện trong ứng dụng, gửi email, cả hai hoặc không nhận.</p>
+        <p v-if="prefs.error.value || prefsError" class="wk-error-line">{{ prefs.error.value || prefsError }}</p>
+        <div v-for="alert in [false, true]" :key="String(alert)" class="wk-stack" style="gap: 4px">
+          <h3>{{ alert ? 'Cảnh báo tiến độ' : 'Hoạt động' }}</h3>
+          <table class="wk-table">
+            <thead><tr><th>Loại</th><th>Trong app</th><th>Email</th></tr></thead>
+            <tbody>
+              <tr v-for="p in group(alert)" :key="p.type">
+                <td><strong>{{ NOTIFICATION_LABELS[p.type]?.name ?? p.type }}</strong><div class="wk-muted wk-small">{{ NOTIFICATION_LABELS[p.type]?.hint }}</div></td>
+                <td><input type="checkbox" :checked="p.inApp" :aria-label="`${NOTIFICATION_LABELS[p.type]?.name}: trong app`" @change="changePref(p.type, $event.target.checked, p.email)" /></td>
+                <td><input type="checkbox" :checked="p.email" :aria-label="`${NOTIFICATION_LABELS[p.type]?.name}: email`" @change="changePref(p.type, p.inApp, $event.target.checked)" /></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+</template>

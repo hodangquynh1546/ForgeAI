@@ -56,10 +56,26 @@ function listen() {
 }
 
 /**
- * Mở WorkHub đã đăng nhập đúng tài khoản này (vé đăng nhập một lần), thay vì mở thẳng liên kết: trình duyệt có thể
- * đang giữ phiên WorkHub của tài khoản khác và sẽ báo "không tìm thấy dự án".
+ * Mở một liên kết WorkHub ngay trong ứng dụng chung (phân hệ Công việc, `src/work/`): liên kết tới công việc
+ * (`/issues/<id>`) mở trang chi tiết, còn lại mở mục Công việc của dự án đang xem. Ngoài trang dự án (không biết dự
+ * án SmartSpec nào) thì vẫn mở WorkHub ở tab mới bằng vé đăng nhập một lần.
  */
 export async function openWorkhub(url) {
+  const { default: router } = await import('@/router')
+  const ss = router.currentRoute.value.params.id
+  if (ss) {
+    const path = url ? new URL(url, window.location.origin).pathname : ''
+    const issue = /^\/issues\/([^/?#]+)/.exec(path)
+    return router.push(issue ? `/project/${ss}/work/issues/${issue[1]}` : `/project/${ss}/work`)
+  }
+  return openWorkhubTab(url)
+}
+
+/**
+ * Mở WorkHub ở tab mới, đã đăng nhập đúng tài khoản này (vé đăng nhập một lần), thay vì mở thẳng liên kết: trình
+ * duyệt có thể đang giữ phiên WorkHub của tài khoản khác và sẽ báo "không tìm thấy dự án".
+ */
+export async function openWorkhubTab(url) {
   const tab = window.open('', '_blank') // mở tab ngay trong lúc bấm để không bị chặn popup
   try {
     let next = '/workspaces'

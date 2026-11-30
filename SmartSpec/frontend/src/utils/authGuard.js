@@ -78,7 +78,8 @@ export const authGuard = (to, from, next) => {
   
   if (!isAuthenticated()) {
     console.log('❌ Not authenticated, redirecting to login')
-    next('/login')
+    // Đăng nhập xong quay lại đúng trang (ví dụ liên kết lời mời /invitations/:token)
+    next(to.fullPath && to.fullPath !== '/' ? { path: '/login', query: { next: to.fullPath } } : '/login')
     return
   }
   if (isAdmin()) {

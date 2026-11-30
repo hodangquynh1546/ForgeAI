@@ -198,7 +198,7 @@ onBeforeUnmount(() => {
           </div>
           <div class="summary-actions">
             <button class="ghost" type="button" @click="refreshNow"><span class="material-symbols-outlined">sync</span> Đối soát ngay</button>
-            <a v-if="projectState.workhub?.url" class="primary" :href="projectState.workhub.url" target="_blank" rel="noopener" @click.prevent="openWorkhub(projectState.workhub.url)">Mở WorkHub <span class="material-symbols-outlined">north_east</span></a>
+            <a v-if="projectState.workhub?.url" class="primary" :href="projectState.workhub.url" target="_blank" rel="noopener" @click.prevent="openWorkhub(projectState.workhub.url)">Mở Backlog <span class="material-symbols-outlined">view_list</span></a>
           </div>
         </div>
         <div class="bar" role="progressbar" :aria-valuenow="donePercent" aria-valuemin="0" aria-valuemax="100"><i :style="{ width: donePercent + '%' }" /></div>
