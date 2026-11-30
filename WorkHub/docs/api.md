@@ -2,7 +2,7 @@
 
 <!-- Sinh tự động bởi scripts/gen-api-docs.mjs từ các controller; đừng sửa tay. Chạy lại sau khi đổi controller. -->
 
-197 endpoint trong 25 controller. Mọi endpoint cần `Authorization: Bearer <access token>` trừ
+198 endpoint trong 26 controller. Mọi endpoint cần `Authorization: Bearer <access token>` trừ
 nhóm công khai (đánh dấu 🔓). Lỗi theo RFC 9457 (`application/problem+json`) với `code` ổn định; bảng mã lỗi tiếng Việt
 ở `frontend/src/api/errors.ts`. Quyền kiểm tra ở backend qua `AccessService`; người ngoài nhận 404 thay vì 403.
 
@@ -16,6 +16,7 @@ Qua cổng chung của ForgeAI các đường dẫn này có tiền tố `/wh` (
 - [BoardController](#boardcontroller) (`board`, 3)
 - [ChatController](#chatcontroller) (`chat`, 20)
 - [CoreEventsController](#coreeventscontroller) (`core`, 1)
+- [CoreQueryController](#corequerycontroller) (`core`, 1)
 - [RequirementChangeController](#requirementchangecontroller) (`core`, 1)
 - [DocumentController](#documentcontroller) (`document`, 22)
 - [ExportController](#exportcontroller) (`export`, 11)
@@ -116,6 +117,14 @@ Gói `com.workhub.core`.
 | Method | Đường dẫn | Tham số | Body | Trả về | Ghi chú |
 |---|---|---|---|---|---|
 | POST | `/api/integrations/core/events` |  | `CoreEvents.Batch` | `CoreEvents.Result` |  |
+
+## CoreQueryController
+
+Gói `com.workhub.core`.
+
+| Method | Đường dẫn | Tham số | Body | Trả về | Ghi chú |
+|---|---|---|---|---|---|
+| GET | `/api/integrations/core/projects/{coreProjectId}/usecase-issues` |  |  | `List<IssueResponse>` |  |
 
 ## RequirementChangeController
 

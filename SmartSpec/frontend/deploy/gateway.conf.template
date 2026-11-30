@@ -2,7 +2,6 @@
 #   /                → ứng dụng Vue (SPA)
 #   /api/, /socket.io/, /mcp/  → Lõi (backend SmartSpec, Node)
 #   /wh/api/, /wh/ws → module Công việc (backend WorkHub, Java); tiền tố /wh được bỏ trước khi chuyển tiếp
-#   /bridge/         → ForgeBridge (chỉ còn tới khi tắt ở sprint 6)
 # TLS kết thúc ở phía trước (Caddy/LB) và phải gửi X-Forwarded-Proto. Upstream lấy từ biến môi trường (envsubst).
 
 map $http_x_forwarded_proto $forwarded_proto {
@@ -70,10 +69,6 @@ server {
         proxy_pass http://${WORK_UPSTREAM}/;
         client_max_body_size 31m;
         proxy_read_timeout 60s;
-    }
-
-    location /bridge/ {
-        proxy_pass http://${BRIDGE_UPSTREAM}/;
     }
 
     location = /healthz {

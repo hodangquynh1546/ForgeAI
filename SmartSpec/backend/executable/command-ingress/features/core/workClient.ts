@@ -37,6 +37,29 @@ export async function callWork(method: string, path: string, body?: unknown, tim
   }
 }
 
+/** Gọi module Công việc THAY MẶT người dùng (token Lõi của họ): quyền do module Công việc kiểm tra như mọi request. */
+export async function callWorkAs(bearer: string, method: string, path: string, body?: unknown, timeoutMs = 15_000): Promise<WorkCallResult> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(env.WORK_API_URL.replace(/\/$/, "") + path, {
+      method,
+      headers: { "Content-Type": "application/json", Authorization: bearer },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: controller.signal,
+    });
+    const text = await res.text();
+    let parsed: any = undefined;
+    try { parsed = text ? JSON.parse(text) : undefined; } catch { parsed = text; }
+    return { ok: res.ok, status: res.status, body: parsed };
+  } catch (e) {
+    logger.warn(`[work] ${method} ${path} (as user) failed: ${(e as Error).message}`);
+    return { ok: false, status: 0 };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export const workAccounts = {
   /** Khoá/mở khoá ở module Công việc: khoá thì mọi token cũ bị từ chối, refresh/token tích hợp bị thu hồi, socket bị đóng. */
   setLocked(coreId: string, email: string, locked: boolean) {

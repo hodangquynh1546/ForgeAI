@@ -69,6 +69,8 @@ public interface IssueRepository extends JpaRepository<Issue, UUID>, JpaSpecific
 
 	List<Issue> findAllByProjectIdAndUsecaseId(UUID projectId, String usecaseId);
 
+	List<Issue> findAllByProjectIdAndUsecaseIdIsNotNullOrderByBacklogRankAscIdAsc(UUID projectId);
+
 	List<Issue> findAllByProjectIdAndRequirementChangedAtIsNotNullOrderByRequirementChangedAtDesc(UUID projectId);
 
 	long countByProjectIdAndStatus(UUID projectId, IssueStatus status);

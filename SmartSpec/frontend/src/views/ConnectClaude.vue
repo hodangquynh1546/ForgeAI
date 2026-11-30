@@ -6,7 +6,9 @@ import axiosClient from '@/utils/axiosClient'
 
 const router = useRouter()
 const toast = useToast()
-const BRIDGE = (import.meta.env.VITE_BRIDGE_URL || 'http://localhost:8090').replace(/\/$/, '')
+// MCP chạy trong Lõi (/mcp/smartspec, sprint 6): cùng địa chỉ với API của ứng dụng (cổng chung), hoặc VITE_MCP_URL.
+const API = (import.meta.env.VITE_BACKEND_URL ?? 'http://localhost:8000') || window.location.origin
+const MCP_BASE = (import.meta.env.VITE_MCP_URL || API).replace(/\/$/, '')
 
 const tokens = ref([])
 const name = ref('Claude Code')
@@ -45,11 +47,11 @@ async function revoke(t) {
   }
 }
 const command = computed(
-  () => `claude mcp add --transport http smartspec ${BRIDGE}/mcp/smartspec --header "Authorization: Bearer ${fresh.value?.token ?? '<TOKEN>'}"`,
+  () => `claude mcp add --transport http smartspec ${MCP_BASE}/mcp/smartspec --header "Authorization: Bearer ${fresh.value?.token ?? '<TOKEN>'}"`,
 )
 const stdioConfig = computed(() =>
   JSON.stringify(
-    { mcpServers: { smartspec: { command: 'npx', args: ['tsx', '<đường-dẫn>/ForgeBridge/src/smartspec-mcp-stdio.ts'], env: { SMARTSPEC_URL: axiosClient.defaults.baseURL || 'http://localhost:8000', SMARTSPEC_TOKEN: fresh.value?.token ?? '<TOKEN>' } } } },
+    { mcpServers: { smartspec: { command: 'npx', args: ['ts-node', '--transpile-only', '<đường-dẫn>/SmartSpec/backend/scripts/mcp-stdio.ts'], env: { SMARTSPEC_URL: API, SMARTSPEC_TOKEN: fresh.value?.token ?? '<TOKEN>' } } } },
     null, 2,
   ),
 )
@@ -102,7 +104,7 @@ onMounted(load)
       <code class="block">{{ command }}</code>
       <button class="ghost" @click="copy(command)">Sao chép lệnh</button>
       <p class="muted">
-        Máy chạy Claude phải truy cập được ForgeBridge ({{ BRIDGE }}). Dùng qua mạng thì đặt sau HTTPS.
+        Máy chạy Claude phải truy cập được ForgeAI ({{ MCP_BASE }}). Dùng qua mạng thì đặt sau HTTPS.
         Không có kết nối HTTP? Dùng cấu hình stdio:
       </p>
       <pre class="block">{{ stdioConfig }}</pre>

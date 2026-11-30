@@ -132,6 +132,18 @@ class RequirementChangeTests {
 	}
 
 	@Test
+	void coreReadsTheTasksOfItsUseCases() throws Exception {
+		createTask("uc-progress", "1.0");
+		mockMvc.perform(get("/api/integrations/core/projects/" + coreProjectId + "/usecase-issues").header("X-Integration-Key", KEY))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.length()").value(1))
+			.andExpect(jsonPath("$[0].spec.usecaseId").value("uc-progress"))
+			.andExpect(jsonPath("$[0].status").value("TO_DO"));
+		mockMvc.perform(get("/api/integrations/core/projects/" + coreProjectId + "/usecase-issues"))
+			.andExpect(status().isForbidden());
+	}
+
+	@Test
 	void tasksCanBeLinkedLaterAndOnlyCoreReportsChanges() throws Exception {
 		String body = mockMvc
 			.perform(post("/api/projects/" + projectId + "/issues").header("Authorization", bearer)

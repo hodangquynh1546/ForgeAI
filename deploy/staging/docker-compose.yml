@@ -1,6 +1,8 @@
 name: forgeai-staging
 
-# Staging của ForgeAI: một domain (gateway) cho Lõi, module Công việc và ForgeBridge, cùng dữ liệu riêng.
+# Staging của ForgeAI: một domain (gateway) cho Lõi và module Công việc, cùng dữ liệu riêng. ForgeBridge đã tắt
+# (sprint 6): Lõi sở hữu người dùng/dự án/thành viên và gửi sự kiện một chiều sang Công việc (CORE_EVENTS_ENABLED).
+# Chỉ khi cần đối chiếu với hệ thống cũ: --profile legacy-bridge (và đặt WORKHUB_ENABLED=true, CORE_EVENTS_ENABLED=false).
 #   docker compose -f deploy/staging/docker-compose.yml --env-file deploy/staging/.env up -d --build
 # Đặt TLS phía trước `gateway` (Caddy / load balancer) và gửi X-Forwarded-Proto. Biến bắt buộc: xem .env.example.
 services:
@@ -57,7 +59,9 @@ services:
       GOOGLE_OAUTH_REDIRECT_URL: ${PUBLIC_URL}/api/auth/google/oauth
       UPLOADS_PATH: /app/uploads
       BRIDGE_URL: http://bridge:8090
-      BRIDGE_SECRET: ${BRIDGE_SECRET:?set BRIDGE_SECRET}
+      BRIDGE_SECRET: ${BRIDGE_SECRET:-unused-bridge-secret}
+      WORKHUB_ENABLED: ${WORKHUB_ENABLED:-false}
+      CORE_EVENTS_ENABLED: ${CORE_EVENTS_ENABLED:-true}
       WORK_API_URL: http://work:8080
       INTEGRATION_KEY: ${INTEGRATION_KEY:?set INTEGRATION_KEY}
       SECRETS_KEY: ${SECRETS_KEY:?set SECRETS_KEY}
@@ -79,12 +83,15 @@ services:
       FRONTEND_BASE_URL: ${PUBLIC_URL}
       REALTIME_ALLOWED_ORIGINS: ${PUBLIC_URL}
       REFRESH_COOKIE_SECURE: "true"
-      INTEGRATION_WEBHOOK_URL: http://bridge:8090/webhooks/workhub
+      # khoá giữa các dịch vụ: Lõi gửi X-Integration-Key = giá trị này (sự kiện, khoá tài khoản, đọc tiến độ)
       INTEGRATION_WEBHOOK_SECRET: ${INTEGRATION_KEY}
-      INTEGRATION_IDENTITY_URL: http://bridge:8090/identity/smartspec/verify
+      # không còn webhook/identity sang ForgeBridge
+      INTEGRATION_WEBHOOK_URL: ${LEGACY_BRIDGE_WEBHOOK_URL:-}
+      INTEGRATION_IDENTITY_URL: ${LEGACY_BRIDGE_IDENTITY_URL:-}
       SELF_REGISTRATION: "false"
 
   bridge:
+    profiles: [legacy-bridge]
     build: ../../ForgeBridge
     restart: unless-stopped
     environment:
@@ -98,7 +105,7 @@ services:
   gateway:
     build: ../../SmartSpec/frontend
     restart: unless-stopped
-    depends_on: [core, work, bridge]
+    depends_on: [core, work]
     ports:
       - "${GATEWAY_PORT:-8088}:80"
 

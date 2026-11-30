@@ -7,7 +7,7 @@ Một domain cho toàn bộ hệ thống (cổng `gateway`, nginx):
 | `/` | Ứng dụng Vue chung (build từ `SmartSpec/frontend`) |
 | `/api/`, `/socket.io/`, `/mcp/` | Lõi (`SmartSpec/backend`) |
 | `/wh/api/…`, `/wh/ws` | Module Công việc (`WorkHub/backend`), bỏ tiền tố `/wh` |
-| `/bridge/` | ForgeBridge (tới khi tắt ở sprint 6) |
+| `/mcp/smartspec` | MCP cho Claude Code (trong Lõi, token `ssp_…`) |
 | `/healthz` | Gateway còn sống; `/api/health` = Lõi + MongoDB |
 
 ## Dựng lần đầu
