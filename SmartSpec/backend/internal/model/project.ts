@@ -90,6 +90,8 @@ const projectSchema = new Schema({
   workhub: { type: Schema.Types.Mixed, default: null },
   // Dự án tương ứng ở module Công việc (backend WorkHub): id/khoá/workspace/team. Lõi giữ liên kết này (trước chỉ nằm ở
   // ForgeBridge); từ sprint 4 Lõi tự tạo dự án Công việc và ghi vào đây.
+  // Mốc "yêu cầu đã thay đổi": phiên bản đặc tả đã báo sang Công việc lần cuối + băm nội dung từng use case (lineage).
+  requirements_baseline: { type: Schema.Types.Mixed, default: null },
   work_link: {
     type: new Schema({
       project_id: { type: String, required: true },

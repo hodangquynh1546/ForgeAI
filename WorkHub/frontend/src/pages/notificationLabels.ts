@@ -20,6 +20,7 @@ export const NOTIFICATION_LABELS: Record<NotificationType, { name: string; hint:
   ALERT_SCOPE_CHANGE: { name: 'Phạm vi sprint đổi', hint: 'Sprint thêm nhiều việc sau khi bắt đầu (dành cho người điều hành)' },
   ALERT_OVERLOAD: { name: 'Quá tải', hint: 'Một thành viên đang giữ quá nhiều việc' },
   ALERT_NO_PROGRESS: { name: 'Không có tiến triển', hint: 'Việc đang làm lâu không được cập nhật' },
+  REQUIREMENT_CHANGED: { name: 'Yêu cầu đã thay đổi', hint: 'Use case của task đổi ở phiên bản đặc tả mới' },
 }
 
 /** "5 phút trước", "hôm qua", or the date for older ones. */

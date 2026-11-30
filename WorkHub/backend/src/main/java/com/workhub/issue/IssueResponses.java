@@ -34,7 +34,16 @@ public final class IssueResponses {
 			LocalDate dueDate, Integer storyPoints, Integer originalEstimateMinutes,
 			Integer remainingEstimateMinutes, String acceptanceCriteria, List<String> labels, long rank,
 			Instant startedAt, Instant doneAt, Instant createdAt, Instant updatedAt, int childCount,
-			int childDoneCount, boolean blocked, String blockedReason, SprintRef sprint, String externalRef) {
+			int childDoneCount, boolean blocked, String blockedReason, SprintRef sprint, String externalRef,
+			SpecLink spec) {
+	}
+
+	/** The use case behind the task; {@code change} is set while "requirement changed" waits for a decision. */
+	public record SpecLink(String usecaseId, String specVersion, RequirementChange change) {
+	}
+
+	/** {@code diff} (unified lines, "+"/"-") only in detail responses; {@code removed} = the use case left the spec. */
+	public record RequirementChange(String fromVersion, String toVersion, Instant at, boolean removed, String diff) {
 	}
 
 	public record ChecklistItemResponse(UUID id, String text, boolean done) {

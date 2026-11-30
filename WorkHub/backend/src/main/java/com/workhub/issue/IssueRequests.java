@@ -24,7 +24,19 @@ public final class IssueRequests {
 			LocalDate startDate, LocalDate dueDate, @Min(0) @Max(100) Integer storyPoints,
 			@Min(0) @Max(600000) Integer originalEstimateMinutes, @Min(0) @Max(600000) Integer remainingEstimateMinutes,
 			@Size(max = 10000) String acceptanceCriteria, @Size(max = 10) List<@NotBlank @Size(max = 30) String> labels,
-			@Size(max = 200) String externalRef) {
+			@Size(max = 200) String externalRef, @Size(max = 64) String usecaseId, @Size(max = 32) String specVersion) {
+	}
+
+	/** Links the task to a use case and the spec version it follows ({@code usecaseId} null = unlink). */
+	public record LinkUsecase(@Size(max = 64) String usecaseId, @Size(max = 32) String specVersion) {
+	}
+
+	/** What the assignee decides after the use case changed: keep the work as it is, or redo it (back to To do). */
+	public enum RequirementDecision {
+		KEEP, REWORK
+	}
+
+	public record AcknowledgeRequirement(@jakarta.validation.constraints.NotNull RequirementDecision decision) {
 	}
 
 	/**

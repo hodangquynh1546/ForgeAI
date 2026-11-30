@@ -1,6 +1,7 @@
 // features/usecase/domain/service/usecase.socket.service.ts
 import { io } from '../../../socket';
 import { workhubSyncService } from '../../workhub/domain/service';
+import { scheduleRequirementCheck } from '../../work/domain/requirements';
 import {
     UsecaseEvent,
     UsecaseCreatedEvent,
@@ -18,6 +19,7 @@ export class UsecaseSocketService {
         io.to(`project_${projectId}`).emit('usecase_event', event);
         // Mọi thay đổi use case → tự đồng bộ sang WorkHub (debounce)
         workhubSyncService.schedule(projectId, event.userId);
+        scheduleRequirementCheck(projectId); // task ở Công việc dựa vào use case này: cờ "Yêu cầu đã thay đổi"
         //logger.info(`📢 Broadcast usecase event to project ${projectId}:`, event.type);
     }
 

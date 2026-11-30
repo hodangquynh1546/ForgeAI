@@ -52,6 +52,11 @@ function accessFilter(userId: string) {
   };
 }
 
+export async function canSeeProject(userId: string, projectId: string): Promise<boolean> {
+  if (!/^[a-f\d]{24}$/i.test(projectId)) return false;
+  return !!(await Project.exists({ _id: projectId, ...accessFilter(userId) }));
+}
+
 /** Dự án người dùng thấy được kèm dự án Công việc tương ứng (bổ sung từ Bridge cho dự án chưa lưu liên kết). */
 export async function workProjectsOf(userId: string): Promise<WorkProjectRow[]> {
   const projects: any[] = await Project.find(accessFilter(userId)).select("name work_link").lean();

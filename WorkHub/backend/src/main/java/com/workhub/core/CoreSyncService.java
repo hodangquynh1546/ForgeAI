@@ -85,7 +85,7 @@ public class CoreSyncService {
 	@Transactional
 	public void applyUser(UserState user) {
 		identities.resolve(user.coreId(), user.email(), user.name());
-		locks.setLocked(user.coreId(), user.email(), user.locked());
+		locks.setLocked(user.coreId(), user.email(), Boolean.TRUE.equals(user.locked()));
 	}
 
 	private UUID userOf(Member m) {
@@ -124,7 +124,7 @@ public class CoreSyncService {
 			}
 		}
 		boolean wasArchived = project.getStatus() == ProjectStatus.ARCHIVED;
-		if (wasArchived && state.archived()) {
+		if (wasArchived && Boolean.TRUE.equals(state.archived())) {
 			// archived on both sides: read-only, nothing to apply
 			return new ProjectResult(state.coreProjectId(), projectId, project.getProjectKey(), project.getWorkspaceId(),
 					project.getTeamId(), created);
@@ -139,7 +139,7 @@ public class CoreSyncService {
 			projectService.update(manager, projectId, new ProjectRequests.Update(state.name().strip(),
 					blankToNull(state.description()), project.getStartDate(), project.getEndDate(), project.getMethodology()));
 		}
-		if (state.archived()) {
+		if (Boolean.TRUE.equals(state.archived())) {
 			projectService.changeStatus(manager, projectId, ProjectStatus.ARCHIVED);
 		}
 		return new ProjectResult(state.coreProjectId(), projectId, project.getProjectKey(), project.getWorkspaceId(),

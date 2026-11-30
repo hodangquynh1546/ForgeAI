@@ -67,6 +67,10 @@ public interface IssueRepository extends JpaRepository<Issue, UUID>, JpaSpecific
 
 	List<Issue> findAllByParentIdIn(Collection<UUID> parentIds);
 
+	List<Issue> findAllByProjectIdAndUsecaseId(UUID projectId, String usecaseId);
+
+	List<Issue> findAllByProjectIdAndRequirementChangedAtIsNotNullOrderByRequirementChangedAtDesc(UUID projectId);
+
 	long countByProjectIdAndStatus(UUID projectId, IssueStatus status);
 
 	/** Rows: status, count, sum of story points, for the issues currently in a sprint. */

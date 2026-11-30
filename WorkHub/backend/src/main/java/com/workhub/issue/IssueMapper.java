@@ -40,6 +40,16 @@ public class IssueMapper {
 		this.sprints = sprints;
 	}
 
+	private static IssueResponses.SpecLink spec(Issue issue, boolean full) {
+		if (issue.getUsecaseId() == null) {
+			return null;
+		}
+		IssueResponses.RequirementChange change = (issue.getRequirementChangedAt() == null) ? null
+				: new IssueResponses.RequirementChange(issue.getRequirementFromVersion(), issue.getRequirementToVersion(),
+						issue.getRequirementChangedAt(), issue.isRequirementRemoved(), full ? issue.getRequirementDiff() : null);
+		return new IssueResponses.SpecLink(issue.getUsecaseId(), issue.getSpecVersion(), change);
+	}
+
 	public IssueResponse toResponse(Project project, Issue issue, boolean full) {
 		return toResponses(project, List.of(issue), full).get(0);
 	}
@@ -65,7 +75,7 @@ public class IssueMapper {
 					full ? issue.getAcceptanceCriteria() : null, issue.getLabels().stream().sorted().toList(),
 					issue.getBacklogRank(), issue.getStartedAt(), issue.getDoneAt(), issue.getCreatedAt(),
 					issue.getUpdatedAt(), count[0], count[1], issue.isBlocked(), issue.getBlockedReason(),
-					sprintRef(sprintsById.get(issue.getSprintId())), issue.getExternalRef()));
+					sprintRef(sprintsById.get(issue.getSprintId())), issue.getExternalRef(), spec(issue, full)));
 		}
 		return out;
 	}

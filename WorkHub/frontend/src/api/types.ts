@@ -580,6 +580,7 @@ export type NotificationType =
   | 'ALERT_SCOPE_CHANGE'
   | 'ALERT_OVERLOAD'
   | 'ALERT_NO_PROGRESS'
+  | 'REQUIREMENT_CHANGED'
 
 export type AppNotification = {
   id: string

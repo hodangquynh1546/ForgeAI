@@ -2,7 +2,7 @@
 
 <!-- Sinh tự động bởi scripts/gen-api-docs.mjs từ các controller; đừng sửa tay. Chạy lại sau khi đổi controller. -->
 
-190 endpoint trong 22 controller. Mọi endpoint cần `Authorization: Bearer <access token>` trừ
+197 endpoint trong 25 controller. Mọi endpoint cần `Authorization: Bearer <access token>` trừ
 nhóm công khai (đánh dấu 🔓). Lỗi theo RFC 9457 (`application/problem+json`) với `code` ổn định; bảng mã lỗi tiếng Việt
 ở `frontend/src/api/errors.ts`. Quyền kiểm tra ở backend qua `AccessService`; người ngoài nhận 404 thay vì 403.
 
@@ -15,18 +15,21 @@ Qua cổng chung của ForgeAI các đường dẫn này có tiền tố `/wh` (
 - [AuthController](#authcontroller) (`auth`, 8)
 - [BoardController](#boardcontroller) (`board`, 3)
 - [ChatController](#chatcontroller) (`chat`, 20)
+- [CoreEventsController](#coreeventscontroller) (`core`, 1)
+- [RequirementChangeController](#requirementchangecontroller) (`core`, 1)
 - [DocumentController](#documentcontroller) (`document`, 22)
 - [ExportController](#exportcontroller) (`export`, 11)
 - [IntegrationController](#integrationcontroller) (`integration`, 7)
 - [InvitationController](#invitationcontroller) (`invitation`, 13)
 - [IssueCollaborationController](#issuecollaborationcontroller) (`issue`, 7)
-- [IssueController](#issuecontroller) (`issue`, 12)
+- [IssueController](#issuecontroller) (`issue`, 15)
 - [MeetingController](#meetingcontroller) (`meeting`, 15)
 - [NotificationController](#notificationcontroller) (`notification`, 6)
 - [ProjectAvatarController](#projectavatarcontroller) (`project`, 3)
 - [ProjectController](#projectcontroller) (`project`, 11)
 - [PresenceController](#presencecontroller) (`realtime`, 1)
 - [ReportController](#reportcontroller) (`report`, 5)
+- [CoreAccountController](#coreaccountcontroller) (`security`, 2)
 - [SprintController](#sprintcontroller) (`sprint`, 11)
 - [TeamController](#teamcontroller) (`team`, 11)
 - [AvatarController](#avatarcontroller) (`user`, 1)
@@ -105,6 +108,22 @@ Gói `com.workhub.chat`.
 | POST | `/api/chat/projects/{projectId}` |  |  | `ConversationSummary` |  |
 | GET | `/api/chat/search` | `q`, `conversationId`? |  | `List<SearchHit>` |  |
 | GET | `/api/chat/unread-count` |  |  | `Map<String, Long>` |  |
+
+## CoreEventsController
+
+Gói `com.workhub.core`.
+
+| Method | Đường dẫn | Tham số | Body | Trả về | Ghi chú |
+|---|---|---|---|---|---|
+| POST | `/api/integrations/core/events` |  | `CoreEvents.Batch` | `CoreEvents.Result` |  |
+
+## RequirementChangeController
+
+Gói `com.workhub.core`.
+
+| Method | Đường dẫn | Tham số | Body | Trả về | Ghi chú |
+|---|---|---|---|---|---|
+| POST | `/api/integrations/core/requirement-changes` |  | `Report` | `Map<String, Object>` |  |
 
 ## DocumentController
 
@@ -214,10 +233,13 @@ Gói `com.workhub.issue`.
 | PUT | `/api/issues/{issueId}/assignee` |  | `IssueRequests.Assign` | `IssueResponse` |  |
 | PUT | `/api/issues/{issueId}/blocked` |  | `IssueRequests.Block` | `IssueResponse` |  |
 | PUT | `/api/issues/{issueId}/rank` |  | `IssueRequests.Rank` | `IssueResponse` |  |
+| POST | `/api/issues/{issueId}/requirement-change/ack` |  | `IssueRequests.AcknowledgeRequirement` | `IssueResponse` | After "requirement changed": KEEP (take the new version) or REWORK (also back to To do). */ |
 | PUT | `/api/issues/{issueId}/status` |  | `IssueRequests.ChangeStatus` | `IssueResponse` |  |
+| PUT | `/api/issues/{issueId}/usecase` |  | `IssueRequests.LinkUsecase` | `IssueResponse` |  |
 | GET | `/api/projects/{projectId}/issue-labels` |  |  | `List<String>` |  |
 | GET | `/api/projects/{projectId}/issues` | `q`?, `type`?, `status`?, `priority`?, `assigneeId`?, `unassigned`?, `epicId`?, `label`?, `refinement`?, `sprintId`?, `unplanned`?, `sort`?, `page`?, `size`? |  | `PageResponse<IssueResponse>` | Filters are all optional; repeat `type`, `status` or `priority` to match any of several. */ |
 | POST | `/api/projects/{projectId}/issues` |  | `IssueRequests.Create` | `IssueResponse` (201) |  |
+| GET | `/api/projects/{projectId}/requirement-changes` |  |  | `java.util.List<IssueResponse>` |  |
 | GET | `/api/projects/{projectId}/stats` | `today`? |  | `ProjectStats` | `today` lets the browser decide which calendar day it is (overdue is date-based). */ |
 
 ## MeetingController
@@ -302,6 +324,15 @@ Gói `com.workhub.report`.
 | GET | `/api/projects/{projectId}/reports/velocity` |  |  | `Velocity` |  |
 | GET | `/api/projects/{projectId}/reports/workload` |  |  | `Workload` |  |
 | GET | `/api/sprints/{sprintId}/charts` |  |  | `SprintCharts` |  |
+
+## CoreAccountController
+
+Gói `com.workhub.security`.
+
+| Method | Đường dẫn | Tham số | Body | Trả về | Ghi chú |
+|---|---|---|---|---|---|
+| POST | `/api/integrations/core/users/{coreId}/lock` |  | `LockRequest` | `Map<String, Object>` | Lock or unlock; `known` tells whether this module had the account at all. */ |
+| POST | `/api/integrations/core/users/{coreId}/revoke-sessions` |  | `SessionsRequest` | `Map<String, Object>` |  |
 
 ## SprintController
 

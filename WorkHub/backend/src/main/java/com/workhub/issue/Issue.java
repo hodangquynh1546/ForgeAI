@@ -111,6 +111,29 @@ public class Issue {
 	@Column(name = "external_ref", length = 200)
 	private String externalRef;
 
+	/** The use case this task implements (Core lineage id, stable across spec versions) and the spec version used. */
+	@Column(name = "usecase_id", length = 64)
+	private String usecaseId;
+
+	@Column(name = "spec_version", length = 32)
+	private String specVersion;
+
+	/** Set while the use case changed in a newer spec version and nobody decided yet what to do with this task. */
+	@Column(name = "requirement_changed_at")
+	private Instant requirementChangedAt;
+
+	@Column(name = "requirement_from_version", length = 32)
+	private String requirementFromVersion;
+
+	@Column(name = "requirement_to_version", length = 32)
+	private String requirementToVersion;
+
+	@Column(name = "requirement_removed", nullable = false)
+	private boolean requirementRemoved;
+
+	@Column(name = "requirement_diff", columnDefinition = "TEXT")
+	private String requirementDiff;
+
 	@Column(name = "deleted_at")
 	private Instant deletedAt;
 
@@ -196,6 +219,57 @@ public class Issue {
 
 	public String getExternalRef() {
 		return externalRef;
+	}
+
+	public String getUsecaseId() {
+		return usecaseId;
+	}
+
+	public String getSpecVersion() {
+		return specVersion;
+	}
+
+	void linkUsecase(String usecaseId, String specVersion) {
+		this.usecaseId = usecaseId;
+		this.specVersion = specVersion;
+		clearRequirementChange();
+	}
+
+	public Instant getRequirementChangedAt() {
+		return requirementChangedAt;
+	}
+
+	public String getRequirementFromVersion() {
+		return requirementFromVersion;
+	}
+
+	public String getRequirementToVersion() {
+		return requirementToVersion;
+	}
+
+	public boolean isRequirementRemoved() {
+		return requirementRemoved;
+	}
+
+	public String getRequirementDiff() {
+		return requirementDiff;
+	}
+
+	void flagRequirementChange(String toVersion, boolean removed, String diff, Instant at) {
+		// keep the version the task was built on as "from", even after several newer versions
+		this.requirementFromVersion = (requirementChangedAt != null) ? requirementFromVersion : specVersion;
+		this.requirementToVersion = toVersion;
+		this.requirementRemoved = removed;
+		this.requirementDiff = diff;
+		this.requirementChangedAt = at;
+	}
+
+	void clearRequirementChange() {
+		this.requirementChangedAt = null;
+		this.requirementFromVersion = null;
+		this.requirementToVersion = null;
+		this.requirementRemoved = false;
+		this.requirementDiff = null;
 	}
 
 	void setAcceptanceCriteria(String acceptanceCriteria) {

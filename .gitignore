@@ -4,3 +4,4 @@
 
 # migration dry-run output (may contain e-mail addresses)
 migrate-out/
+migrate-rehearsal/

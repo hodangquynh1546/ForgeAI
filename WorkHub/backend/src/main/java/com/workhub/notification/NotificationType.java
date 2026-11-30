@@ -23,7 +23,8 @@ public enum NotificationType {
 	ALERT_SPRINT_AT_RISK(true, true),
 	ALERT_SCOPE_CHANGE(false, true),
 	ALERT_OVERLOAD(false, true),
-	ALERT_NO_PROGRESS(false, true);
+	ALERT_NO_PROGRESS(false, true),
+	REQUIREMENT_CHANGED(true, false);
 
 	private final boolean emailByDefault;
 

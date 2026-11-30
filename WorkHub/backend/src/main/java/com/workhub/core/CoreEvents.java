@@ -12,7 +12,7 @@ public final class CoreEvents {
 	private CoreEvents() {
 	}
 
-	public record UserState(String coreId, String email, String name, boolean locked) {
+	public record UserState(String coreId, String email, String name, Boolean locked) {
 	}
 
 	/** A member as Core sees it; {@code role} is owner, editor or viewer. */
@@ -23,7 +23,7 @@ public final class CoreEvents {
 	 * {@code workProjectId} (optional) is the project this one is already paired with (data merge, ForgeBridge link): it
 	 * is linked instead of creating a new one.
 	 */
-	public record ProjectState(String coreProjectId, UUID workProjectId, String name, String description, boolean archived,
+	public record ProjectState(String coreProjectId, UUID workProjectId, String name, String description, Boolean archived,
 			Member owner, List<Member> members) {
 	}
 
