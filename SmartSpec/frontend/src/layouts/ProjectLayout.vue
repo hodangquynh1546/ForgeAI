@@ -684,9 +684,10 @@ export default {
         testcases: `/project/${projectId.value}/testcases`,
         database: `/project/${projectId.value}/database`,
         uml: `/project/${projectId.value}/uml`,
-        tasks: `/project/${projectId.value}/tasks`,
+        tasks: `/project/${projectId.value}/work`,
       }
 
+      if (tab === 'tasks' && route.path.includes('/work')) return
       if (tabRoutes[tab] && route.path !== tabRoutes[tab]) {
         router.push(tabRoutes[tab])
       }
@@ -701,7 +702,7 @@ export default {
       if (path.includes('/testcases')) return 'testcases'
       if (path.includes('/database')) return 'database'
       if (path.includes('/uml')) return 'uml'
-      if (path.includes('/tasks')) return 'tasks'
+      if (path.includes('/tasks') || path.includes('/work')) return 'tasks'
       if (path.includes('/output')) return 'output'
       if (path.includes('/editor')) return 'usecase'
       return 'usecase' // default

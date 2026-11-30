@@ -37,6 +37,8 @@ const pick = (fn) => () => { open.value = false; fn() }
 const openProfile = pick(() => { showPersonal.value = true })
 const openModels = pick(() => { showModels.value = true })
 const openClaude = pick(() => router.push('/connect-claude'))
+const openNotifications = pick(() => router.push('/notifications'))
+const openOrg = pick(() => router.push('/org'))
 async function signOut() {
   open.value = false
   if (socket?.connected) socket.disconnect()
@@ -64,6 +66,8 @@ async function unlinkWorkhub() {
       </div>
       <button role="menuitem" @click="openProfile"><span class="material-symbols-outlined">person</span> Thông tin cá nhân</button>
       <button role="menuitem" @click="openModels"><span class="material-symbols-outlined">smart_toy</span> Chọn mô hình AI</button>
+      <button role="menuitem" @click="openOrg"><span class="material-symbols-outlined">corporate_fare</span> Workspace và team</button>
+      <button role="menuitem" @click="openNotifications"><span class="material-symbols-outlined">notifications</span> Thông báo công việc</button>
       <button role="menuitem" @click="openClaude"><span class="material-symbols-outlined">hub</span> Kết nối Claude</button>
       <button v-if="workhub.linked" role="menuitem" @click="unlinkWorkhub"><span class="material-symbols-outlined">link_off</span> Huỷ liên kết WorkHub</button>
       <hr />

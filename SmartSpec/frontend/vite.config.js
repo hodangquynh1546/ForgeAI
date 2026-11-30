@@ -19,6 +19,20 @@ export default defineConfig(({ mode }) => {
       strictPort: true,
       allowedHosts: ['localhost', '192.168.1.15'],
       proxy: {
+        // WebSocket realtime của WorkHub (src/work/realtime.js). Backend chỉ nhận Origin = FRONTEND_BASE_URL của nó, nên
+        // ở dev proxy gửi Origin đó; production cần thêm origin của ứng dụng chung vào danh sách cho phép phía backend.
+        '/wh/ws': {
+          target: (env.VITE_WORKHUB_TARGET || 'http://localhost:8080').replace(/^http/, 'ws'),
+          ws: true,
+          rewrite: path => path.replace(/^\/wh/, ''),
+          headers: { origin: env.VITE_WORKHUB_ORIGIN || 'http://localhost:5173' },
+        },
+        // Phân hệ Công việc: backend WorkHub, gọi bằng /wh/api/... (src/work/client.js)
+        '/wh': {
+          target: env.VITE_WORKHUB_TARGET || 'http://localhost:8080',
+          changeOrigin: true,
+          rewrite: path => path.replace(/^\/wh/, ''),
+        },
         '/api': {
           target: env.VITE_API_TARGET || 'http://localhost:8000', // backend SmartSpec
           changeOrigin: true,

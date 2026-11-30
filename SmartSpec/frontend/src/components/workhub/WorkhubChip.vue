@@ -78,8 +78,8 @@ async function resync() {
       </div>
     </span>
     <button type="button" class="open" :disabled="!workhub.bridge" @click="open">
-      {{ workhub.linked ? 'Mở WorkHub' : 'Liên kết WorkHub' }}
-      <span class="material-symbols-outlined">north_east</span>
+      {{ workhub.linked ? 'Công việc' : 'Liên kết WorkHub' }}
+      <span class="material-symbols-outlined">{{ workhub.linked ? 'view_kanban' : 'north_east' }}</span>
     </button>
   </div>
 </template>
