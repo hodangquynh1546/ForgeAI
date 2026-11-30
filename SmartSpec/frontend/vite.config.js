@@ -33,10 +33,15 @@ export default defineConfig(({ mode }) => {
           changeOrigin: true,
           rewrite: path => path.replace(/^\/wh/, ''),
         },
+        // Lõi (backend SmartSpec). Dev chạy giống cổng chung khi đặt VITE_BACKEND_URL= (rỗng): mọi thứ cùng origin :5174.
         '/api': {
-          target: env.VITE_API_TARGET || 'http://localhost:8000', // backend SmartSpec
+          target: env.VITE_API_TARGET || 'http://localhost:8000',
           changeOrigin: true,
-          rewrite: path => path.replace(/^\/api/, ''),
+        },
+        '/socket.io': {
+          target: env.VITE_API_TARGET || 'http://localhost:8000',
+          ws: true,
+          changeOrigin: true,
         },
       },
     },

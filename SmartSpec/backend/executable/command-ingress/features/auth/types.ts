@@ -11,6 +11,7 @@ type ExchangeTokenRequest = {
 
 interface LoginResponse {
   isTwoFactorEnabled: boolean;
+  mustChangePassword?: boolean;
   otpToken?: string;
   accessToken?: string;
   refreshToken?: string;
@@ -40,6 +41,7 @@ interface AuthService {
   verifyOTP(email: string, otp: string, otpToken: string,ip?: string, userAgent?:string): Promise<ExchangeTokenResult>;
   verifyEmail(token: string,ip?: string, userAgent?:string): Promise<boolean>;
   getProfile(userId: string): Promise<any>;
+  changePassword(userId: string, currentPassword: string, newPassword: string, ip?: string, userAgent?: string): Promise<ExchangeTokenResult>;
 }
 
 export { AuthService, ExchangeTokenRequest, ExchangeTokenResult, LoginResponse };

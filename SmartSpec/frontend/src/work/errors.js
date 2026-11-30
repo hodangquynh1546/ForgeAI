@@ -3,6 +3,7 @@ import { WhError } from './client'
 
 const MESSAGES = {
   EMAIL_TAKEN: 'Email này đã được đăng ký.',
+  REGISTRATION_DISABLED: 'Đăng ký đã tắt: tài khoản do quản trị viên ForgeAI cấp.',
   OWNS_WORKSPACES: 'Bạn đang là chủ của workspace. Hãy chuyển quyền chủ sở hữu hoặc xóa workspace trước.',
   ALREADY_OWNER: 'Bạn đã là chủ sở hữu workspace này.',
   NAME_MISMATCH: 'Tên bạn nhập không khớp.',

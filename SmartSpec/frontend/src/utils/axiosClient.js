@@ -65,6 +65,11 @@ axiosClient.interceptors.response.use(
       }
     }
 
+    // Còn giữ mật khẩu tạm: mọi API (trừ đổi mật khẩu) trả 403 PASSWORD_CHANGE_REQUIRED → về trang đổi mật khẩu.
+    if (error.response?.status === 403 && error.response?.data?.code === "PASSWORD_CHANGE_REQUIRED" && window.location.pathname !== "/change-password") {
+      window.location.href = "/change-password";
+    }
+
     return Promise.reject(error);
   }
 );

@@ -10,7 +10,7 @@ const email = ref('')
 const unverified = ref(false)
 const sending = ref(false)
 const dismissed = ref(false)
-const AUTH_PATH = /^\/(login|register|forgot-password|reset-password|verify|oauth)/
+const AUTH_PATH = /^\/(login|register|forgot-password|reset-password|change-password|verify|oauth)/
 
 async function load() {
   if (!localStorage.getItem('accessToken') || AUTH_PATH.test(route.path)) { unverified.value = false; return }

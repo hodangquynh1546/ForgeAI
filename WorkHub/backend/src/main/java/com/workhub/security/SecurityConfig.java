@@ -31,7 +31,7 @@ import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWrite
 public class SecurityConfig {
 
 	private static final String[] PUBLIC_PATHS = {
-		"/api/auth/**", "/api/integrations/connect", "/api/integrations/token", "/api/integrations/identity/verify", "/api/integrations/identity/set-password", "/api/integrations/sso-ticket", "/api/public/**", "/ws", "/actuator/health", "/actuator/health/**", "/h2-console/**", "/error",
+		"/api/auth/**", "/api/integrations/connect", "/api/integrations/token", "/api/integrations/identity/verify", "/api/integrations/identity/set-password", "/api/integrations/sso-ticket", "/api/integrations/core/**", "/api/public/**", "/ws", "/actuator/health", "/actuator/health/**", "/h2-console/**", "/error",
 	};
 
 	@Bean
@@ -56,11 +56,13 @@ public class SecurityConfig {
 		return new NimbusJwtEncoder(new ImmutableSecret<>(jwtSigningKey));
 	}
 
+	/** This module's own tokens, plus ForgeAI Core's when {@code workhub.core.jwt-secret} is set (shared login). */
 	@Bean
-	JwtDecoder jwtDecoder(SecretKey jwtSigningKey, JwtProperties properties) {
+	JwtDecoder jwtDecoder(SecretKey jwtSigningKey, JwtProperties properties, CoreProperties core,
+			CoreIdentityService identities, RevokedSessions revoked) {
 		NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(jwtSigningKey).macAlgorithm(MacAlgorithm.HS256).build();
 		decoder.setJwtValidator(JwtValidators.createDefaultWithIssuer(properties.issuer()));
-		return decoder;
+		return new CoreAwareJwtDecoder(decoder, core, identities, revoked);
 	}
 
 	@Bean

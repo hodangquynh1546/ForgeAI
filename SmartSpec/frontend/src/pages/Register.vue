@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useToast } from 'vue-toastification'
 import axiosClient from '@/utils/axiosClient'
@@ -7,6 +7,14 @@ import AuthShell from '@/components/auth/AuthShell.vue'
 
 const router = useRouter()
 const toast = useToast()
+
+// Tự đăng ký đã tắt (Admin cấp tài khoản): về trang đăng nhập.
+onMounted(async () => {
+  try {
+    const { data } = await axiosClient.get('/api/auth/config')
+    if (!data?.data?.selfRegistration) router.replace('/login')
+  } catch { /* backend cũ: giữ trang */ }
+})
 
 const email = ref('')
 const password = ref('')

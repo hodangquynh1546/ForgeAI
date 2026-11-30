@@ -1,10 +1,12 @@
 import express from 'express';
 import { AuthController } from './controller';
-import {requireAuthorizedUser} from '../../../middlewares/auth';
+import { requireAuthorizedUser, requireInteractiveSession } from '../../../middlewares/auth';
 
 const initAuthRoute: (controller: AuthController) => express.Router = (controller) => {
   const router = express.Router();
   router.route('/me').get(requireAuthorizedUser, controller.getProfile.bind(controller));
+  router.route('/config').get(controller.config.bind(controller));
+  router.route('/change-password').post(requireInteractiveSession, controller.changePassword.bind(controller));
 
   router.route('/google/oauth').get(controller.exchangeGoogleToken.bind(controller));
 

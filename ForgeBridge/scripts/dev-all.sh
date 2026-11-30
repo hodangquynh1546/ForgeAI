@@ -17,6 +17,14 @@ BRIDGE_SECRET="${BRIDGE_SECRET:-$(envval BRIDGE_SECRET "$BRIDGE_DIR/.env")}"
 WEBHOOK_SECRET="${WEBHOOK_SECRET:-$(envval WORKHUB_WEBHOOK_SECRET "$BRIDGE_DIR/.env")}"
 BRIDGE_SECRET="${BRIDGE_SECRET:-dev-only-bridge-secret-change-me}"
 WEBHOOK_SECRET="${WEBHOOK_SECRET:-dev-only-webhook-secret}"
+# Đăng nhập chung: module Công việc kiểm tra token của Lõi bằng JWT_SECRET của backend SmartSpec (>= 32 byte).
+CORE_JWT_SECRET="${CORE_JWT_SECRET:-$(envval JWT_SECRET "$ROOT/SmartSpec/backend/.env")}"
+CORE_JWT_SECRET="${CORE_JWT_SECRET:-dev-jwt-access-secret-0123456789abcdef}"
+WORK_CORE_SECRET="$CORE_JWT_SECRET"
+if [ "${#CORE_JWT_SECRET}" -lt 32 ]; then
+  echo "  ! JWT_SECRET của SmartSpec ngắn hơn 32 byte: module Công việc sẽ không nhận token Lõi (dùng vé SSO cũ)"
+  WORK_CORE_SECRET=""
+fi
 
 start_one() { # name, dir, command...
   local name="$1" dir="$2"; shift 2
@@ -40,7 +48,7 @@ case "${1:-}" in
 
     start_one workhub-backend "$ROOT/WorkHub/backend" env SPRING_PROFILES_ACTIVE=postgres RATE_LIMIT_ENABLED=false \
       INTEGRATION_WEBHOOK_URL=http://localhost:8090/webhooks/workhub INTEGRATION_WEBHOOK_SECRET="$WEBHOOK_SECRET" \
-      INTEGRATION_IDENTITY_URL=http://localhost:8090/identity/smartspec/verify ./mvnw -q spring-boot:run
+      INTEGRATION_IDENTITY_URL=http://localhost:8090/identity/smartspec/verify CORE_JWT_SECRET="$WORK_CORE_SECRET" ./mvnw -q spring-boot:run
     start_one workhub-frontend "$ROOT/WorkHub/frontend" npx vite
     if [ -f "$BRIDGE_DIR/.env" ]; then
       start_one forgebridge "$BRIDGE_DIR" npx tsx --env-file=.env src/main.ts
@@ -55,7 +63,7 @@ case "${1:-}" in
       echo "  ! SmartSpec/backend/.env is missing — using throw-away development defaults (email will not work)"
       start_one smartspec-backend "$ROOT/SmartSpec/backend" env PORT=8000 DEV=true CLIENT_URL=http://localhost:5174 \
         'MONGO_URI=mongodb://localhost:27017/smartspec?directConnection=true' REDIS_URI=redis://localhost:6488 \
-        JWT_SECRET=dev-jwt-access-secret JWT_REFRESH_SECRET=dev-jwt-refresh-secret JWT_OTP_SECRET=dev-jwt-otp-secret JWT_EMAIL_SECRET=dev-jwt-email-secret \
+        JWT_SECRET="$CORE_JWT_SECRET" JWT_REFRESH_SECRET=dev-jwt-refresh-secret JWT_OTP_SECRET=dev-jwt-otp-secret JWT_EMAIL_SECRET=dev-jwt-email-secret \
         UPLOADS_PATH=./uploads GOOGLE_OAUTH_CLIENT_ID=unset GOOGLE_OAUTH_CLIENT_SECRET=unset \
         GOOGLE_OAUTH_REDIRECT_URL=http://localhost:8000/api/auth/google/oauth BRIDGE_URL=http://localhost:8090 BRIDGE_SECRET="$BRIDGE_SECRET" \
         npx ts-node executable/command-ingress/main.ts

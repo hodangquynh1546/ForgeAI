@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useToast } from 'vue-toastification'
 import axiosClient from '@/utils/axiosClient'
@@ -14,6 +14,12 @@ const password = ref('')
 const show = ref(false)
 const loading = ref(false)
 const error = ref('')
+
+// Tự đăng ký mặc định tắt (Admin cấp tài khoản): chỉ hiện liên kết Đăng ký khi Lõi bật.
+const selfRegistration = ref(false)
+onMounted(async () => {
+  try { selfRegistration.value = !!(await axiosClient.get('/api/auth/config')).data?.data?.selfRegistration } catch { /* giữ tắt */ }
+})
 
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID
 const googleEnabled = computed(() => !!GOOGLE_CLIENT_ID)
@@ -52,6 +58,11 @@ async function submit() {
     localStorage.setItem('refreshToken', data.refreshToken)
     localStorage.setItem('userId', data.sub)
     localStorage.setItem('email', email.value.trim().toLowerCase())
+    if (data.mustChangePassword) {
+      // mật khẩu tạm do Admin cấp: phải đổi trước khi dùng hệ thống
+      router.push({ path: '/change-password', query: route.query.next ? { next: route.query.next } : {} })
+      return
+    }
     toast.success('Đăng nhập thành công')
     goAfterLogin(data.accessToken)
   } catch (e) {
@@ -86,7 +97,8 @@ async function submit() {
     </template>
     <template #footer>
       <router-link to="/forgot-password">Quên mật khẩu?</router-link>
-      <span>Chưa có tài khoản? <router-link to="/register">Đăng ký</router-link></span>
+      <span v-if="selfRegistration">Chưa có tài khoản? <router-link to="/register">Đăng ký</router-link></span>
+      <span v-else>Chưa có tài khoản? Liên hệ quản trị viên.</span>
     </template>
   </AuthShell>
 </template>

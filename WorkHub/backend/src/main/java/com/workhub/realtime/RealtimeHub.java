@@ -113,6 +113,22 @@ public class RealtimeHub {
 		}
 	}
 
+	/** Closes every open socket of the user (account locked or signed out everywhere); clients will not get back in. */
+	public void closeUser(UUID userId) {
+		Set<WebSocketSession> set = sessions.remove(userId);
+		if (set == null) {
+			return;
+		}
+		for (WebSocketSession s : set) {
+			try {
+				s.close(org.springframework.web.socket.CloseStatus.POLICY_VIOLATION.withReason("session revoked"));
+			}
+			catch (java.io.IOException | IllegalStateException ex) {
+				// already gone
+			}
+		}
+	}
+
 	/** Which of these people have at least one open session. */
 	public Set<UUID> online(Collection<UUID> userIds) {
 		Set<UUID> out = new HashSet<>();

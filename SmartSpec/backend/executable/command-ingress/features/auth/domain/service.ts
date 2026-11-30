@@ -24,6 +24,8 @@ import { AuthError } from "./errors";
 import { assertPasswordPolicy } from "./password";
 import { workhubIdentity } from "./identity";
 import { workhubSyncService } from "../../workhub/domain/service";
+import { signCoreAccessToken, signCoreRefreshToken, CoreUser } from "./coreToken";
+import { forgetSession, revokeEverywhere } from "../../core/sessions";
 
 export class AuthServiceImpl implements AuthService {
   googleIdentityBroker: GoogleIdentityBroker;
@@ -53,20 +55,16 @@ export class AuthServiceImpl implements AuthService {
     return crypto.createHmac("sha256", this.jwtOtpSecret).update(`${email}:${otp}`).digest("hex");
   }
 
-  signAccessToken(payload: any): string {
-    return jwt.sign(
-      {
-        ...payload,
-      },
-      this.jwtSecret,
-      { expiresIn: "1d" }
-    );
+  /** Cặp token của một phiên: access (dùng chung mọi phân hệ, xem coreToken.ts) + refresh. */
+  issueTokens(user: CoreUser, sessionID: string): { accessToken: string; refreshToken: string } {
+    return {
+      accessToken: signCoreAccessToken(user, sessionID, this.jwtSecret),
+      refreshToken: signCoreRefreshToken(user, sessionID, this.jwtRefreshSecret),
+    };
   }
 
-  signRefreshToken(payload: any): string {
-    return jwt.sign({ ...payload, typ: "offline" }, this.jwtRefreshSecret, {
-      expiresIn: "30d",
-    });
+  private selfRegistrationOpen(): boolean {
+    return env.SELF_REGISTRATION;
   }
 
   verifyToken(token: string, secret: string): any {
@@ -75,6 +73,9 @@ export class AuthServiceImpl implements AuthService {
 
   async createUserIfNotExists(userProfile: any): Promise<any> {
     let user = await User.findOne({ email: userProfile.email });
+    if (!user && !this.selfRegistrationOpen()) {
+      throw new AuthError(403, "ACCOUNT_NOT_PROVISIONED", "Tài khoản chưa được cấp. Hãy liên hệ quản trị viên.");
+    }
     if (!user) {
       user = new User({
         name: userProfile.name,
@@ -117,15 +118,9 @@ export class AuthServiceImpl implements AuthService {
     });
 
     const user = await this.createUserIfNotExists(userProfile);
+    if (user.status === "INACTIVE") throw new AuthError(403, "ACCOUNT_DISABLED", "Tài khoản đã bị vô hiệu hoá");
     const sessionID = uuidv4();
-    const jwtPayload = {
-      _id: user._id,
-      sub: user._id,
-      sid: sessionID,
-      system_role: user.system_role
-    };
-    const accessToken = this.signAccessToken(jwtPayload);
-    const refreshToken = this.signRefreshToken(jwtPayload);
+    const { accessToken, refreshToken } = this.issueTokens(user, sessionID);
     const session = new Session({ sessionID: sessionID, userID: user._id });
     await session.save();
 
@@ -152,6 +147,7 @@ export class AuthServiceImpl implements AuthService {
     await Session.deleteOne({
       sessionID: sid,
     });
+    forgetSession(String(sid));
     await this.logService.createLog({
       user_id: sub?.toString(),
       target_id: sub?.toString(),
@@ -209,9 +205,7 @@ export class AuthServiceImpl implements AuthService {
 
   private async startSession(user: any, message: string, ip?: string, userAgent?: string): Promise<ExchangeTokenResult> {
     const sessionID = uuidv4();
-    const jwtPayload = { _id: user._id, sub: user._id, sid: sessionID, system_role: user.system_role };
-    const accessToken = this.signAccessToken(jwtPayload);
-    const refreshToken = this.signRefreshToken(jwtPayload);
+    const { accessToken, refreshToken } = this.issueTokens(user, sessionID);
     await new Session({ sessionID, userID: user._id }).save();
     await this.logService.createLog({
       user_id: user._id.toString(), target_id: user._id.toString(), action: "login", target_type: "system",
@@ -262,6 +256,9 @@ export class AuthServiceImpl implements AuthService {
    * password this is the same person, so the account is simply created here too; a different password is refused.
    */
   async register(email: string, password: string, confirmPassword: string, ip?: string, userAgent?: string): Promise<ExchangeTokenResult & { emailVerified: boolean }> {
+    if (!this.selfRegistrationOpen()) {
+      throw new AuthError(403, "REGISTRATION_DISABLED", "Đăng ký đã tắt: tài khoản do quản trị viên cấp.");
+    }
     const normalized = this.normalizeEmail(email);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)) throw new AuthError(400, "INVALID_EMAIL", "Email không hợp lệ");
     this.checkPassword(password);
@@ -341,7 +338,7 @@ export class AuthServiceImpl implements AuthService {
       return { isTwoFactorEnabled: true, otpToken };
     }
     const tokens = await this.startSession(user, `User "${user.email}" logged in successfully.`, ip, userAgent);
-    return { isTwoFactorEnabled: false, ...tokens };
+    return { isTwoFactorEnabled: false, ...tokens, mustChangePassword: !!user.must_change_password };
   }
 
   /** Always answers the same way, and never returns the token: it only goes to the mailbox. */
@@ -368,7 +365,7 @@ export class AuthServiceImpl implements AuthService {
     user.password_changed_at = new Date();
     user.email_verified = true; // following the link proves the address is theirs
     await user.save();
-    await Session.deleteMany({ userID: user._id }); // sign out everywhere, like WorkHub
+    await revokeEverywhere(String(user._id), "sessions"); // sign out everywhere: Web, VS Code, Work module
     await workhubIdentity.setPassword(user.email, newPassword); // the same account in WorkHub gets the new password now
     await this.logService.createLog({ user_id: user._id.toString(), target_id: user._id.toString(), action: "update_user", target_type: "system",
       details: { message: `"${user.email}" đã đặt lại mật khẩu.` }, level: "info", ip, user_agent: userAgent });
@@ -384,12 +381,11 @@ export class AuthServiceImpl implements AuthService {
     }
     const session = await Session.findOne({ sessionID: claims.sid });
     if (!session) throw new AuthError(401, "INVALID_REFRESH_TOKEN", "Phiên đăng nhập đã hết hạn, hãy đăng nhập lại");
-    const user = await User.findById(claims.sub).select("system_role status");
+    const user = await User.findById(claims.sub).select("email name system_role status must_change_password");
     if (!user || user.status === "INACTIVE") throw new AuthError(401, "INVALID_REFRESH_TOKEN", "Tài khoản không còn hiệu lực");
 
-    // system_role must survive a refresh, otherwise an admin turns into a participant after the first token rotation
-    const jwtPayload = { _id: claims.sub, sub: claims.sub, sid: claims.sid, system_role: user.system_role };
-    return { sub: String(claims.sub), accessToken: this.signAccessToken(jwtPayload), refreshToken: this.signRefreshToken(jwtPayload) };
+    // role, name and the password-change flag are read again, so a change in Core reaches every module on the next refresh
+    return { sub: String(claims.sub), ...this.issueTokens(user, claims.sid) };
   }
 
   async verifyOTP(
@@ -422,15 +418,9 @@ export class AuthServiceImpl implements AuthService {
     }
 
     // Sau khi xác thực thành công, tạo session và cấp token cho người dùng.
+    if (user.status === "INACTIVE") throw new AuthError(403, "ACCOUNT_DISABLED", "Tài khoản đã bị vô hiệu hoá");
     const sessionID = uuidv4();
-    const jwtPayload = {
-      _id: user._id,
-      sub: user._id,
-      sid: sessionID,
-      system_role: user.system_role
-    };
-    const accessToken = this.signAccessToken(jwtPayload);
-    const refreshToken = this.signRefreshToken(jwtPayload);
+    const { accessToken, refreshToken } = this.issueTokens(user, sessionID);
     const session = new Session({ sessionID, userID: user._id });
     await session.save();
     await this.logService.createLog({
@@ -448,6 +438,30 @@ export class AuthServiceImpl implements AuthService {
       accessToken,
       sub: String(user._id),
     };
+  }
+
+  /**
+   * Đổi mật khẩu bằng mật khẩu hiện tại (kể cả mật khẩu tạm Admin cấp). Xoá cờ bắt đổi mật khẩu, đăng xuất mọi phiên khác,
+   * đẩy mật khẩu mới sang module Công việc và trả cặp token mới (không còn `pwd_change`).
+   */
+  async changePassword(userId: string, currentPassword: string, newPassword: string, ip?: string, userAgent?: string): Promise<ExchangeTokenResult> {
+    const user = await User.findById(userId);
+    if (!user) throw new AuthError(404, "USER_NOT_FOUND", "Không tìm thấy tài khoản");
+    if (user.status === "INACTIVE") throw new AuthError(403, "ACCOUNT_DISABLED", "Tài khoản đã bị vô hiệu hoá");
+    if (!user.password || !(await bcrypt.compare(String(currentPassword ?? ""), user.password))) {
+      throw new AuthError(400, "WRONG_PASSWORD", "Mật khẩu hiện tại không đúng");
+    }
+    this.checkPassword(newPassword);
+    if (currentPassword === newPassword) throw new AuthError(400, "SAME_PASSWORD", "Mật khẩu mới phải khác mật khẩu hiện tại");
+    user.password = await bcrypt.hash(newPassword, 10);
+    user.password_changed_at = new Date();
+    user.must_change_password = false;
+    await user.save();
+    await revokeEverywhere(String(user._id), "sessions"); // mọi phiên cũ (kể cả phiên dùng mật khẩu tạm) hết hiệu lực ở mọi nơi
+    await workhubIdentity.setPassword(user.email, newPassword).catch(() => undefined);
+    await this.logService.createLog({ user_id: user._id.toString(), target_id: user._id.toString(), action: "update_user", target_type: "system",
+      details: { message: `"${user.email}" đã đổi mật khẩu.` }, level: "info", ip, user_agent: userAgent });
+    return this.startSession(user, `User "${user.email}" changed the password and signed in again.`, ip, userAgent);
   }
 
   async sendmail(

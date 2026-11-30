@@ -230,6 +230,7 @@
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
 import axiosClient from '@/utils/axiosClient'
+import { useToast } from 'vue-toastification'
 
 const props = defineProps({
   user: {
@@ -395,20 +396,35 @@ const sendMessage = () => {
   console.log('Send message to:', user.value.email)
 }
 
-const resetPassword = () => {
-  // Implement reset password functionality
-  console.log('Reset password for:', user.value.id)
+const toast = useToast()
+
+// Đặt lại mật khẩu: server sinh mật khẩu tạm (hiện một lần để chuyển cho người dùng), bắt đổi ở lần đăng nhập tới
+// và đăng xuất mọi phiên của người đó.
+const resetPassword = async () => {
+  if (!confirm(`Đặt lại mật khẩu cho ${user.value.email}? Mọi phiên đăng nhập của họ sẽ bị đăng xuất.`)) return
+  try {
+    const { data } = await axiosClient.put(`/api/users/reset-password/${user.value.id}`)
+    const r = data?.data ?? {}
+    toast.success(`Mật khẩu tạm: ${r.temporaryPassword}${r.emailed ? ' (đã gửi email)' : ''}`, { timeout: 30000 })
+  } catch (e) {
+    toast.error(e.response?.data?.message || 'Không đặt lại được mật khẩu')
+  }
 }
 
-const deactivateUser = () => {
-  // Implement deactivate user functionality
-  console.log('Deactivate user:', user.value.id)
+// Khoá tài khoản thu hồi mọi phiên ngay (Web, VS Code, module Công việc).
+const setActive = async (active) => {
+  try {
+    await axiosClient.patch(`/api/users/${user.value.id}/status`, { active })
+    user.value.status = active ? 'ACTIVE' : 'INACTIVE'
+    toast.success(active ? 'Đã mở khoá tài khoản' : 'Đã khoá tài khoản và thu hồi mọi phiên')
+  } catch (e) {
+    toast.error(e.response?.data?.message || 'Không đổi được trạng thái')
+  }
 }
 
-const activateUser = () => {
-  // Implement activate user functionality
-  console.log('Activate user:', user.value.id)
-}
+const deactivateUser = () => setActive(false)
+
+const activateUser = () => setActive(true)
 onMounted(() => {
   if (activeTab.value === 'activity') {
     fetchUserActivities()

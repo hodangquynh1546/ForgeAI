@@ -293,15 +293,6 @@ const validateForm = () => {
   return isValid
 }
 
-const generateRandomPassword = () => {
-  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*'
-  let password = ''
-  for (let i = 0; i < 12; i++) {
-    password += chars.charAt(Math.floor(Math.random() * chars.length))
-  }
-  return password
-}
-
 const toast = useToast()
 
 const handleAddUser = async () => {
@@ -309,12 +300,17 @@ const handleAddUser = async () => {
 
   loading.value = true
   try {
-    const password = formData.generateRandomPassword ? generateRandomPassword() : formData.password
-    // Tạo tài khoản thật (trước đây chỉ giả lập rồi đóng hộp thoại). Mật khẩu ngẫu nhiên được hiện một lần để quản trị viên chuyển cho người dùng.
+    // Mật khẩu ngẫu nhiên do server sinh (đủ luật mật khẩu) và trả về đúng một lần để quản trị viên chuyển cho người dùng.
+    // Người dùng phải đổi mật khẩu ở lần đăng nhập đầu (requirePasswordChange).
     const { data } = await axiosClient.post('/api/users', {
-      email: formData.email.trim(), name: formData.name.trim(), password, system_role: formData.role === 'ADMIN' ? 'ADMIN' : 'PARTICIPANT',
+      email: formData.email.trim(), name: formData.name.trim(),
+      ...(formData.generateRandomPassword ? {} : { password: formData.password }),
+      system_role: formData.role === 'ADMIN' ? 'ADMIN' : 'PARTICIPANT',
+      requirePasswordChange: formData.requirePasswordChange, sendWelcomeEmail: formData.sendWelcomeEmail,
     })
-    toast.success(formData.generateRandomPassword ? `Đã tạo tài khoản. Mật khẩu tạm: ${password}` : 'Đã tạo tài khoản', { timeout: formData.generateRandomPassword ? 20000 : 3000 })
+    const created = data?.data ?? {}
+    const sent = created.emailed ? ' Đã gửi email thông tin đăng nhập.' : ''
+    toast.success(created.temporaryPassword ? `Đã tạo tài khoản. Mật khẩu tạm: ${created.temporaryPassword}.${sent}` : `Đã tạo tài khoản.${sent}`, { timeout: created.temporaryPassword ? 30000 : 4000 })
     emit('add', data?.data)
 
     // Reset form

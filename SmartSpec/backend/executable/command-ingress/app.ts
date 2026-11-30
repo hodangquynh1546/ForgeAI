@@ -221,6 +221,7 @@ const createHttpServer = (redisClient: any) => {
       "/api/auth/forgot-password",
       "/api/auth/reset-password",
       "/api/auth/resend-verification",
+      "/api/auth/change-password",
     ],
     authLimiter
   );

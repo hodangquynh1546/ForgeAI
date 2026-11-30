@@ -15,6 +15,8 @@ const userSchema = new Schema({
   email_verified: { type: Boolean, default: false },
   // Khi mật khẩu được đổi lần cuối. So sánh với WorkHub để mật khẩu đổi ở một bên được bên kia nhận, và mật khẩu cũ không bao giờ sống lại.
   password_changed_at: { type: Date, default: null },
+  // Mật khẩu tạm do Admin cấp/đặt lại: đăng nhập xong phải đổi mới dùng được hệ thống (token mang pwd_change).
+  must_change_password: { type: Boolean, default: false },
   status: {
     type: String,
     enum: ["ACTIVE", "INACTIVE"],
