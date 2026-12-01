@@ -11,6 +11,7 @@ import initAiRunsRoute from "./features/ai_runs/adapter/route";
 import initAiProxyRoute from "./features/ai_gateway/adapter/proxy.route";
 import initAgentRoute from "./features/agent/adapter/route";
 import initCiRoute from "./features/ci/adapter/route";
+import initDeployRoute, { initDeployIngestRoute } from "./features/deploy/adapter/route";
 import initWorkhubRoute, { initWorkhubCallbackRoute } from "./features/workhub/adapter/route";
 import appLogger from "../../lib/logger";
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -163,6 +164,8 @@ const createHttpServer = (redisClient: any) => {
   // Chỉ public thư mục avatars; các file upload khác không được phơi ra ngoài.
   const uploadsDir = path.resolve(env.UPLOADS_PATH);
   app.use("/uploads/avatars", express.static(path.join(uploadsDir, "avatars")));
+  // bản đã deploy/CI gửi lỗi và trạng thái bằng khoá dự án: CORS riêng (mọi origin, không cookie), gắn trước cors chung
+  app.use('/api/deploy/ingest', initDeployIngestRoute());
   app.use(
     cors({
       origin: env.CLIENT_URL,
@@ -254,6 +257,7 @@ const createHttpServer = (redisClient: any) => {
   app.use('/api/ai-runs', initAiRunsRoute()); // lượt chạy AI coding agent
   app.use('/api/agent', initAgentRoute()); // thiết bị nhận việc, báo tiến độ/kết quả
   app.use('/api/ci', initCiRoute()); // báo cáo test CI, mã test case, độ phủ use case
+  app.use('/api/deploy', initDeployRoute()); // Cổng 5: phát hành, deploy thử, lỗi từ bản deploy → Bug
   app.use('/api/integrations/workhub', initWorkhubCallbackRoute());
   app.use('/api/input', initInputHandleRoute(inputHandleController));
   app.use('/api/usecaseManagement', initUsecaseRoute(usecaseController));

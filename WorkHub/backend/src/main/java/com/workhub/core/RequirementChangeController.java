@@ -43,7 +43,8 @@ public class RequirementChangeController {
 	public record Change(String usecaseId, String name, Boolean removed, String diff) {
 	}
 
-	public record Report(String coreProjectId, String version, List<Change> changes) {
+	/** {@code workProjectId}: while ForgeBridge still links projects (phase 1) this module may not know the Core id yet. */
+	public record Report(String coreProjectId, String workProjectId, String version, List<Change> changes) {
 	}
 
 	@PostMapping("/api/integrations/core/requirement-changes")
@@ -53,6 +54,7 @@ public class RequirementChangeController {
 			throw ApiException.forbidden("FORBIDDEN", "Only ForgeAI Core may call this endpoint");
 		}
 		Project project = projects.findByCoreProjectId(report.coreProjectId())
+			.or(() -> byWorkId(report))
 			.orElseThrow(() -> ApiException.notFound("PROJECT_NOT_FOUND", "No project for this Core project"));
 		// the history needs an actor: the project manager stands in for Core
 		java.util.UUID actor = members.findAllByProjectIdAndRole(project.getId(), ProjectRole.PROJECT_MANAGER).stream()
@@ -66,6 +68,24 @@ public class RequirementChangeController {
 					truncate(c.diff()), c.name());
 		}
 		return Map.of("flagged", flagged);
+	}
+
+	/** Fallback by this module's id, only for a project not yet tied to another Core project; ties it now. */
+	private java.util.Optional<Project> byWorkId(Report report) {
+		if (report.workProjectId() == null || report.coreProjectId() == null) {
+			return java.util.Optional.empty();
+		}
+		java.util.UUID id;
+		try {
+			id = java.util.UUID.fromString(report.workProjectId());
+		}
+		catch (IllegalArgumentException ex) {
+			return java.util.Optional.empty();
+		}
+		return projects.findById(id).filter((p) -> p.getCoreProjectId() == null).map((p) -> {
+			p.linkCore(report.coreProjectId());
+			return p;
+		});
 	}
 
 	/** Diffs are for reading, not storage: at most 20 000 characters per task. */

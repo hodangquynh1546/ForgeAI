@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { configured, E2E, signIn } from './support'
+import { call, configured, E2E, signIn } from './support'
 
 // Cổng 4 – AI làm task. Lượt chạy và kho GitHub được giả lập (page.route): agent thật cần GitHub App + máy dev có
 // VS Code, không có trong môi trường test. Kiểm tra giao diện hiển thị PR/CI/test và gửi đúng thao tác về Lõi.
@@ -35,41 +35,48 @@ test('AI làm task: xem lượt chạy, trả lời câu hỏi, huỷ, giao cho 
     return route.fulfill({ status: 201, json: { success: true, data: current } })
   })
 
-  // trang chi tiết của một công việc bất kỳ trong backlog
-  await page.goto(`/project/${E2E.projectId}/work/backlog`)
-  await page.locator('li.wk-issue a').first().click()
-  await expect(page.getByRole('heading', { name: 'AI làm task này' })).toBeVisible()
+  // một công việc của riêng test (xoá ở cuối) để không phụ thuộc backlog có sẵn
+  const whId = ((await call(page, '/api/work/projects')).body?.data ?? []).find((r) => r.projectId === E2E.projectId)?.workProjectId
+  expect(whId, 'dự án E2E phải có dự án Công việc').toBeTruthy()
+  const issue = (await call(page, `/wh/api/projects/${whId}/issues`, { method: 'POST', body: { type: 'TASK', title: `E2E AI làm task ${Date.now()}` } })).body
+  expect(issue?.id).toBeTruthy()
+  try {
+    await page.goto(`/project/${E2E.projectId}/work/issues/${issue.id}`)
+    await expect(page.getByRole('heading', { name: 'AI làm task này' })).toBeVisible()
 
-  const card = page.locator('article.run').first()
-  await expect(card).toContainText('Cần trả lời')
-  await expect(card).toContainText('#7')
-  await expect(card).toContainText('Yêu cầu sửa')
-  await expect(card).toContainText('9 đạt')
-  await expect(card).toContainText('Đã thêm API đăng nhập')
+    const card = page.locator('article.run').first()
+    await expect(card).toContainText('Cần trả lời')
+    await expect(card).toContainText('#7')
+    await expect(card).toContainText('Yêu cầu sửa')
+    await expect(card).toContainText('9 đạt')
+    await expect(card).toContainText('Đã thêm API đăng nhập')
 
-  await page.getByLabel('Câu trả lời cho AI').fill('5 lần')
-  await page.getByRole('button', { name: 'Gửi câu trả lời' }).click()
-  await expect(card).toContainText('Chờ máy nhận')
-  expect(posted.at(-1)).toMatchObject({ path: '/api/ai-runs/r1/answer', body: { answer: '5 lần' } })
+    await page.getByLabel('Câu trả lời cho AI').fill('5 lần')
+    await page.getByRole('button', { name: 'Gửi câu trả lời' }).click()
+    await expect(card).toContainText('Chờ máy nhận')
+    expect(posted.at(-1)).toMatchObject({ path: '/api/ai-runs/r1/answer', body: { answer: '5 lần' } })
 
-  page.once('dialog', (d) => d.accept())
-  await page.getByRole('button', { name: 'Huỷ lượt chạy' }).click()
-  await expect(card).toContainText('Đã huỷ')
+    page.once('dialog', (d) => d.accept())
+    await page.getByRole('button', { name: 'Huỷ lượt chạy' }).click()
+    await expect(card).toContainText('Đã huỷ')
 
-  // giao lượt mới (nút chỉ hiện khi người xem sửa được task và task chưa xong)
-  const give = page.getByRole('button', { name: 'Giao cho AI' })
-  if (await give.isVisible()) {
-    await give.click()
-    await page.getByPlaceholder(/dùng lại component/).fill('Viết test cho API')
-    await page.locator('form').getByRole('button', { name: 'Giao cho AI' }).click()
-    await expect(page.locator('article.run').first()).toContainText('Chờ máy nhận')
-    expect(posted.at(-1).body).toMatchObject({ instructions: 'Viết test cho API' })
+    // giao lượt mới (nút chỉ hiện khi người xem sửa được task và task chưa xong)
+    const give = page.getByRole('button', { name: 'Giao cho AI' })
+    if (await give.isVisible()) {
+      await give.click()
+      await page.getByPlaceholder(/dùng lại component/).fill('Viết test cho API')
+      await page.locator('form').getByRole('button', { name: 'Giao cho AI' }).click()
+      await expect(page.locator('article.run').first()).toContainText('Chờ máy nhận')
+      expect(posted.at(-1).body).toMatchObject({ instructions: 'Viết test cho API' })
+    }
+
+    // tab tổng hợp
+    await page.goto(`/project/${E2E.projectId}/work/runs`)
+    await expect(page.getByRole('heading', { name: 'AI chạy task' })).toBeVisible()
+    await expect(page.locator('table')).toContainText('E2E-1')
+  } finally {
+    await call(page, `/wh/api/issues/${issue.id}`, { method: 'DELETE' })
   }
-
-  // tab tổng hợp
-  await page.goto(`/project/${E2E.projectId}/work/runs`)
-  await expect(page.getByRole('heading', { name: 'AI chạy task' })).toBeVisible()
-  await expect(page.locator('table')).toContainText('E2E-1')
 })
 
 test('Kiểm thử: độ phủ use case và kết quả CI hiển thị được', async ({ page }) => {

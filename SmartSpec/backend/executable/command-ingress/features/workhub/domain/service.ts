@@ -79,7 +79,11 @@ export class WorkhubSyncService {
 
   /** Called from the usecase/version socket services: any change to a project's spec ends up here. */
   schedule(projectId: string, actorUserId?: string, delayMs = DEBOUNCE_MS) {
-    if (!env.WORKHUB_ENABLED) return;
+    if (!env.WORKHUB_ENABLED) {
+      // giai đoạn 2: Lõi tự đẩy tài liệu thiết kế sang tab Tài liệu (nạp muộn: tránh vòng import)
+      void import("../../work/domain/designSync").then((m) => m.scheduleDesignSync(projectId)).catch(() => undefined);
+      return;
+    }
     if (actorUserId) this.actors.set(projectId, actorUserId);
     clearTimeout(this.timers.get(projectId));
     this.timers.set(projectId, setTimeout(() => {
@@ -100,7 +104,7 @@ export class WorkhubSyncService {
    * (not being analysed) one that has use cases (e.g. a draft written by Claude/MCP); else the newest completed one;
    * else the current version, so that even an empty project gets its WorkHub project at once.
    */
-  private async specVersion(projectId: string): Promise<any | null> {
+  async specVersion(projectId: string): Promise<any | null> {
     const versions: any[] = await Version.find({ project_id: projectId }).sort({ created_at: -1 }).limit(15).lean();
     const done = versions.filter((v) => v.status === "completed");
     for (const v of done) if (await Usecase.exists({ version_id: v._id })) return v;

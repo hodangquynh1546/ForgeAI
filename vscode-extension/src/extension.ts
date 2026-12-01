@@ -1,6 +1,7 @@
 import * as os from "os";
 import * as vscode from "vscode";
 import { runAgent } from "./agent";
+import { claudeVersion, runClaudeCli } from "./claudeCli";
 import { DeviceAuth } from "./auth";
 import { CoreClient } from "./core";
 import { executeRun } from "./runner";
@@ -73,9 +74,11 @@ export function activate(context: vscode.ExtensionContext): void {
     if (!prompt) return;
 
     const cfg = vscode.workspace.getConfiguration("forgeai");
-    const token = await auth.accessToken().catch(() => null);
+    const local = engine() === "claude-code";
+    if (local && !(await ensureClaudeCode())) return;
+    const token = local ? null : await auth.accessToken().catch(() => null);
     const gateway = token ? { baseUrl: `${coreUrl()}/api/ai/proxy`, token } : null;
-    if (!gateway && !process.env.ANTHROPIC_API_KEY) {
+    if (!local && !gateway && !process.env.ANTHROPIC_API_KEY) {
       const signIn = "Đăng nhập";
       const c = await vscode.window.showWarningMessage("Chưa đăng nhập ForgeAI.", signIn);
       if (c === signIn) void vscode.commands.executeCommand("forgeai.signIn");
@@ -85,16 +88,15 @@ export function activate(context: vscode.ExtensionContext): void {
     const abort = new AbortController();
     output.show(true);
     output.appendLine(`=== ${new Date().toLocaleString("vi-VN")} · ${folder.uri.fsPath}`);
-    output.appendLine(gateway ? `Qua Cổng AI: ${gateway.baseUrl}` : "Bản thử: dùng ANTHROPIC_API_KEY cục bộ");
+    output.appendLine(local ? "Claude Code trên máy này (tài khoản Claude của bạn)" : gateway ? `Qua Cổng AI: ${gateway.baseUrl}` : "Bản thử: dùng ANTHROPIC_API_KEY cục bộ");
 
     await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: "ForgeAI agent đang chạy…", cancellable: true }, async (_p, cancel) => {
       cancel.onCancellationRequested(() => abort.abort());
       try {
-        const r = await runAgent({
-          cwd: folder.uri.fsPath, prompt, gateway, abort,
-          model: cfg.get<string>("model"), maxTurns: cfg.get<number>("maxTurns"), maxBudgetUsd: cfg.get<number>("maxBudgetUsd"),
-          onLog: (l) => output.appendLine(l),
-        });
+        const opts = { cwd: folder.uri.fsPath, prompt, abort, maxTurns: cfg.get<number>("maxTurns"), maxBudgetUsd: cfg.get<number>("maxBudgetUsd"), onLog: (l: string) => output.appendLine(l) };
+        const r = local
+          ? await runClaudeCli({ ...opts, bin: claudeBin(), model: cfg.get<string>("claudeCodeModel") || undefined })
+          : await runAgent({ ...opts, gateway, model: cfg.get<string>("model") });
         output.appendLine(`=== ${r.ok ? "Xong" : `Dừng (${r.subtype})`} · ${r.turns} lượt · $${r.costUsd.toFixed(4)} · bị chặn ${r.denied.length}`);
         if (r.text) output.appendLine(r.text);
         vscode.window.showInformationMessage(r.ok ? "ForgeAI agent đã xong." : `ForgeAI agent dừng: ${r.subtype}`);
@@ -106,6 +108,19 @@ export function activate(context: vscode.ExtensionContext): void {
   }));
 }
 
+const engine = () => (vscode.workspace.getConfiguration("forgeai").get<string>("engine") === "claude-code" ? "claude-code" : "gateway") as "gateway" | "claude-code";
+const claudeBin = () => vscode.workspace.getConfiguration("forgeai").get<string>("claudePath") || "claude";
+
+/** Engine Claude Code: lệnh `claude` phải có trên máy (người dùng tự đăng nhập Pro/Max bằng /login). */
+async function ensureClaudeCode(): Promise<boolean> {
+  const v = await claudeVersion(claudeBin());
+  if (v) { output.appendLine(`Claude Code: ${v}`); return true; }
+  const open = "Hướng dẫn";
+  const c = await vscode.window.showErrorMessage("Chưa tìm thấy Claude Code (lệnh `claude`). Cài: npm i -g @anthropic-ai/claude-code, rồi chạy `claude` và /login bằng tài khoản Claude Pro/Max. Hoặc đặt forgeai.claudePath.", open);
+  if (c === open) void vscode.env.openExternal(vscode.Uri.parse("https://docs.claude.com/en/docs/claude-code/setup"));
+  return false;
+}
+
 /** Nhận một lượt chạy (nếu có) và thực thi. `manual`: báo cả khi không có việc. */
 async function runNext(manual: boolean): Promise<void> {
   if (busy) { if (manual) vscode.window.showInformationMessage("Agent đang chạy một task."); return; }
@@ -114,6 +129,7 @@ async function runNext(manual: boolean): Promise<void> {
   if (!(await auth.current())) { if (manual) void vscode.commands.executeCommand("forgeai.signIn"); return; }
   busy = true;
   try {
+    if (engine() === "claude-code" && !(await ensureClaudeCode())) return;
     const ctx = await core.claim();
     if (!ctx) { if (manual) vscode.window.showInformationMessage("Không có task nào đang chờ agent của bạn."); return; }
     const cfg = vscode.workspace.getConfiguration("forgeai");
@@ -121,7 +137,8 @@ async function runNext(manual: boolean): Promise<void> {
     output.appendLine(`=== ${new Date().toLocaleString("vi-VN")} · ${ctx.run.task.key ?? ""} ${ctx.run.task.title} (lượt ${ctx.run.id})`);
     const outcome = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `ForgeAI: ${ctx.run.task.key ?? "task"} đang chạy…` }, () => executeRun(ctx, {
       core, gatewayBaseUrl: `${coreUrl()}/api/ai/proxy`, token: () => auth.accessToken(), workspaceRoot: folder.uri.fsPath,
-      model: cfg.get<string>("model"), testCommand: cfg.get<string>("testCommand") || null,
+      engine: engine(), claudeBin: claudeBin(),
+      model: engine() === "claude-code" ? cfg.get<string>("claudeCodeModel") || undefined : cfg.get<string>("model"), testCommand: cfg.get<string>("testCommand") || null,
       author: { name: cfg.get<string>("commitName") || "ForgeAI Agent", email: cfg.get<string>("commitEmail") || "agent@forgeai.local" },
       log: (l) => output.appendLine(l),
     }));

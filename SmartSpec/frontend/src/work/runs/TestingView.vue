@@ -31,6 +31,21 @@ onMounted(async () => {
   }
 })
 
+// Bug chưa xong theo use case (mọi Bug gắn use case: từ test hỏng, lỗi bản deploy, hay tạo tay)
+const openBugs = ref({})
+async function loadOpenBugs() {
+  if (!whId.value) return
+  try {
+    const page = await wh(`/api/projects/${whId.value}/issues?type=BUG&status=TO_DO&status=IN_PROGRESS&status=CODE_REVIEW&status=TESTING&size=500`)
+    const count = {}
+    for (const b of page?.items ?? []) if (b.spec?.usecaseId) count[b.spec.usecaseId] = (count[b.spec.usecaseId] ?? 0) + 1
+    openBugs.value = count
+  } catch {
+    openBugs.value = {}
+  }
+}
+onMounted(loadOpenBugs)
+
 const pct = (r) => Math.round((r ?? 0) * 100)
 const rowCoverage = (u) => (u.testcases ? u.passing / u.testcases : 0)
 const openUc = ref(null)
@@ -66,10 +81,11 @@ async function loadCiBugs() {
     ciBugs.value = {}
   }
 }
+/** Use case (lineage, ổn định qua phiên bản) của test case có mã trong tên test: tra qua bảng độ phủ (đã quy đổi id → lineage). */
 function usecaseOf(c) {
   for (const code of c.codes ?? []) {
-    const tc = codes.value?.find((t) => t.code === code)
-    if (tc?.usecaseIds?.length) return tc.usecaseIds[0]
+    const row = cov.value?.usecases?.find((u) => u.cases.some((x) => x.code === code))
+    if (row) return row.usecaseId
   }
   return null
 }
@@ -129,7 +145,7 @@ const origin = window.location.origin.replace(':5174', ':8000')
         </div>
         <p v-if="!cov.usecases.length" class="wk-muted">Chưa có phiên bản đặc tả hoàn tất.</p>
         <table v-else class="ts-table">
-          <thead><tr><th>Use case</th><th class="num">Test case</th><th class="num">Tự động</th><th class="num">Đạt</th><th class="num">Hỏng</th><th>Độ phủ</th></tr></thead>
+          <thead><tr><th>Use case</th><th class="num">Test case</th><th class="num">Tự động</th><th class="num">Đạt</th><th class="num">Hỏng</th><th class="num">Bug mở</th><th>Độ phủ</th></tr></thead>
           <tbody>
             <template v-for="u in cov.usecases" :key="u.usecaseId">
               <tr class="ts-click" @click="openUc = openUc === u.usecaseId ? null : u.usecaseId">
@@ -138,10 +154,11 @@ const origin = window.location.origin.replace(':5174', ':8000')
                 <td class="num">{{ u.automated }}</td>
                 <td class="num">{{ u.passing }}</td>
                 <td class="num" :class="{ bad: u.failing }">{{ u.failing }}</td>
+                <td class="num" :class="{ bad: openBugs[u.usecaseId] }">{{ openBugs[u.usecaseId] ?? 0 }}</td>
                 <td><span class="ts-bar"><span :style="{ width: `${pct(rowCoverage(u))}%` }"></span></span> {{ pct(rowCoverage(u)) }}%</td>
               </tr>
               <tr v-if="openUc === u.usecaseId">
-                <td colspan="6">
+                <td colspan="7">
                   <p v-if="!u.cases.length" class="wk-small wk-muted">Use case chưa có test case. Tạo ở mục Test case của Đặc tả.</p>
                   <ul v-else class="ts-cases">
                     <li v-for="c in u.cases" :key="c.code" class="wk-small">

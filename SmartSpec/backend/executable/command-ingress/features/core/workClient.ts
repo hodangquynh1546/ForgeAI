@@ -38,13 +38,16 @@ export async function callWork(method: string, path: string, body?: unknown, tim
 }
 
 /** Gọi module Công việc THAY MẶT người dùng (token Lõi của họ): quyền do module Công việc kiểm tra như mọi request. */
-export async function callWorkAs(bearer: string, method: string, path: string, body?: unknown, timeoutMs = 15_000): Promise<WorkCallResult> {
+/**
+ * `integration`: kèm khoá nội bộ — module Công việc cho phép sửa tài liệu "do SmartSpec quản lý" (chỉ đọc với người dùng).
+ */
+export async function callWorkAs(bearer: string, method: string, path: string, body?: unknown, timeoutMs = 15_000, integration = false): Promise<WorkCallResult> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const res = await fetch(env.WORK_API_URL.replace(/\/$/, "") + path, {
       method,
-      headers: { "Content-Type": "application/json", Authorization: bearer },
+      headers: { "Content-Type": "application/json", Authorization: bearer, ...(integration && env.INTEGRATION_KEY ? { "X-Integration-Key": env.INTEGRATION_KEY } : {}) },
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: controller.signal,
     });

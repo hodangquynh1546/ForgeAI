@@ -105,11 +105,16 @@ async function installationEvent(event: string, p: any): Promise<void> {
   }
 }
 
-type WorkflowHandler = (payload: any) => Promise<void>;
-let workflowHandler: WorkflowHandler | null = null;
+type WorkflowHandler = (payload: any) => Promise<unknown>;
+const completedHandlers = new Set<WorkflowHandler>();
+const anyRunHandlers = new Set<WorkflowHandler>();
 /** Sprint 13: mọi workflow_run hoàn tất của kho đã liên kết (mọi nhánh, không chỉ nhánh của agent) → đọc báo cáo test. */
 export function onWorkflowCompleted(fn: WorkflowHandler): void {
-  workflowHandler = fn;
+  completedHandlers.add(fn);
+}
+/** Cổng 5: mọi workflow_run (requested / in_progress / completed) → trạng thái lượt deploy. */
+export function onWorkflowRun(fn: WorkflowHandler): void {
+  anyRunHandlers.add(fn);
 }
 
 /** Trả `true` khi đã xử lý, `false` khi là delivery trùng. */
@@ -126,9 +131,10 @@ export async function handleWebhook(event: string, deliveryId: string, payload: 
   }
   const patch = runPatchFromEvent(event, payload);
   const runs = patch ? await applyPatch(patch, payload) : 0;
-  if (event === "workflow_run" && payload?.action === "completed" && workflowHandler) {
+  if (event === "workflow_run") {
     // tải artifact có thể lâu: không giữ webhook (GitHub chờ tối đa 10 giây)
-    void workflowHandler(payload).catch((e) => logger.warn(`[github] workflow report: ${e.message}`));
+    const handlers = Array.from(anyRunHandlers).concat(payload?.action === "completed" ? Array.from(completedHandlers) : []);
+    for (const h of handlers) void h(payload).catch((e) => logger.warn(`[github] workflow_run handler: ${e.message}`));
   }
   return { duplicate: false, runs };
 }

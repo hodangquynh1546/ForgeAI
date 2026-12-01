@@ -19,6 +19,21 @@ AI coding agent của ForgeAI chạy **trên máy lập trình viên** (quyết 
 tạo nhánh, sửa code, chạy test, rồi ForgeAI đẩy nhánh và mở PR. Mọi lệnh gọi Claude đi qua **Cổng AI của Lõi**: key
 Claude không bao giờ nằm trên máy, mức dùng ghi theo người/task/lượt chạy, quota áp như mọi tính năng AI khác.
 
+## Claude Code trên máy này (gói Claude Pro/Max)
+
+Cài đặt `forgeai.engine` = **claude-code**: agent giao task cho lệnh `claude` (Claude Code) mà **chính bạn** đã cài và
+đăng nhập trên máy này (`claude` → `/login` bằng tài khoản Claude Pro/Max, hoặc key của bạn), chạy không giao diện
+(`claude -p --output-format stream-json`), như khi bạn tự gõ `claude` trong thư mục dự án. Mọi bước còn lại giữ nguyên:
+worktree riêng, commit, test, ForgeAI đẩy nhánh và mở PR.
+
+- ForgeAI **không** đọc, lưu hay chuyển tiếp thông tin đăng nhập Claude của bạn; Cổng AI của ForgeAI không tham gia, mức
+  dùng tính vào gói Claude của bạn (không vào hạn mức ForgeAI). Đây không phải cách dùng gói Pro/Max cho người khác:
+  mỗi lập trình viên dùng tài khoản Claude của chính mình trên máy của mình.
+- Giới hạn như engine Cổng AI: `--permission-mode dontAsk` (công cụ ngoài danh sách bị từ chối, không hỏi), danh sách
+  lệnh được phép sinh từ `policy.ts`, cấm `git push`, web, file bí mật; `--strict-mcp-config` (không nạp MCP cá nhân).
+- `forgeai.claudePath` nếu `claude` không nằm trong PATH; `forgeai.claudeCodeModel` để chọn model (trống = mặc định).
+- Phần AI chạy trên server (Lập kế hoạch: chia task, lập sprint) vẫn cần API key Claude có credit ở Cổng AI.
+
 ```bash
 npm install
 npm run build      # dist/

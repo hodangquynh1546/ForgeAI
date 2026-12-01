@@ -3,6 +3,7 @@ import { requireAuthorizedUser } from "../../../middlewares/auth";
 import { HttpRequest } from "../../../types";
 import { canSeeProject, projectOfWorkProject, workProjectsOf } from "../domain/service";
 import { latestSpecVersion, usecaseDiff } from "../domain/requirements";
+import { createMissingStories, StoryError } from "../domain/stories";
 
 const wrap = (fn: (req: HttpRequest, res: Response) => Promise<unknown>) => (req: Request, res: Response, next: NextFunction) =>
   fn(req as HttpRequest, res).catch(next);
@@ -42,6 +43,19 @@ export default function initWorkRoute(): express.Router {
     const diff = await usecaseDiff(projectId, String(req.params.lineageId), from);
     if (!diff) return void res.status(404).json({ success: false, code: "USECASE_NOT_FOUND" });
     res.json({ success: true, data: diff });
+  }));
+
+  // Tạo USER_STORY cho mọi use case của phiên bản mới nhất chưa có task (không cần AI); body.usecaseIds để giới hạn.
+  router.post("/projects/:projectId/usecase-stories", wrap(async (req, res) => {
+    const projectId = String(req.params.projectId);
+    if (!(await canSeeProject(req.getSubject(), projectId))) return void res.status(404).json({ success: false, code: "PROJECT_NOT_FOUND" });
+    try {
+      const ids = Array.isArray(req.body?.usecaseIds) ? req.body.usecaseIds.map(String) : undefined;
+      res.status(201).json({ success: true, data: await createMissingStories(req.getSubject(), String(req.headers.authorization ?? ""), projectId, ids) });
+    } catch (e) {
+      if (e instanceof StoryError) return void res.status(e.status).json({ success: false, code: e.code, message: e.message });
+      throw e;
+    }
   }));
 
   return router;
