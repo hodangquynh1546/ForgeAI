@@ -1,58 +1,20 @@
 import { expect, test } from '@playwright/test'
-import { configured, signIn } from './support'
+import { call, configured, signIn, until, withTempProject } from './support'
 
 // Vòng đời đặc tả → công việc → kiểm thử trên một dự án thử RIÊNG (tạo ở Lõi, vào thùng rác khi xong), vì test phải
 // chốt phiên bản đặc tả và gửi báo cáo CI, không nên làm bẩn dự án E2E dùng chung:
-//  1. (chỉ chế độ Lõi: cờ do sự kiện Lõi gửi) chốt phiên bản → sửa use case → chốt phiên bản mới → task gắn use case có
-//     cờ "Yêu cầu đã thay đổi" + diff → Giữ.
+//  1. chốt phiên bản → sửa use case → chốt phiên bản mới → task gắn use case có
+//     cờ "Yêu cầu đã thay đổi" + diff → Giữ (cả hai chế độ: Lõi gửi bằng khoá nội bộ INTEGRATION_KEY).
 //  2. báo cáo CI có test hỏng → "Tạo Bug" ở tab Kiểm thử → Bug có nhãn ci-test, không tạo trùng.
 test.skip(!configured, 'Cần E2E_EMAIL, E2E_PASSWORD, E2E_PROJECT_ID')
-
-const call = (page, path, init = {}) =>
-  page.evaluate(
-    async ({ path, init }) => {
-      const res = await fetch(path, {
-        ...init,
-        body: init.body ? JSON.stringify(init.body) : undefined,
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('accessToken')}` },
-      })
-      const body = res.status === 204 ? null : await res.json().catch(() => null)
-      return { status: res.status, body }
-    },
-    { path, init },
-  )
 
 const usecase = (goal) => ({
   usecases: [{ name: 'Đặt hàng', description: 'Khách đặt hàng', actor: 'Khách', goal, main_flow: [{ step: 1, actor: 'Khách', action: 'bấm đặt hàng', expected_result: 'có đơn' }] }],
 })
 
-async function until(fn, what, ms = 60_000) {
-  const end = Date.now() + ms
-  for (;;) {
-    const v = await fn()
-    if (v) return v
-    if (Date.now() > end) throw new Error(`Hết thời gian chờ: ${what}`)
-    await new Promise((r) => setTimeout(r, 1000))
-  }
-}
-
-/** Tạo dự án thử ở Lõi, chờ có dự án Công việc, chạy `fn`, rồi bỏ vào thùng rác (dự án Công việc được lưu trữ). */
-async function withTempProject(page, label, fn) {
-  const created = await call(page, '/api/projects', { method: 'POST', body: { name: `E2E ${label} ${Date.now()}`, description: 'Dự án thử, tự vào thùng rác', language: 'vi-VN' } })
-  expect(created.status).toBe(201)
-  const pid = created.body.data._id
-  try {
-    const whId = await until(async () => ((await call(page, '/api/work/projects')).body?.data ?? []).find((r) => r.projectId === pid)?.workProjectId, 'dự án Công việc')
-    await fn({ pid, whId })
-  } finally {
-    await call(page, `/api/projects/${pid}`, { method: 'DELETE' })
-  }
-}
-
 test('Yêu cầu đổi: task gắn use case có cờ và diff, quyết định Giữ', async ({ page }) => {
   test.setTimeout(180_000)
   await signIn(page)
-  test.skip(!(await call(page, '/api/workhub/status')).body?.data?.core, 'Cờ yêu cầu đổi chỉ có ở chế độ Lõi (giai đoạn 2)')
   const stamp = Date.now()
   await withTempProject(page, 'yêu cầu', async ({ pid, whId }) => {
     // phiên bản 1: một use case, chốt

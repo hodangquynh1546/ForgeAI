@@ -30,9 +30,10 @@ fi
 
 MODE="${FORGE_MODE:-bridge}"
 case "$MODE" in bridge|core) ;; *) echo "FORGE_MODE phải là bridge hoặc core (đang là '$MODE')"; exit 1 ;; esac
-CORE_ENV=()
+# Khoá nội bộ Lõi → Công việc (= INTEGRATION_WEBHOOK_SECRET của Công việc) ở cả hai chế độ: cờ "Yêu cầu đã thay đổi", khoá tài khoản.
+CORE_ENV=(INTEGRATION_KEY="$WEBHOOK_SECRET" WORK_API_URL=http://localhost:8080)
 # Biến truyền ở đây thắng giá trị trong backend/.env (dotenv không ghi đè biến đã có).
-[ "$MODE" = core ] && CORE_ENV=(WORKHUB_ENABLED=false CORE_EVENTS_ENABLED=true INTEGRATION_KEY="$WEBHOOK_SECRET" WORK_API_URL=http://localhost:8080)
+[ "$MODE" = core ] && CORE_ENV+=(WORKHUB_ENABLED=false CORE_EVENTS_ENABLED=true)
 
 start_one() { # name, dir, command...
   local name="$1" dir="$2"; shift 2

@@ -127,6 +127,24 @@ async function recreate(item) {
   }
 }
 
+const creatingStories = ref(false)
+/** Chế độ Lõi: mỗi use case chưa có task → một USER_STORY gắn use case + phiên bản đặc tả (`POST /api/work/projects/:id/usecase-stories`). */
+async function createStories() {
+  creatingStories.value = true
+  try {
+    const { data } = await axiosClient.post(`/api/work/projects/${projectId.value}/usecase-stories`)
+    const r = data.data
+    if (r.created.length) toast.success(`Đã tạo ${r.created.length} story (đặc tả phiên bản ${r.specVersion})`)
+    if (r.failed.length) toast.error(`${r.failed.length} use case chưa tạo được: ${r.failed[0].error}`)
+    if (!r.created.length && !r.failed.length) toast.info('Mọi use case đã có task')
+    await Promise.all([load(), loadProject(projectId.value)])
+  } catch (e) {
+    toast.error(workhubErrorMessage(e))
+  } finally {
+    creatingStories.value = false
+  }
+}
+
 async function refreshNow() {
   try {
     if (workhub.core) { await Promise.all([load(), loadProject(projectId.value)]); return } // Lõi đọc thẳng module Công việc mỗi lần tải
@@ -245,7 +263,8 @@ onBeforeUnmount(() => {
       <section v-if="waiting.length || deleted.length" class="side">
         <div v-if="waiting.length" class="card">
           <h2>Chờ đồng bộ ({{ waiting.length }})</h2>
-          <p v-if="workhub.core" class="muted small">Chưa có task. Tạo task bằng Lập kế hoạch AI (mục Công việc → AI) hoặc gắn use case cho một task có sẵn.</p>
+          <p v-if="workhub.core" class="muted small">Chưa có task. Tạo mỗi use case một story (không cần AI), dùng Lập kế hoạch AI để chia nhỏ, hoặc gắn use case cho một task có sẵn.</p>
+          <button v-if="workhub.core" class="primary small" type="button" :disabled="creatingStories" @click="createStories">{{ creatingStories ? 'Đang tạo…' : `Tạo story cho ${waiting.length} use case` }}</button>
           <p v-else class="muted small">Sẽ tự có task trong WorkHub sau lần đồng bộ kế tiếp.</p>
           <ul><li v-for="i in waiting" :key="i.key">{{ i.name }}</li></ul>
         </div>

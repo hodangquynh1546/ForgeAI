@@ -1,10 +1,10 @@
+import env from "../../../utils/env";
 import crypto from "crypto";
 import Project from "../../../../../internal/model/project";
 import Usecase from "../../../../../internal/model/usecase";
 import Version from "../../../../../internal/model/version";
 import logger from "../../../../../lib/logger";
 import { callWork } from "../../core/workClient";
-import { eventsEnabled } from "../../core/events";
 
 /**
  * "Yêu cầu đã thay đổi": task ở module Công việc nhớ use case (`usecase_id` = lineage, ổn định qua các phiên bản) và
@@ -69,7 +69,7 @@ export async function latestSpecVersion(projectId: string): Promise<{ id: string
   return v ? { id: String(v._id), number: String(v.version_number ?? "") } : null;
 }
 
-async function usecasesOf(versionId: string): Promise<Map<string, any>> {
+export async function usecasesOf(versionId: string): Promise<Map<string, any>> {
   const rows: any[] = await Usecase.find({ version_id: versionId }).lean();
   return new Map(rows.map((u) => [lineageOf(u), u]));
 }
@@ -109,7 +109,7 @@ export async function checkRequirements(projectId: string): Promise<{ version: s
   const changes = baseline ? await changesSince(baseline, current) : [];
   let sent = false;
   if (changes.length && project.work_link?.project_id) {
-    const r = await callWork("POST", "/api/integrations/core/requirement-changes", { coreProjectId: String(projectId), version: latest.number, changes });
+    const r = await callWork("POST", "/api/integrations/core/requirement-changes", { coreProjectId: String(projectId), workProjectId: project.work_link.project_id, version: latest.number, changes });
     if (!r.ok && !r.skipped) throw new Error(`Công việc trả ${r.status}`); // giữ mốc cũ: lần sau thử lại
     sent = r.ok;
   }
@@ -121,7 +121,8 @@ const timers = new Map<string, NodeJS.Timeout>();
 
 /** Gọi khi use case/phiên bản của dự án đổi (cùng chỗ với đồng bộ WorkHub); gộp trong 10 giây. */
 export function scheduleRequirementCheck(projectId: string, delayMs = 10_000): void {
-  if (!eventsEnabled() || !projectId) return;
+  // chạy ở cả giai đoạn 1 (Bridge) khi đã cấu hình khoá nội bộ với Công việc; không có khoá thì không gửi được
+  if (!env.INTEGRATION_KEY || !projectId) return;
   clearTimeout(timers.get(projectId));
   const timer = setTimeout(() => {
     timers.delete(projectId);

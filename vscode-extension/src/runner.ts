@@ -1,4 +1,5 @@
 import { runAgent } from "./agent";
+import { runClaudeCli } from "./claudeCli";
 import { CoreClient, EventBuffer, RunContext } from "./core";
 import * as fs from "fs";
 import { changedSince, commitAll, prepareWorktree, pushBranch, remoteFor, removeWorktree, worktreePath } from "./git";
@@ -19,6 +20,9 @@ export interface RunnerDeps {
   token: () => Promise<string | null>;
   workspaceRoot: string;
   model?: string;
+  /** "gateway": Agent SDK qua Cổng AI của ForgeAI (mặc định); "claude-code": lệnh `claude` đã đăng nhập (Pro/Max) của chính người dùng */
+  engine?: "gateway" | "claude-code";
+  claudeBin?: string;
   testCommand?: string | null;
   author: { name: string; email: string };
   log: (line: string) => void;
@@ -72,18 +76,22 @@ export async function executeRun(ctx: RunContext, d: RunnerDeps): Promise<"done"
   const timeout = setTimeout(() => abort.abort(), ctx.limits.timeoutMin * 60_000);
 
   try {
-    const token = await d.token();
-    if (!token) throw new Error("Phiên thiết bị đã hết, hãy đăng nhập lại");
+    const local = d.engine === "claude-code";
+    const token = local ? null : await d.token();
+    if (!local && !token) throw new Error("Phiên thiết bị đã hết, hãy đăng nhập lại");
     let started = false;
-    const result = await runAgent({
+    const common = {
       cwd: worktree, prompt: resumable ? resumePrompt(ctx) : buildPrompt(ctx), systemAppend: SYSTEM_APPEND, model: d.model,
       maxTurns: ctx.limits.maxTurns, maxBudgetUsd: ctx.limits.maxBudgetUsd, abort,
-      gateway: { baseUrl: d.gatewayBaseUrl, token },
       resume: resumable ? ctx.resumeSessionId! : undefined,
-      onSession: (sessionId) => { if (!started) { started = true; void d.core.start(id, sessionId); } },
-      onLog: (l) => say("log", l),
-      onDenied: (tool, reason) => events.push("denied", `${tool}: ${reason}`),
-    });
+      onSession: (sessionId: string) => { if (!started) { started = true; void d.core.start(id, sessionId); } },
+      onLog: (l: string) => say("log", l),
+      onDenied: (tool: string, reason: string) => events.push("denied", `${tool}: ${reason}`),
+    };
+    if (local) say("info", "Chạy bằng Claude Code trên máy này (tài khoản Claude của bạn, không tính vào hạn mức ForgeAI)");
+    const result = local
+      ? await runClaudeCli({ ...common, bin: d.claudeBin })
+      : await runAgent({ ...common, gateway: { baseUrl: d.gatewayBaseUrl, token: token! } });
     if (!started) await d.core.start(id, result.sessionId);
     if (cancelled) { say("warning", "Đã huỷ từ ForgeAI"); return "cancelled"; }
     if (abort.signal.aborted) throw new Error(`Quá thời gian ${ctx.limits.timeoutMin} phút`);

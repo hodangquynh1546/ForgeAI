@@ -164,4 +164,29 @@ class RequirementChangeTests {
 			.andExpect(status().isForbidden());
 	}
 
+
+	@Autowired
+	private com.workhub.project.ProjectRepository projectRepository;
+
+	@Test
+	void phaseOneProjectsAreFoundByTheirOwnIdOnceAndThenTiedToCore() throws Exception {
+		createTask("uc-pay", "1.0");
+		// như dự án do ForgeBridge tạo: chưa biết id của Lõi
+		projectRepository.findById(projectId).ifPresent((p) -> { p.linkCore(null); projectRepository.save(p); });
+		String newCore = UUID.randomUUID().toString();
+		String change = "{\"usecaseId\":\"uc-pay\",\"name\":\"Thanh toán\",\"diff\":\"+ mới\"}";
+		mockMvc
+			.perform(post("/api/integrations/core/requirement-changes").header("X-Integration-Key", KEY).contentType(MediaType.APPLICATION_JSON)
+				.content(String.format("{\"coreProjectId\":\"%s\",\"workProjectId\":\"%s\",\"version\":\"1.1\",\"changes\":[%s]}", newCore, projectId, change)))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.flagged").value(1));
+		org.assertj.core.api.Assertions.assertThat(projectRepository.findById(projectId).orElseThrow().getCoreProjectId()).isEqualTo(newCore);
+
+		// một dự án đã gắn Lõi khác thì không bị chiếm bằng id của nó
+		mockMvc
+			.perform(post("/api/integrations/core/requirement-changes").header("X-Integration-Key", KEY).contentType(MediaType.APPLICATION_JSON)
+				.content(String.format("{\"coreProjectId\":\"%s\",\"workProjectId\":\"%s\",\"version\":\"1.2\",\"changes\":[%s]}", UUID.randomUUID(), projectId, change)))
+			.andExpect(status().isNotFound());
+	}
+
 }

@@ -2,7 +2,7 @@
   "name": "forgeai-agent",
   "displayName": "ForgeAI Agent",
   "description": "Chạy AI coding agent của ForgeAI trên máy lập trình viên: nhận task, sửa code, chạy test, mở PR. Mọi lệnh gọi Claude đi qua Cổng AI của ForgeAI.",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "publisher": "forgeai",
   "private": true,
   "license": "UNLICENSED",
@@ -62,6 +62,29 @@
           "type": "string",
           "default": "http://localhost:8000",
           "description": "Địa chỉ Lõi ForgeAI (Cổng AI)."
+        },
+        "forgeai.engine": {
+          "type": "string",
+          "enum": [
+            "gateway",
+            "claude-code"
+          ],
+          "default": "gateway",
+          "enumDescriptions": [
+            "Cổng AI của ForgeAI (API key do quản trị cấp, tính vào hạn mức ForgeAI)",
+            "Claude Code trên máy này: lệnh `claude` đã đăng nhập bằng tài khoản Claude Pro/Max (hoặc key) của chính bạn"
+          ],
+          "description": "Cách agent gọi Claude khi làm task."
+        },
+        "forgeai.claudePath": {
+          "type": "string",
+          "default": "claude",
+          "description": "Đường dẫn lệnh Claude Code (engine claude-code)."
+        },
+        "forgeai.claudeCodeModel": {
+          "type": "string",
+          "default": "",
+          "description": "Model cho engine claude-code (trống = mặc định của Claude Code theo gói của bạn)."
         },
         "forgeai.model": {
           "type": "string",

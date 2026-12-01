@@ -54,9 +54,9 @@ Kiểm tra tay sau khi bật lại:
 | Đổi trạng thái task từ tab Tasks | Lõi gọi Công việc bằng token của người dùng |
 | Bình luận "đặc tả đã đổi" trên story | Cờ "Yêu cầu đã thay đổi" kèm diff (S5) |
 | MCP cho Claude Code | Trong Lõi: `/mcp/smartspec` (S6) |
-| **Tạo story cho mỗi use case mới** | **Tạm ngừng** tới sprint 9: AI chia task tạo task có `usecase_id`; trong lúc chờ, tạo task tay và gắn use case (`PUT /api/issues/{id}/usecase`) |
-| **Đẩy tài liệu thiết kế (SRS, sơ đồ, ERD) sang tab Tài liệu** | **Tạm ngừng**: xem ở mục Đặc tả hoặc qua MCP; tài liệu cũ ở Công việc giữ nguyên (chỉ đọc) |
-| **Test case thất bại → Bug** | **Tạm ngừng** tới sprint 13 (kết quả test từ CI, khớp mã test case) |
+| Tạo story cho mỗi use case mới | Nút "Tạo story cho N use case" ở tab Theo use case (`POST /api/work/projects/:id/usecase-stories`, không cần AI), hoặc AI chia task (Lập kế hoạch) |
+| Đẩy tài liệu thiết kế (SRS, sơ đồ, ERD) sang tab Tài liệu | Lõi tự đẩy (`work/domain/designSync.ts`, 15 giây sau khi đặc tả đổi), cùng `externalRef` với Bridge nên tài liệu cũ được cập nhật tiếp, không tạo trùng |
+| Test case thất bại → Bug | Báo cáo CI (sprint 13) → nút "Tạo Bug" ở tab Kiểm thử, gắn use case theo mã test case |
 | Webhook GitHub PR → trạng thái task | Thay bằng GitHub App (sprint 10) |
 
 Ba dòng in đậm là tính năng thật sự dừng trong khoảng sprint 6 → 9/13. Nếu chủ dự án không chấp nhận khoảng trống đó,

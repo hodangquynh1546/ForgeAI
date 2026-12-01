@@ -13,6 +13,7 @@ import { CreateProjectDto, UpdateProjectDto } from '../adapter/dto';
 import { InputService } from '../../orchestrator/domain/InputService';
 import { LogService } from '../../log/domain/service';
 import User from '../../../../../internal/model/user'
+import { purgeProject } from "./purge";
 
 export class ProjectService {
   private logService: LogService;
@@ -232,12 +233,9 @@ export class ProjectService {
       return true;
     }
 
-    await Promise.all([
-      Input.deleteMany({ project_id: project._id }),
-      Version.deleteMany({ project_id: project._id }),
-      ProjectLog.deleteMany({ project_id: project._id }),
-      Project.deleteOne({ _id: project._id }),
-    ]);
+    // đã ở thùng rác → xoá vĩnh viễn toàn bộ dữ liệu của dự án (trước chỉ xoá nhập liệu/phiên bản/nhật ký, để sót phần còn lại)
+    const purged = await purgeProject(project._id);
+    logger.info(`[project] xoá vĩnh viễn ${project._id}: ${JSON.stringify(purged)}`);
 
     return true;
   }

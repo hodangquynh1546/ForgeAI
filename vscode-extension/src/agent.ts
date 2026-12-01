@@ -79,32 +79,49 @@ export async function runAgent(o: AgentRunOptions): Promise<AgentRunResult> {
     },
   });
 
-  const result: AgentRunResult = { ok: false, subtype: "unknown", text: "", turns: 0, costUsd: 0, sessionId: null, denied, usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } };
-  for await (const m of q) {
-    if (m.type === "system" && (m as any).subtype === "init") {
-      result.sessionId = (m as any).session_id ?? null;
-      if (result.sessionId) o.onSession?.(result.sessionId);
-      log(`▶ phiên ${result.sessionId} · model ${(m as any).model ?? o.model ?? "?"}`);
-    } else if (m.type === "assistant") {
-      for (const block of (m as any).message?.content ?? []) {
-        if (block.type === "text" && block.text?.trim()) log(block.text.trim());
-        if (block.type === "tool_use") log(`🔧 ${block.name} ${summarize(block.input)}`);
-      }
-      if ((m as any).error) log(`⚠ ${(m as any).error}`);
-    } else if (m.type === "result") {
-      const r: any = m;
-      result.subtype = r.subtype;
-      result.ok = r.subtype === "success" && !r.is_error;
-      result.text = r.result ?? (r.errors ?? []).join("\n");
-      result.turns = r.num_turns ?? 0;
-      result.costUsd = r.total_cost_usd ?? 0;
-      result.usage = {
-        input: r.usage?.input_tokens ?? 0, output: r.usage?.output_tokens ?? 0,
-        cacheRead: r.usage?.cache_read_input_tokens ?? 0, cacheWrite: r.usage?.cache_creation_input_tokens ?? 0,
-      };
-    }
-  }
+  const result = emptyResult(denied);
+  for await (const m of q) consumeMessage(m, result, o);
   return result;
+}
+
+export const emptyResult = (denied: AgentRunResult["denied"] = []): AgentRunResult =>
+  ({ ok: false, subtype: "unknown", text: "", turns: 0, costUsd: 0, sessionId: null, denied, usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } });
+
+/**
+ * Một message của agent (Agent SDK hoặc `claude -p --output-format stream-json`: cùng định dạng) → log + kết quả.
+ * Hàm thuần trừ các callback log/onSession (có test).
+ */
+export function consumeMessage(m: any, result: AgentRunResult, o: Pick<AgentRunOptions, "onLog" | "onSession" | "model">): void {
+  const log = o.onLog ?? (() => undefined);
+  if (m.type === "system" && m.subtype === "init") {
+    result.sessionId = m.session_id ?? null;
+    if (result.sessionId) o.onSession?.(result.sessionId);
+    log(`▶ phiên ${result.sessionId} · model ${m.model ?? o.model ?? "?"}`);
+  } else if (m.type === "assistant") {
+    for (const block of m.message?.content ?? []) {
+      if (block.type === "text" && block.text?.trim()) log(block.text.trim());
+      if (block.type === "tool_use") log(`🔧 ${block.name} ${summarize(block.input)}`);
+    }
+    if (m.error) log(`⚠ ${m.error}`);
+  } else if (m.type === "user") {
+    // CLI: công cụ bị từ chối hiện thành tool_result lỗi kèm lý do
+    for (const block of m.message?.content ?? []) {
+      if (block.type === "tool_result" && block.is_error && /permission|not allowed|denied|quyền/i.test(String(block.content ?? ""))) {
+        log(`⛔ ${String(typeof block.content === "string" ? block.content : JSON.stringify(block.content)).slice(0, 200)}`);
+      }
+    }
+  } else if (m.type === "result") {
+    result.subtype = m.subtype;
+    result.ok = m.subtype === "success" && !m.is_error;
+    result.text = m.result ?? (m.errors ?? []).join("\n");
+    result.turns = m.num_turns ?? 0;
+    result.costUsd = m.total_cost_usd ?? 0;
+    result.sessionId = m.session_id ?? result.sessionId;
+    result.usage = {
+      input: m.usage?.input_tokens ?? 0, output: m.usage?.output_tokens ?? 0,
+      cacheRead: m.usage?.cache_read_input_tokens ?? 0, cacheWrite: m.usage?.cache_creation_input_tokens ?? 0,
+    };
+  }
 }
 
 function summarize(input: any): string {

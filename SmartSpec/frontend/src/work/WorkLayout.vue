@@ -145,6 +145,14 @@ const tabs = computed(() => {
         { to: at('/testing'), label: 'Kiểm thử' },
       ],
     },
+    {
+      label: 'Phát hành',
+      children: [
+        { to: at('/releases'), label: 'Phát hành' },
+        { to: at('/deploys'), label: 'Deploy' },
+        { to: at('/errors'), label: 'Lỗi bản deploy' },
+      ],
+    },
     { to: at('/reports'), label: 'Báo cáo' },
     { to: at('/documents'), label: 'Tài liệu' },
     { to: at('/meetings'), label: 'Cuộc họp', also: '/work/calendar' },

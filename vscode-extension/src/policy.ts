@@ -31,7 +31,7 @@ function fileDecision(root: string, file: unknown, write: boolean): Decision {
 }
 
 /** Lệnh được phép: chương trình + (tuỳ chọn) lệnh con đầu tiên. */
-const ALLOWED_COMMANDS: Array<[string, RegExp?]> = [
+export const ALLOWED_COMMANDS: Array<[string, RegExp?]> = [
   ["npm", /^(test|t|run|ci|install|i|exec|ls|view)$/],
   ["npx", /^(jest|vitest|tsc|eslint|prettier|playwright|mocha|ts-node|tsx)$/],
   ["pnpm"], ["yarn"], ["node"], ["tsc"], ["jest"], ["vitest"], ["eslint"], ["prettier"],
