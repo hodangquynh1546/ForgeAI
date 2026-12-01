@@ -26,11 +26,11 @@ interface UserService {
   getUserById(id: string): Promise<UserResponse>;
   getme(token: string): Promise<any>;
   updateProfile(userId: string, body: any, asAdmin?: boolean): Promise<UserResponse>;
-  createUserByAdmin(input: { email: string; password: string; name?: string; system_role?: string }): Promise<UserResponse>;
+  createUserByAdmin(input: { email: string; password?: string; name?: string; system_role?: string; requirePasswordChange?: boolean; sendWelcomeEmail?: boolean }): Promise<UserResponse & { temporaryPassword?: string; emailed: boolean }>;
   setUserStatus(actorId: string, id: string, active: boolean): Promise<string>;
   bulkAction(actorId: string, ids: string[], action: "activate" | "deactivate" | "delete"): Promise<{ done: number; skipped: number }>;
   changePassword(userId: string, body: any): Promise<string>;
-  resetPasswordById(id: string): Promise<string>;
+  resetPasswordById(id: string): Promise<{ message: string; temporaryPassword: string; emailed: boolean }>;
   deleteUserById(id: string): Promise<string>;
   searchUsersByNameOrEmail(content: string): Promise<UserResponse[]>;
   filterUsers(system_role?: string, status?: string, gender?: string): Promise<UserResponse[]>;

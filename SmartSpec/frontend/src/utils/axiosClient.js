@@ -1,6 +1,6 @@
 import axios from "axios";
 
-const backendBaseURL = import.meta.env.VITE_BACKEND_URL || "http://localhost:8000";
+const backendBaseURL = (import.meta.env.VITE_BACKEND_URL ?? "http://localhost:8000");
 
 // Tạo instance riêng
 const axiosClient = axios.create({
@@ -63,6 +63,11 @@ axiosClient.interceptors.response.use(
         localStorage.removeItem("refreshToken");
         window.location.href = "/login";
       }
+    }
+
+    // Còn giữ mật khẩu tạm: mọi API (trừ đổi mật khẩu) trả 403 PASSWORD_CHANGE_REQUIRED → về trang đổi mật khẩu.
+    if (error.response?.status === 403 && error.response?.data?.code === "PASSWORD_CHANGE_REQUIRED" && window.location.pathname !== "/change-password") {
+      window.location.href = "/change-password";
     }
 
     return Promise.reject(error);

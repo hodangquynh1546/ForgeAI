@@ -7,6 +7,7 @@ import logger from "../../../lib/logger";
 import { ApiKeyService } from "../features/orchestrator/domain/ApiKeyService";
 import { getModelConfig, validateFreeMode, type Provider, type ModelConfig } from "./tokenManager";
 import { logApiUsage } from "../features/stats/domain/apiUsageLogger";
+import { complete as aiComplete } from "../features/ai_gateway/domain/gateway";
 
 export interface LLMResponse {
     text: string;
@@ -62,6 +63,16 @@ export class LLMService {
             isProductionFreeMode = true,
             forceModel = false // ✅ MỚI: Mặc định không force
         } = options;
+
+        // Cổng AI (sprint 7): mọi lệnh gọi đi qua Lõi — chọn key theo nhóm, kiểm tra quota, ghi mức dùng và chi phí.
+        // AI_GATEWAY=off chỉ để so sánh với đường cũ khi gỡ lỗi.
+        if (process.env.AI_GATEWAY !== 'off') {
+            const r = await aiComplete({ feature: endpoint, prompt, model: modelName, userId: userId ?? null, projectId: projectId ?? null });
+            return {
+                text: r.text,
+                tokens: { prompt_tokens: r.usage.input, completion_tokens: r.usage.output, total_tokens: r.usage.input + r.usage.output },
+            };
+        }
 
         // ✅ CẢI THIỆN: Nếu model được chọn là có phí (không có :free), tự động tắt FREE mode
         let effectiveFreeMode = isProductionFreeMode;

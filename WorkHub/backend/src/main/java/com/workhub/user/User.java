@@ -40,6 +40,18 @@ public class User {
 	@Column(name = "password_changed_at")
 	private Instant passwordChangedAt;
 
+	/** The account's id in ForgeAI Core (which owns users); null for accounts Core has not claimed yet. */
+	@Column(name = "core_id", length = 64)
+	private String coreId;
+
+	/** Set while the account is locked in ForgeAI Core: no sign-in, refresh or token here. */
+	@Column(name = "locked_at")
+	private Instant lockedAt;
+
+	/** Tokens issued before this moment are refused (sign-out everywhere, password changed, account locked). */
+	@Column(name = "sessions_revoked_at")
+	private Instant sessionsRevokedAt;
+
 	@CreationTimestamp
 	@Column(name = "created_at", nullable = false, updatable = false)
 	private Instant createdAt;
@@ -80,6 +92,41 @@ public class User {
 	public void adoptPasswordHash(String passwordHash, Instant changedAt) {
 		this.passwordHash = passwordHash;
 		this.passwordChangedAt = (changedAt != null) ? changedAt : Instant.now();
+	}
+
+	public String getCoreId() {
+		return coreId;
+	}
+
+	public void linkCore(String coreId) {
+		this.coreId = coreId;
+	}
+
+	public boolean isLocked() {
+		return lockedAt != null;
+	}
+
+	public Instant getLockedAt() {
+		return lockedAt;
+	}
+
+	public Instant getSessionsRevokedAt() {
+		return sessionsRevokedAt;
+	}
+
+	public void lock(Instant now) {
+		if (lockedAt == null) {
+			lockedAt = now;
+		}
+		revokeSessions(now);
+	}
+
+	public void unlock() {
+		lockedAt = null;
+	}
+
+	public void revokeSessions(Instant now) {
+		sessionsRevokedAt = now;
 	}
 
 	public Instant getPasswordChangedAt() {

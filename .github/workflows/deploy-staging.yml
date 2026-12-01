@@ -1,0 +1,41 @@
+name: Deploy staging
+
+# Mỗi lần main đổi (sau khi CI xanh) staging được dựng lại từ đúng commit đó. Máy staging cần Docker + git và một
+# bản clone của repo ở STAGING_DIR; .env của staging nằm sẵn trên máy (không bao giờ ở GitHub).
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - name: Deploy over SSH
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.STAGING_HOST }}
+          username: ${{ secrets.STAGING_USER }}
+          key: ${{ secrets.STAGING_SSH_KEY }}
+          script: |
+            set -e
+            cd "${{ vars.STAGING_DIR || '~/forgeai' }}"
+            git fetch --quiet origin main
+            git checkout --quiet --detach ${{ github.event.workflow_run.head_sha || 'origin/main' }}
+            docker compose -f deploy/staging/docker-compose.yml --env-file deploy/staging/.env up -d --build --remove-orphans
+            docker image prune -f >/dev/null
+      - name: Smoke test
+        run: |
+          for i in $(seq 1 30); do
+            if curl -fsS "${{ vars.STAGING_URL }}/healthz" && curl -fsS "${{ vars.STAGING_URL }}/api/health"; then exit 0; fi
+            sleep 10
+          done
+          echo "staging did not become healthy"; exit 1

@@ -1,4 +1,7 @@
 import { assertPasswordPolicy } from "../../auth/domain/password";
+import { temporaryPassword } from "../../auth/domain/coreToken";
+import { revokeEverywhere } from "../../core/sessions";
+import env from "../../../utils/env";
 import { workhubIdentity } from "../../auth/domain/identity";
 import { workhubSyncService } from "../../workhub/domain/service";
 import logger from "../../../../../lib/logger";
@@ -18,6 +21,10 @@ import bcrypt from "bcrypt";
 import { generateJwt, generateJwtOTP } from "../../../services/jwtService";
 import mailService from "../../../services/sendMail.service";
 import { faker } from "@faker-js/faker";
+
+function escapeHtml(v: string): string {
+  return String(v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] as string));
+}
 
 export class UserServiceImpl implements UserService {
   async getAllUsers(): Promise<UserResponse[]> {
@@ -111,9 +118,10 @@ export class UserServiceImpl implements UserService {
       user.avatar_url = body.avatar_url;
     }
     // chỉ quản trị viên được khoá/mở tài khoản; người dùng không tự đổi trạng thái của mình qua hồ sơ
-    if (asAdmin && (body.status === "ACTIVE" || body.status === "INACTIVE")) {
+    let statusChange: "lock" | "unlock" | null = null;
+    if (asAdmin && (body.status === "ACTIVE" || body.status === "INACTIVE") && body.status !== user.status) {
       user.status = body.status;
-      if (body.status === "INACTIVE") await Session.deleteMany({ userID: user._id });
+      statusChange = body.status === "INACTIVE" ? "lock" : "unlock";
     }
     // ✅ MỚI: Cập nhật selectedModel trong setting
     if (body.selectedModel !== undefined) {
@@ -125,6 +133,7 @@ export class UserServiceImpl implements UserService {
     }
 
     await user.save();
+    if (statusChange) await revokeEverywhere(String(user._id), statusChange);
 
     return {
       id: user.id,
@@ -138,44 +147,62 @@ export class UserServiceImpl implements UserService {
       isTwoFactorEnabled: user.isTwoFactorEnabled,
     };
   }
-  async resetPasswordById(id: string): Promise<string> {
+  /**
+   * Admin đặt lại mật khẩu: sinh mật khẩu tạm, bắt đổi ở lần đăng nhập tới, đăng xuất mọi phiên của người đó, gửi email
+   * (khi bật mail). Mật khẩu tạm trả về cho Admin đúng một lần, để chuyển tay khi không có email.
+   */
+  async resetPasswordById(id: string): Promise<{ message: string; temporaryPassword: string; emailed: boolean }> {
     const user = await User.findOne({ _id: id });
     if (!user) {
       throw new Error("User not found");
     }
-
-    const newPassword = faker.string.alphanumeric(12).toLowerCase();
-    const hashedPassword = await bcrypt.hash(newPassword, 10);
-    user.password = hashedPassword;
+    const newPassword = temporaryPassword();
+    user.password = await bcrypt.hash(newPassword, 10);
     user.password_changed_at = new Date();
+    user.must_change_password = true;
     await user.save();
-    await workhubIdentity.setPassword(user.email, newPassword);
-
-    const subject = "Password Reset Notification";
-    const data = `<p>Your password has been reset.</p>
-                  <p>Your new password is: <b>${newPassword}</b>.</p>
-                  <p>Please change it after logging in.</p>`;
-    const mailIsSent = await mailService.sendEmail({
-      emailFrom: mailService.from(),
-      emailTo: user.email,
-      emailSubject: subject,
-      emailText: `${data}`,
-    });
-
-    return "Password reset successfully. New password has been sent to the user's email.";
+    await revokeEverywhere(String(user._id), "sessions"); // Web, VS Code và module Công việc đăng xuất ngay
+    await workhubIdentity.setPassword(user.email, newPassword).catch(() => undefined);
+    const emailed = await this.sendCredentials(user.email, user.name ?? "", newPassword, "reset");
+    return { message: "Đã đặt lại mật khẩu; người dùng phải đổi ở lần đăng nhập tới.", temporaryPassword: newPassword, emailed };
   }
 
-  /** Admin creates an account directly (no verification mail needed: the admin vouches for the address). */
-  async createUserByAdmin(input: { email: string; password: string; name?: string; system_role?: string }): Promise<UserResponse> {
+  /**
+   * Admin cấp tài khoản (không cần xác thực email: Admin bảo đảm địa chỉ). Không gửi mật khẩu thì server sinh mật khẩu tạm.
+   * Mặc định bắt đổi mật khẩu ở lần đăng nhập đầu (`requirePasswordChange`), gửi email thông tin đăng nhập (`sendWelcomeEmail`).
+   */
+  async createUserByAdmin(input: { email: string; password?: string; name?: string; system_role?: string; requirePasswordChange?: boolean; sendWelcomeEmail?: boolean }): Promise<UserResponse & { temporaryPassword?: string; emailed: boolean }> {
     const email = String(input.email ?? "").trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("Invalid email address");
-    assertPasswordPolicy(input.password);
+    const generated = !input.password;
+    const password = generated ? temporaryPassword() : String(input.password);
+    assertPasswordPolicy(password);
     if (await User.findOne({ email })) throw new Error("Email is already in use");
     const user = await new User({
-      email, password: await bcrypt.hash(input.password, 10), name: input.name?.trim() || email.split("@")[0],
+      email, password: await bcrypt.hash(password, 10), name: input.name?.trim() || email.split("@")[0],
       system_role: input.system_role === "ADMIN" ? "ADMIN" : "PARTICIPANT", email_verified: true, password_changed_at: new Date(),
+      must_change_password: input.requirePasswordChange !== false,
     }).save();
-    return { id: user.id, email: user.email, avatar_url: user.avatar_url, name: user.name, dob: user.dob, system_role: user.system_role, status: user.status, gender: user.gender, isTwoFactorEnabled: user.isTwoFactorEnabled } as UserResponse;
+    const emailed = input.sendWelcomeEmail === false ? false : await this.sendCredentials(email, user.name ?? "", password, "welcome");
+    return {
+      id: user.id, email: user.email, avatar_url: user.avatar_url, name: user.name, dob: user.dob, system_role: user.system_role, status: user.status, gender: user.gender, isTwoFactorEnabled: user.isTwoFactorEnabled,
+      ...(generated ? { temporaryPassword: password } : {}), emailed,
+    } as UserResponse & { temporaryPassword?: string; emailed: boolean };
+  }
+
+  /** Email thông tin đăng nhập (best effort: lỗi mail không làm hỏng việc cấp tài khoản). */
+  private async sendCredentials(email: string, name: string, password: string, kind: "welcome" | "reset"): Promise<boolean> {
+    const link = `${env.CLIENT_URL}/login`;
+    const subject = kind === "welcome" ? "Tài khoản ForgeAI của bạn" : "Mật khẩu ForgeAI đã được đặt lại";
+    const intro = kind === "welcome" ? "Quản trị viên đã tạo tài khoản ForgeAI cho bạn." : "Quản trị viên đã đặt lại mật khẩu ForgeAI của bạn.";
+    const html = `<p>Xin chào ${escapeHtml(name)},</p><p>${intro}</p><p>Email: <b>${escapeHtml(email)}</b><br>Mật khẩu tạm: <b>${escapeHtml(password)}</b></p>`
+      + `<p>Đăng nhập tại <a href="${link}">${link}</a>; bạn sẽ được yêu cầu đổi mật khẩu ngay.</p>`;
+    try {
+      return !!(await mailService.sendEmail({ emailFrom: mailService.from(), emailTo: email, emailSubject: subject, emailText: html }));
+    } catch (e) {
+      logger.warn(`Could not send credentials to ${email}: ${(e as Error).message}`);
+      return false;
+    }
   }
 
   async setUserStatus(actorId: string, id: string, active: boolean): Promise<string> {
@@ -184,7 +211,8 @@ export class UserServiceImpl implements UserService {
     if (!user) throw new Error("User not found");
     user.status = active ? "ACTIVE" : "INACTIVE";
     await user.save();
-    if (!active) await Session.deleteMany({ userID: user._id }); // sign them out everywhere
+    // khoá: xoá mọi phiên, ngắt socket, module Công việc thu hồi token/tích hợp; mở khoá: module Công việc mở lại
+    await revokeEverywhere(String(user._id), active ? "unlock" : "lock");
     return active ? "User activated" : "User deactivated";
   }
 
@@ -207,8 +235,8 @@ export class UserServiceImpl implements UserService {
       throw new Error("User not found");
     }
 
+    await revokeEverywhere(id, "lock"); // trước khi xoá: cần email để module Công việc khoá tài khoản tương ứng
     await User.deleteOne({ _id: id });
-    await Session.deleteMany({ userID: id });
 
     return "User deleted successfully";
   }
@@ -230,7 +258,7 @@ export class UserServiceImpl implements UserService {
       return { ok: false, code: "OWNS_PROJECTS", message: `Bạn còn là chủ ${owned} dự án. Hãy xoá dự án hoặc chuyển quyền sở hữu trước.` };
     }
     await Project.updateMany({ "members.user_id": user._id }, { $pull: { members: { user_id: user._id } } });
-    await Session.deleteMany({ userID: user._id });
+    await revokeEverywhere(String(user._id), "lock");
     await AccessToken.deleteMany({ user_id: user._id });
     await workhubSyncService.unlinkUser(String(user._id)).catch(() => undefined);
     await User.deleteOne({ _id: user._id });

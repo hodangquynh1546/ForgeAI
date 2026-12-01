@@ -1,5 +1,6 @@
 import { io } from '../../../socket';
 import { workhubSyncService } from '../../workhub/domain/service';
+import { scheduleRequirementCheck } from '../../work/domain/requirements';
 import {
   VersionEvent,
   VersionCreatedEvent,
@@ -16,7 +17,10 @@ export class VersionSocketService {
   broadcastToProject(projectId: string, event: VersionEvent): void {
     io.to(`project_${projectId}`).emit('version_event', event);
     // Version hoàn tất / đổi → đồng bộ đặc tả sang WorkHub (debounce)
-    if (event.type !== 'VERSION_SWITCHED') workhubSyncService.schedule(projectId, event.userId);
+    if (event.type !== 'VERSION_SWITCHED') {
+      workhubSyncService.schedule(projectId, event.userId);
+      scheduleRequirementCheck(projectId); // phiên bản mới hoàn tất → task dựa trên use case đã đổi được gắn cờ
+    }
     //logger.info(`📢 Broadcast version event to project ${projectId}:`, event.type);
   }
 

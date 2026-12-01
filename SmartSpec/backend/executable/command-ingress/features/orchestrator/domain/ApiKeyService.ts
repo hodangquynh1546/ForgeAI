@@ -1,4 +1,5 @@
 import ApiKey from "../../../../../internal/model/api_key";
+import { decryptSecret } from "../../../../../lib/secrets";
 import { Provider } from "../../../shared/tokenManager";
 
 // Re-export Provider để tương thích với code cũ
@@ -12,7 +13,7 @@ export class ApiKeyService {
     const keyDoc = await ApiKey.findOne({ provider, is_active: true }).sort({
       updatedAt: -1,
     });
-    return keyDoc ? (keyDoc as any).key_value : null;
+    return keyDoc ? decryptSecret((keyDoc as any).key_value) : null;
   }
 
   /**
@@ -27,7 +28,7 @@ export class ApiKeyService {
 
     return keys.map((k: any) => ({
       _id: String(k._id),
-      key_value: k.key_value,
+      key_value: decryptSecret(k.key_value),
       model_name: k.model_name,
     }));
   }

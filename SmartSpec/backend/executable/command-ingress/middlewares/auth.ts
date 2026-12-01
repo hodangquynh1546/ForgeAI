@@ -6,6 +6,26 @@ import { NextFunction, Response } from "express";
 import env from "../utils/env";
 import jwt from "jsonwebtoken";
 import { HttpRequest } from "../types";
+import { allowedWhilePasswordChangeRequired, CORE_ISSUER } from "../features/auth/domain/coreToken";
+import { isSessionAlive } from "../features/core/sessions";
+
+/**
+ * Token do Lõi cấp chỉ còn hiệu lực khi phiên (`sid`) của nó còn: khoá tài khoản, đổi mật khẩu, đăng xuất mọi nơi xoá
+ * phiên nên token cũ bị từ chối ngay (401 SESSION_REVOKED → client làm mới, refresh cũng thất bại → đăng nhập lại).
+ */
+async function revokedSession(payload: jwt.JwtPayload, res: Response): Promise<boolean> {
+  if (payload.iss !== CORE_ISSUER) return false; // token cũ (trước Lõi) hết hạn tự nhiên
+  if (payload.sid && (await isSessionAlive(String(payload.sid), String(payload.sub)))) return false;
+  res.status(401).json({ success: false, error: "Unauthorized", code: "SESSION_REVOKED", message: "Phiên đăng nhập đã bị thu hồi" });
+  return true;
+}
+
+/** 403 khi token thuộc người còn giữ mật khẩu tạm và đường dẫn không phải đổi mật khẩu/đăng xuất/hồ sơ. */
+function blockedByPasswordChange(payload: jwt.JwtPayload, req: HttpRequest, res: Response): boolean {
+  if (payload.pwd_change !== true || allowedWhilePasswordChangeRequired(req.originalUrl || req.url)) return false;
+  res.status(403).json({ success: false, error: "Forbidden", code: "PASSWORD_CHANGE_REQUIRED", message: "Bạn cần đổi mật khẩu tạm trước khi tiếp tục" });
+  return true;
+}
 
 // const requireAuthorizedUser = (
 //   req: HttpRequest,
@@ -98,6 +118,9 @@ const requireAuthorizedUser = async (
       });
     }
 
+    if (blockedByPasswordChange(payload, req, res)) return;
+    if (await revokedSession(payload, res)) return;
+
     // Lưu subject vào request để controller dùng
     req.getSubject = () => String(payload.sub);
 
@@ -123,7 +146,7 @@ const requireInteractiveSession = (req: HttpRequest, res: Response, next: NextFu
   });
 
 const requireRole = (system_role: string) => {
-  return (req: HttpRequest, res: Response, next: NextFunction) => {
+  return async (req: HttpRequest, res: Response, next: NextFunction) => {
     try {
       const bearerToken = req.headers["authorization"];
       const jwtToken = bearerToken?.split(" ")[1];
@@ -145,6 +168,8 @@ const requireRole = (system_role: string) => {
       logger.info("Payload:", payload);
       logger.info("Required role:", system_role);
 
+      if (blockedByPasswordChange(payload, req, res)) return;
+      if (await revokedSession(payload, res)) return;
       if (!payload.sub || payload.system_role !== system_role) {
         return res.status(403).json({
           success: false,

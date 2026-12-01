@@ -255,6 +255,27 @@ class AuthController extends BaseController {
     }
   }
 
+  /** Đổi mật khẩu của người đang đăng nhập (bắt buộc ở lần đầu với mật khẩu tạm). Trả cặp token mới. */
+  async changePassword(req: HttpRequest, res: Response, _next: NextFunction): Promise<void> {
+    try {
+      const { currentPassword, newPassword } = req.body ?? {};
+      if (typeof currentPassword !== "string" || typeof newPassword !== "string") {
+        res.status(StatusCodes.BAD_REQUEST).json({ status: "Failed", code: "INVALID_INPUT", message: "Cần mật khẩu hiện tại và mật khẩu mới" });
+        return;
+      }
+      const { ip, userAgent } = getClientInfo(req);
+      const tokens = await this.service.changePassword(req.getSubject(), currentPassword, newPassword, ip, userAgent);
+      handleServiceResponse({ success: true, message: "Đã đổi mật khẩu", data: { ...tokens, mustChangePassword: false }, code: StatusCodes.OK }, res);
+    } catch (error) {
+      this.fail(res, error, "Error changing password");
+    }
+  }
+
+  /** Cấu hình công khai cho trang đăng nhập: có mở tự đăng ký hay không. */
+  async config(_req: Request, res: Response): Promise<void> {
+    res.status(StatusCodes.OK).json({ success: true, data: { selfRegistration: env.SELF_REGISTRATION } });
+  }
+
   /** Same answer whether or not the e-mail exists; the reset link is only ever sent to the mailbox. */
   async forgotPassword(req: Request, res: Response, _next: NextFunction): Promise<void> {
     try {

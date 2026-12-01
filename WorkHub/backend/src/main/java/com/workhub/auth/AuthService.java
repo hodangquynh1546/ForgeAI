@@ -39,12 +39,16 @@ public class AuthService {
 
 	private final com.workhub.integration.SsoTickets sso;
 
+	private final com.workhub.security.CoreProperties core;
+
 	/** Compared against when the email is unknown, so login takes the same time either way. */
 	private final String dummyPasswordHash;
 
 	public AuthService(UserRepository users, UserService userService, UserTokenService tokens,
 			PasswordEncoder passwordEncoder, JwtService jwtService, EmailSender emailSender, AuthProperties properties,
-			com.workhub.integration.IdentityPeer peer, com.workhub.integration.SsoTickets sso) {
+			com.workhub.integration.IdentityPeer peer, com.workhub.integration.SsoTickets sso,
+			com.workhub.security.CoreProperties core) {
+		this.core = core;
 		this.peer = peer;
 		this.sso = sso;
 		this.users = users;
@@ -62,6 +66,18 @@ public class AuthService {
 	}
 
 	public Session register(AuthRequests.Register request) {
+		if (!core.selfRegistration()) {
+			throw ApiException.forbidden("REGISTRATION_DISABLED", "Self sign-up is closed: an administrator creates accounts in ForgeAI");
+		}
+		return registerAccount(request);
+	}
+
+	/** Creates an account without the self-registration check: only for trusted callers (the integration). */
+	public Session registerTrusted(AuthRequests.Register request) {
+		return registerAccount(request);
+	}
+
+	private Session registerAccount(AuthRequests.Register request) {
 		String email = User.normalizeEmail(request.email());
 		if (users.existsByEmail(email)) {
 			throw ApiException.conflict("EMAIL_TAKEN", "Email is already registered");
@@ -180,7 +196,15 @@ public class AuthService {
 		return startSession(user);
 	}
 
+	/** Revokes every refresh token of the user (all devices sign out once their access token expires). */
+	public void signOutEverywhere(UUID userId) {
+		tokens.revokeAll(userId, TokenType.REFRESH);
+	}
+
 	private Session startSession(User user) {
+		if (user.isLocked()) {
+			throw ApiException.forbidden("ACCOUNT_LOCKED", "This account is locked");
+		}
 		String accessToken = jwtService.issueAccessToken(user.getId(), user.getEmail());
 		String refreshToken = tokens.issue(user.getId(), TokenType.REFRESH);
 		AuthResponse response = new AuthResponse(accessToken, "Bearer", jwtService.accessTokenTtl().toSeconds(),

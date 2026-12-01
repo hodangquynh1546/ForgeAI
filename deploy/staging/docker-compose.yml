@@ -1,0 +1,116 @@
+name: forgeai-staging
+
+# Staging của ForgeAI: một domain (gateway) cho Lõi và module Công việc, cùng dữ liệu riêng. ForgeBridge đã tắt
+# (sprint 6): Lõi sở hữu người dùng/dự án/thành viên và gửi sự kiện một chiều sang Công việc (CORE_EVENTS_ENABLED).
+# Chỉ khi cần đối chiếu với hệ thống cũ: --profile legacy-bridge (và đặt WORKHUB_ENABLED=true, CORE_EVENTS_ENABLED=false).
+#   docker compose -f deploy/staging/docker-compose.yml --env-file deploy/staging/.env up -d --build
+# Đặt TLS phía trước `gateway` (Caddy / load balancer) và gửi X-Forwarded-Proto. Biến bắt buộc: xem .env.example.
+services:
+  mongo:
+    image: mongo:7.0
+    restart: unless-stopped
+    command: ["--replSet", "rs0", "--bind_ip_all"]
+    volumes: [mongo-data:/data/db]
+    healthcheck:
+      test: echo "try { rs.status() } catch (e) { rs.initiate({_id:'rs0',members:[{_id:0,host:'mongo:27017'}]}) }" | mongosh --quiet
+      interval: 5s
+      timeout: 30s
+      retries: 30
+
+  redis:
+    image: redis:7
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: workhub
+      POSTGRES_USER: workhub
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD}
+    volumes: [postgres-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U workhub -d workhub"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  core:
+    build:
+      context: ../../SmartSpec/backend
+      args:
+        WITH_PYTHON: ${WITH_PYTHON:-false}
+    restart: unless-stopped
+    depends_on:
+      mongo: { condition: service_healthy }
+      redis: { condition: service_started }
+    environment:
+      PORT: "8000"
+      DEV: "false"
+      MONGO_URI: mongodb://mongo:27017/forgeai?replicaSet=rs0
+      REDIS_URI: redis://redis:6379
+      CLIENT_URL: ${PUBLIC_URL:?set PUBLIC_URL}
+      JWT_SECRET: ${CORE_JWT_SECRET:?set CORE_JWT_SECRET}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?set JWT_REFRESH_SECRET}
+      JWT_OTP_SECRET: ${JWT_OTP_SECRET:?set JWT_OTP_SECRET}
+      JWT_EMAIL_SECRET: ${JWT_EMAIL_SECRET:?set JWT_EMAIL_SECRET}
+      GOOGLE_OAUTH_CLIENT_ID: ${GOOGLE_OAUTH_CLIENT_ID:-unused}
+      GOOGLE_OAUTH_CLIENT_SECRET: ${GOOGLE_OAUTH_CLIENT_SECRET:-unused}
+      GOOGLE_OAUTH_REDIRECT_URL: ${PUBLIC_URL}/api/auth/google/oauth
+      UPLOADS_PATH: /app/uploads
+      BRIDGE_URL: http://bridge:8090
+      BRIDGE_SECRET: ${BRIDGE_SECRET:-unused-bridge-secret}
+      WORKHUB_ENABLED: ${WORKHUB_ENABLED:-false}
+      CORE_EVENTS_ENABLED: ${CORE_EVENTS_ENABLED:-true}
+      WORK_API_URL: http://work:8080
+      INTEGRATION_KEY: ${INTEGRATION_KEY:?set INTEGRATION_KEY}
+      SECRETS_KEY: ${SECRETS_KEY:?set SECRETS_KEY}
+      MAIL_ENABLED: ${MAIL_ENABLED:-false}
+      AUTH_RATE_LIMIT: ${AUTH_RATE_LIMIT:-20}
+    volumes: [core-uploads:/app/uploads]
+
+  work:
+    build: ../../WorkHub/backend
+    restart: unless-stopped
+    depends_on:
+      postgres: { condition: service_healthy }
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/workhub
+      DB_USERNAME: workhub
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${WORK_JWT_SECRET:?set WORK_JWT_SECRET}
+      CORE_JWT_SECRET: ${CORE_JWT_SECRET}
+      FRONTEND_BASE_URL: ${PUBLIC_URL}
+      REALTIME_ALLOWED_ORIGINS: ${PUBLIC_URL}
+      REFRESH_COOKIE_SECURE: "true"
+      # khoá giữa các dịch vụ: Lõi gửi X-Integration-Key = giá trị này (sự kiện, khoá tài khoản, đọc tiến độ)
+      INTEGRATION_WEBHOOK_SECRET: ${INTEGRATION_KEY}
+      # không còn webhook/identity sang ForgeBridge
+      INTEGRATION_WEBHOOK_URL: ${LEGACY_BRIDGE_WEBHOOK_URL:-}
+      INTEGRATION_IDENTITY_URL: ${LEGACY_BRIDGE_IDENTITY_URL:-}
+      SELF_REGISTRATION: "false"
+
+  bridge:
+    profiles: [legacy-bridge]
+    build: ../../ForgeBridge
+    restart: unless-stopped
+    environment:
+      BRIDGE_SECRET: ${BRIDGE_SECRET}
+      WORKHUB_API_URL: http://work:8080
+      WORKHUB_PUBLIC_URL: ${PUBLIC_URL}
+      SMARTSPEC_API_URL: http://core:8000
+      WORKHUB_WEBHOOK_SECRET: ${INTEGRATION_KEY}
+    volumes: [bridge-data:/app/data]
+
+  gateway:
+    build: ../../SmartSpec/frontend
+    restart: unless-stopped
+    depends_on: [core, work]
+    ports:
+      - "${GATEWAY_PORT:-8088}:80"
+
+volumes:
+  mongo-data:
+  postgres-data:
+  core-uploads:
+  bridge-data:

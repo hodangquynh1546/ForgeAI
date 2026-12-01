@@ -80,3 +80,8 @@ Tools: `forge_my_tasks`, `forge_get_task` (task + đặc tả), `forge_set_statu
 - Người được mời bằng email SmartSpec mà đăng ký WorkHub bằng email khác sẽ được mời lại theo email WorkHub sau khi họ liên kết.
 - Spec đổi trong lúc task đã bị xoá ở WorkHub thì không tự tạo lại (chỉ tạo lại khi bấm nút).
 - Giao diện SmartSpec chỉ có light theme.
+
+## Trạng thái: đã tắt (sprint 6 của kế hoạch ForgeAI)
+Lõi ForgeAI (backend SmartSpec) sở hữu tài khoản, dự án, thành viên và gửi sự kiện một chiều sang module Công việc;
+MCP cho Claude Code chạy trong Lõi (`/mcp/smartspec`). Bridge chỉ còn để đối chiếu/quay lại
+(`deploy/staging`: `--profile legacy-bridge`). Xem `docs/ops/phase2-cutover.md` ở gốc repo.

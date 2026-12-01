@@ -12,11 +12,20 @@ import { inputSocketService } from '../command-ingress/features/input/domain/inp
 import { presenceSocketService } from '../command-ingress/features/presence/domain/presence.socket.service';
 import { versionSocketService } from '../command-ingress/features/version/domain/version.socket.service';
 import { logSocketService } from '../command-ingress/features/log/domain/log.socket.service';
+import { onRevoke, isSessionAlive } from "./features/core/sessions";
+
 export let io: Server;
 
 export function initSocket(server: HttpServer) {
     io = new Server(server, {
         cors: { origin: '*', methods: ['GET', 'POST'] }
+    });
+
+    // Thu hồi phiên (khoá tài khoản, đổi mật khẩu…): ngắt ngay mọi socket của người đó.
+    onRevoke((userId) => {
+        io.sockets.sockets.forEach((s) => {
+            if (s.data.userId === userId) s.disconnect(true);
+        });
     });
 
     // Track projects for each socket for auto cleanup
@@ -29,9 +38,9 @@ export function initSocket(server: HttpServer) {
             const token = socket.handshake.auth?.token;
             if (token) {
                 const claims: any = jwt.verify(String(token), process.env.JWT_SECRET || 'default', { ignoreExpiration: true });
-                const alive = claims?.sid ? await Session.exists({ sessionID: claims.sid, userID: claims._id }) : null;
+                const alive = claims?.sid ? await isSessionAlive(String(claims.sid), String(claims._id)) : false;
                 const user: any = alive ? await User.findById(claims._id).select('status').lean() : null;
-                if (user && user.status !== 'INACTIVE') { socket.data.userId = String(claims._id); socket.data.role = claims.system_role; }
+                if (user && user.status !== 'INACTIVE' && claims.pwd_change !== true) { socket.data.userId = String(claims._id); socket.data.role = claims.system_role; }
             }
         } catch { /* không có danh tính: vẫn kết nối được nhưng không vào được phòng nào */ }
         next();

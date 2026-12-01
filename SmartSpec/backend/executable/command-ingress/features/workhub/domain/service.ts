@@ -395,6 +395,11 @@ export class WorkhubSyncService {
   async upsertProject(b: any) {
     const norm = (x: unknown) => String(x ?? "").trim();
     if (b.create) {
+      // Lõi đã tạo dự án này (sự kiện Lõi → Công việc ghi work_link): trả dự án sẵn có, không tạo bản trùng.
+      if (b.whProjectId) {
+        const existing: any = await Project.findOne({ "work_link.project_id": String(b.whProjectId) }).select("name description").lean();
+        if (existing) return { ssProjectId: String(existing._id), name: existing.name, description: existing.description ?? "" };
+      }
       const owner: any = await User.findById(b.ownerSsUserId).select("_id").lean();
       if (!owner) return { ssProjectId: null };
       const p: any = await Project.create({

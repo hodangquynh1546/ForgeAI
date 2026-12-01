@@ -15,7 +15,7 @@ const open = ref(false)
 const showPersonal = ref(false)
 const showModels = ref(false)
 const root = ref(null)
-const backend = import.meta.env.VITE_BACKEND_URL || 'http://localhost:8000'
+const backend = (import.meta.env.VITE_BACKEND_URL ?? 'http://localhost:8000')
 
 const avatar = computed(() => {
   const u = user.value?.avatar_url

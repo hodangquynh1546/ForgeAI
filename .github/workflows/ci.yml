@@ -1,0 +1,183 @@
+name: CI
+
+# One workflow for the monorepo. Each job runs only when its folder (or this file) changed; the final `ci-ok` job is
+# the single required status check for branch protection on main (see CONTRIBUTING.md).
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      smartspec-backend: ${{ steps.filter.outputs.smartspec-backend }}
+      smartspec-frontend: ${{ steps.filter.outputs.smartspec-frontend }}
+      workhub-backend: ${{ steps.filter.outputs.workhub-backend }}
+      workhub-frontend: ${{ steps.filter.outputs.workhub-frontend }}
+      forgebridge: ${{ steps.filter.outputs.forgebridge }}
+      deploy: ${{ steps.filter.outputs.deploy }}
+      agent-extension: ${{ steps.filter.outputs.agent-extension }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            ci: &ci
+              - '.github/workflows/ci.yml'
+            smartspec-backend:
+              - *ci
+              - 'SmartSpec/backend/**'
+            smartspec-frontend:
+              - *ci
+              - 'SmartSpec/frontend/**'
+            workhub-backend:
+              - *ci
+              - 'WorkHub/backend/**'
+            workhub-frontend:
+              - *ci
+              - 'WorkHub/frontend/**'
+            forgebridge:
+              - *ci
+              - 'ForgeBridge/**'
+            agent-extension:
+              - *ci
+              - 'vscode-extension/**'
+            deploy:
+              - *ci
+              - 'deploy/**'
+              - '**/Dockerfile'
+
+  smartspec-backend:
+    needs: changes
+    if: needs.changes.outputs.smartspec-backend == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: SmartSpec/backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: SmartSpec/backend/package-lock.json
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npx jest --coverage=false
+
+  smartspec-frontend:
+    needs: changes
+    if: needs.changes.outputs.smartspec-frontend == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: SmartSpec/frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: SmartSpec/frontend/package-lock.json
+      - run: npm ci
+      - run: npm run build
+
+  workhub-backend:
+    needs: changes
+    if: needs.changes.outputs.workhub-backend == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: WorkHub/backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+      - run: ./mvnw -B test
+      - name: API docs are up to date
+        run: node ../scripts/gen-api-docs.mjs --check
+
+  workhub-frontend:
+    needs: changes
+    if: needs.changes.outputs.workhub-frontend == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: WorkHub/frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: WorkHub/frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+
+  forgebridge:
+    needs: changes
+    if: needs.changes.outputs.forgebridge == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ForgeBridge
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ForgeBridge/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: node --test vscode-extension/lib.test.js
+
+  # ForgeAI Agent (VS Code): policy + build.
+  agent-extension:
+    needs: changes
+    if: needs.changes.outputs.agent-extension == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: vscode-extension
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: vscode-extension/package-lock.json
+      - run: npm ci
+      - run: npm test
+
+  # The images the staging stack (deploy/staging) runs must build.
+  docker:
+    needs: changes
+    if: needs.changes.outputs.deploy == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose -f deploy/staging/docker-compose.yml --env-file deploy/staging/.env.example build
+
+  ci-ok:
+    if: always()
+    needs: [smartspec-backend, smartspec-frontend, workhub-backend, workhub-frontend, forgebridge, agent-extension, docker]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every job that ran succeeded
+        run: |
+          if echo '${{ toJSON(needs) }}' | grep -q '"result": "\(failure\|cancelled\)"'; then
+            echo "A CI job failed"; exit 1
+          fi

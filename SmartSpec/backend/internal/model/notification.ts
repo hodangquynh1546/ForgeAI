@@ -11,6 +11,8 @@ const notificationSchema = new Schema({
       "PROJECT",
       "RESPOND TO INVITATION",
       "LEAVE THE PROJECT",
+      "AI_QUOTA", // mức dùng AI chạm 80% / vượt quota (Cổng AI)
+      "AI_RUN", // lượt chạy AI đổi trạng thái (lỗi, cần thông tin, chờ review)
     ],
     required: true,
   },

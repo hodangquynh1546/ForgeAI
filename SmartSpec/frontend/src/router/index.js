@@ -14,6 +14,7 @@ import VerifyEmail from '../pages/VerifyEmail.vue'
 import VerifyOtp from '../pages/VerifyOtp.vue'
 import ForgotPassword from '../pages/ForgotPassword.vue'
 import ResetPassword from '../pages/ResetPassword.vue'
+import ChangePasswordRequired from '../pages/ChangePasswordRequired.vue'
 import ProjectLayout from '../layouts/ProjectLayout.vue'
 import adminRoutes from './admin'
 import ConnectClaude from '../views/ConnectClaude.vue'
@@ -29,6 +30,8 @@ const routes = [
   { path: '/verify-otp', component: VerifyOtp },
   { path: '/forgot-password', component: ForgotPassword },
   { path: '/reset-password', component: ResetPassword },
+  { path: '/change-password', component: ChangePasswordRequired },
+  { path: '/devices', name: 'DeviceApprove', component: () => import('@/pages/DeviceApprove.vue'), beforeEnter: authGuard },
   { path: '/org', name: 'Org', component: () => import('@/work/org/OrgView.vue'), beforeEnter: authGuard },
   { path: '/org/activity', name: 'OrgActivity', component: () => import('@/work/org/OrgAuditView.vue'), beforeEnter: authGuard },
   { path: '/org/workspaces/:workspaceId', name: 'OrgWorkspace', component: () => import('@/work/org/WorkspaceView.vue'), beforeEnter: authGuard },
@@ -132,8 +135,18 @@ const router = createRouter({
 })
 
 // Global navigation guard
+// Token của người còn giữ mật khẩu tạm (claim pwd_change) chỉ dùng được ở trang đổi mật khẩu.
+function mustChangePassword() {
+  const token = localStorage.getItem('accessToken')
+  if (!token) return false
+  try { return JSON.parse(atob(token.split('.')[1])).pwd_change === true } catch { return false }
+}
+
 router.beforeEach((to, from, next) => {
-  console.log(`🔄 Navigating from ${from.path} to ${to.path}`)
+  if (mustChangePassword() && to.path !== '/change-password' && to.path !== '/login') {
+    next({ path: '/change-password', query: { next: to.fullPath } })
+    return
+  }
   next()
 })
 

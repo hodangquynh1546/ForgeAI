@@ -67,10 +67,17 @@ public class IntegrationController {
 	@ResponseStatus(HttpStatus.CREATED)
 	public Connected connect(@Valid @RequestBody Connect request) {
 		boolean registering = Boolean.TRUE.equals(request.register());
-		AuthService.Session session = registering
-				? auth.register(new AuthRequests.Register(request.email(), request.password(),
-						(request.fullName() == null || request.fullName().isBlank()) ? request.email() : request.fullName()))
-				: auth.login(new AuthRequests.Login(request.email(), request.password()));
+		AuthService.Session session;
+		if (registering) {
+			AuthRequests.Register register = new AuthRequests.Register(request.email(), request.password(),
+					(request.fullName() == null || request.fullName().isBlank()) ? request.email() : request.fullName());
+			// ForgeBridge (X-Integration-Key) may still create accounts while it lives; everyone else follows the
+			// self-registration switch.
+			session = gate.trusted() ? auth.registerTrusted(register) : auth.register(register);
+		}
+		else {
+			session = auth.login(new AuthRequests.Login(request.email(), request.password()));
+		}
 		UserProfile user = session.response().user();
 		IntegrationTokenService.Created created = tokens.create(user.id(), request.tokenName());
 		return new Connected(created.token(), created.id(), user, registering);

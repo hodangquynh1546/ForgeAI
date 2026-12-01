@@ -82,6 +82,24 @@ public class IssueController {
 		return issueService.update(CurrentUser.id(jwt), issueId, request);
 	}
 
+	@PutMapping("/api/issues/{issueId}/usecase")
+	public IssueResponse linkUsecase(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID issueId,
+			@Valid @RequestBody IssueRequests.LinkUsecase request) {
+		return issueService.linkUsecase(CurrentUser.id(jwt), issueId, request);
+	}
+
+	/** After "requirement changed": KEEP (take the new version) or REWORK (also back to To do). */
+	@PostMapping("/api/issues/{issueId}/requirement-change/ack")
+	public IssueResponse acknowledgeRequirement(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID issueId,
+			@Valid @RequestBody IssueRequests.AcknowledgeRequirement request) {
+		return issueService.acknowledgeRequirement(CurrentUser.id(jwt), issueId, request.decision());
+	}
+
+	@GetMapping("/api/projects/{projectId}/requirement-changes")
+	public java.util.List<IssueResponse> requirementChanges(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID projectId) {
+		return issueService.requirementChanges(CurrentUser.id(jwt), projectId);
+	}
+
 	@PutMapping("/api/issues/{issueId}/status")
 	public IssueResponse changeStatus(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID issueId,
 			@Valid @RequestBody IssueRequests.ChangeStatus request) {

@@ -114,6 +114,8 @@ public class IssueService {
 
 	// ---- create / read ----
 
+	private static final java.util.regex.Pattern SMARTSPEC_USECASE = java.util.regex.Pattern.compile("^smartspec:usecase/[^/]+/([^/]{1,64})$");
+
 	public IssueResponse create(UUID userId, UUID projectId, IssueRequests.Create request) {
 		ProjectAccess caller = access.project(userId, projectId)
 			.require(ProjectPermission.EDIT_ISSUES)
@@ -143,6 +145,16 @@ public class IssueService {
 		issue.setAcceptanceCriteria(Strings.trimToNull(request.acceptanceCriteria()));
 		issue.replaceLabels(normalizeLabels(request.labels()));
 		issue.setExternalRef(Strings.trimToNull(request.externalRef()));
+		if (request.usecaseId() != null && !request.usecaseId().isBlank()) {
+			issue.linkUsecase(request.usecaseId().strip(), Strings.trimToNull(request.specVersion()));
+		}
+		else if (issue.getExternalRef() != null) {
+			// stories created from SmartSpec carry "smartspec:usecase/<project>/<lineage>": the lineage is the use case
+			java.util.regex.Matcher m = SMARTSPEC_USECASE.matcher(issue.getExternalRef());
+			if (m.matches()) {
+				issue.linkUsecase(m.group(1), Strings.trimToNull(request.specVersion()));
+			}
+		}
 		issue = issues.saveAndFlush(issue);
 		activity.save(new IssueActivity(issue.getId(), userId, IssueActivity.Kind.CREATED, null, null, null));
 		return mapper.toResponse(project, issue, true);
@@ -293,6 +305,82 @@ public class IssueService {
 					"/issues/" + issue.getId(), issue.getProjectId(), userId, null);
 		}
 		return mapper.toResponse(loaded.access().project(), issue, true);
+	}
+
+	/** Links (or unlinks) the task to the use case it implements and the spec version it follows. */
+	public IssueResponse linkUsecase(UUID userId, UUID issueId, IssueRequests.LinkUsecase request) {
+		Loaded loaded = editable(userId, issueId);
+		Issue issue = loaded.issue();
+		String usecaseId = Strings.trimToNull(request.usecaseId());
+		String version = (usecaseId == null) ? null : Strings.trimToNull(request.specVersion());
+		History history = new History(issue.getId(), userId);
+		history.value("usecase", issue.getUsecaseId(), usecaseId);
+		history.value("specVersion", issue.getSpecVersion(), version);
+		issue.linkUsecase(usecaseId, version);
+		history.saveTo(activity);
+		announce(issue);
+		return mapper.toResponse(loaded.access().project(), issue, true);
+	}
+
+	/**
+	 * The assignee's decision after "requirement changed": KEEP takes the new spec version as is, REWORK also sends the
+	 * task back to To do (unless it is already there). Either way the flag is cleared and recorded in the history.
+	 */
+	public IssueResponse acknowledgeRequirement(UUID userId, UUID issueId, IssueRequests.RequirementDecision decision) {
+		Loaded loaded = editable(userId, issueId);
+		Issue issue = loaded.issue();
+		if (issue.getRequirementChangedAt() == null) {
+			throw ApiException.conflict("NO_REQUIREMENT_CHANGE", "This task has no pending requirement change");
+		}
+		History history = new History(issue.getId(), userId);
+		history.value("specVersion", issue.getSpecVersion(), issue.getRequirementToVersion());
+		history.value("requirementDecision", null, decision.name());
+		String toVersion = issue.getRequirementToVersion();
+		boolean removed = issue.isRequirementRemoved();
+		issue.linkUsecase(removed ? null : issue.getUsecaseId(), removed ? null : toVersion);
+		history.saveTo(activity);
+		if (decision == IssueRequests.RequirementDecision.REWORK && issue.getStatus() != IssueStatus.TO_DO) {
+			return changeStatus(userId, issueId, IssueStatus.TO_DO);
+		}
+		announce(issue);
+		return mapper.toResponse(loaded.access().project(), issue, true);
+	}
+
+	/** Tasks of the project waiting for a decision after their use case changed. */
+	@Transactional(readOnly = true)
+	public List<IssueResponse> requirementChanges(UUID userId, UUID projectId) {
+		Project project = access.project(userId, projectId).project();
+		return mapper.toResponses(project,
+				issues.findAllByProjectIdAndRequirementChangedAtIsNotNullOrderByRequirementChangedAtDesc(projectId), false);
+	}
+
+	/**
+	 * Core reports that a use case changed (or left the spec) in {@code toVersion}: every task built on an older version
+	 * is flagged with the diff, the change is recorded and the assignee (or reporter) is told. Tasks already on
+	 * {@code toVersion} are untouched. Returns how many tasks were flagged.
+	 */
+	public int flagRequirementChange(UUID projectId, UUID actorId, String usecaseId, String toVersion, boolean removed,
+			String diff, String usecaseName) {
+		java.time.Instant now = clock.instant();
+		int flagged = 0;
+		Project project = projects.findById(projectId).orElseThrow();
+		for (Issue issue : issues.findAllByProjectIdAndUsecaseId(projectId, usecaseId)) {
+			if (!removed && toVersion != null && toVersion.equals(issue.getSpecVersion())) {
+				continue;
+			}
+			issue.flagRequirementChange(toVersion, removed, diff, now);
+			activity.save(new IssueActivity(issue.getId(), actorId, IssueActivity.Kind.CHANGED, "requirement",
+					issue.getSpecVersion(), removed ? "removed" : toVersion));
+			UUID recipient = (issue.getAssigneeId() != null) ? issue.getAssigneeId() : issue.getReporterId();
+			String key = IssueMapper.key(project, issue);
+			notifications.notify(recipient, NotificationType.REQUIREMENT_CHANGED,
+					key + (removed ? ": use case đã bị bỏ khỏi đặc tả" : ": yêu cầu đã thay đổi (phiên bản " + toVersion + ")"),
+					(usecaseName != null) ? usecaseName : issue.getTitle(), "/issues/" + issue.getId(), projectId, null,
+					"REQCHANGE:" + issue.getId() + ":" + toVersion + (removed ? ":removed" : ""));
+			announce(issue);
+			flagged++;
+		}
+		return flagged;
 	}
 
 	/** Flags an issue as blocked (with a reason) or clears the flag. */

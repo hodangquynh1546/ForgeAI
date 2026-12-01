@@ -8,6 +8,7 @@ import bcrypt from "bcrypt";
 import { generateJwt, generateJwtOTP } from "../../../services/jwtService";
 import mailService from "../../../services/sendMail.service";
 import mongoose from "mongoose";
+import { hashSecret, maskSecret } from "../../../../../lib/secrets";
 
 export class ApiKeyServiceImpl implements ApiKeyService {
   async searchAPIKeys(content: string): Promise<APIKeysResponse[]> {
@@ -15,7 +16,7 @@ export class ApiKeyServiceImpl implements ApiKeyService {
     const keys = await Key.find({
       $or: [
         {
-          key_value: { $regex: regex },
+          display_name: { $regex: regex },
         },
         {
           provider: { $regex: regex },
@@ -26,7 +27,7 @@ export class ApiKeyServiceImpl implements ApiKeyService {
 
     return keys.map((key) => ({
       id: key._id?.toString() || key.id, // Ensure we use _id.toString() for consistency
-      key_value: key.key_value,
+      key_value: maskSecret(key.key_value),
       model_name: key.model_name,
       provider: key.provider,
       is_active: key.is_active,
@@ -68,7 +69,7 @@ export class ApiKeyServiceImpl implements ApiKeyService {
     is_active: boolean,
     created_by: string
   ): Promise<APIKeysResponse> {
-    const keyExists = await Key.findOne({ key_value: key_value });
+    const keyExists = await Key.findOne({ $or: [{ key_hash: hashSecret(key_value) }, { key_value }] });
     if (keyExists) {
       throw new Error("API Key already exists");
     }
@@ -86,7 +87,7 @@ export class ApiKeyServiceImpl implements ApiKeyService {
     await newKey.save();
     return {
       id: newKey._id?.toString() || newKey.id, // Ensure we use _id.toString() for consistency
-      key_value: newKey.key_value,
+      key_value: maskSecret(newKey.key_value),
       model_name: newKey.model_name,
       provider: newKey.provider,
       is_active: newKey.is_active,
@@ -107,7 +108,7 @@ export class ApiKeyServiceImpl implements ApiKeyService {
     }
     return keys.map((key) => ({
       id: key._id?.toString() || key.id, // Ensure we use _id.toString() for consistency
-      key_value: key.key_value,
+      key_value: maskSecret(key.key_value),
       provider: key.provider,
       model_name: key.model_name,
       is_active: key.is_active,
@@ -143,7 +144,7 @@ export class ApiKeyServiceImpl implements ApiKeyService {
     }
     return {
       id: key._id?.toString() || key.id, // Ensure we use _id.toString() for consistency
-      key_value: key.key_value,
+      key_value: maskSecret(key.key_value),
       provider: key.provider,
       model_name: key.model_name,
       is_active: key.is_active,
@@ -227,7 +228,8 @@ export class ApiKeyServiceImpl implements ApiKeyService {
       
       logger.info("🔧 Updating API Key:", { id, body });
       
-      if (body.key_value) {
+      // giao diện chỉ thấy key đã che (sk-ant-a…wxyz): gửi lại giá trị đó không được ghi đè key thật
+      if (body.key_value && !body.key_value.includes("…") && !body.key_value.includes("••")) {
         key.key_value = body.key_value;
       }
       if (body.provider === "claude") {

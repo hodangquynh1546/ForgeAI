@@ -57,6 +57,10 @@ public class Project {
 	@Column(nullable = false, length = 16)
 	private ProjectStatus status;
 
+	/** The project's id in ForgeAI Core, which owns projects; null until Core claims it. */
+	@Column(name = "core_project_id", length = 64)
+	private String coreProjectId;
+
 	@Column(name = "created_by", nullable = false, updatable = false)
 	private UUID createdBy;
 
@@ -94,6 +98,14 @@ public class Project {
 
 	void changeAvatarUrl(String avatarUrl) {
 		this.avatarUrl = avatarUrl;
+	}
+
+	public String getCoreProjectId() {
+		return coreProjectId;
+	}
+
+	public void linkCore(String coreProjectId) {
+		this.coreProjectId = coreProjectId;
 	}
 
 	void changeStatus(ProjectStatus status) {

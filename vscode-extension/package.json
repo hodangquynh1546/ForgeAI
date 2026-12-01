@@ -1,0 +1,49 @@
+{
+  "name": "forgeai-agent",
+  "displayName": "ForgeAI Agent",
+  "description": "Chạy AI coding agent của ForgeAI trên máy lập trình viên: nhận task, sửa code, chạy test, mở PR. Mọi lệnh gọi Claude đi qua Cổng AI của ForgeAI.",
+  "version": "0.1.0",
+  "publisher": "forgeai",
+  "private": true,
+  "license": "UNLICENSED",
+  "engines": {
+    "vscode": "^1.95.0",
+    "node": ">=20"
+  },
+  "main": "./dist/extension.js",
+  "activationEvents": [],
+  "contributes": {
+    "commands": [
+      { "command": "forgeai.signIn", "title": "ForgeAI: Đăng nhập" },
+      { "command": "forgeai.signOut", "title": "ForgeAI: Đăng xuất" },
+      { "command": "forgeai.runNext", "title": "ForgeAI: Nhận task tiếp theo" },
+      { "command": "forgeai.trialAgent", "title": "ForgeAI: Thử agent (spike)" }
+    ],
+    "configuration": {
+      "title": "ForgeAI",
+      "properties": {
+        "forgeai.coreUrl": { "type": "string", "default": "http://localhost:8000", "description": "Địa chỉ Lõi ForgeAI (Cổng AI)." },
+        "forgeai.model": { "type": "string", "default": "claude-opus-5-5", "description": "Model cho agent (Cổng AI có thể thay theo nhóm tài nguyên)." },
+        "forgeai.maxTurns": { "type": "number", "default": 40, "description": "Số lượt tối đa của một lần chạy." },
+        "forgeai.maxBudgetUsd": { "type": "number", "default": 3, "description": "Chi phí tối đa (USD) của một lần chạy thử (lượt chạy thật dùng ngân sách do ForgeAI đặt)." },
+        "forgeai.autoRun": { "type": "boolean", "default": false, "description": "Tự nhận task đang chờ agent của bạn (mỗi phút) khi VS Code mở đúng kho." },
+        "forgeai.testCommand": { "type": "string", "default": "", "description": "Lệnh chạy test (trống = tự nhận theo loại dự án)." },
+        "forgeai.commitName": { "type": "string", "default": "ForgeAI Agent", "description": "Tên tác giả commit của agent." },
+        "forgeai.commitEmail": { "type": "string", "default": "agent@forgeai.local", "description": "Email tác giả commit của agent." }
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsc -p .",
+    "watch": "tsc -p . --watch",
+    "test": "tsc -p . && node --test \"dist/test/**/*.test.js\""
+  },
+  "dependencies": {
+    "@anthropic-ai/claude-agent-sdk": "^0.3.333"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.43",
+    "@types/vscode": "1.95.0",
+    "typescript": "^7.0.2"
+  }
+}

@@ -1,4 +1,5 @@
 import logger from "../../../../../lib/logger";
+import { complete as aiComplete } from "../../ai_gateway/domain/gateway";
 import { ApiKeyService } from "../../orchestrator/domain/ApiKeyService";
 import { UsecaseService } from "../../usecase/domain/service";
 import { TestcaseService } from "../../testcase/domain/service";
@@ -59,7 +60,7 @@ export class AICopilotService {
     );
 
     // Call Gemini
-    const response = await this.callGemini(conversationPrompt);
+    const response = await this.callGemini(conversationPrompt, projectId);
 
     // Parse response for actions
     const actions = this.parseActions(response);
@@ -95,7 +96,7 @@ export class AICopilotService {
     );
 
     // Call Gemini with streaming
-    await this.callGeminiStream(conversationPrompt, onChunk);
+    await this.callGeminiStream(conversationPrompt, onChunk, projectId);
   }
 
   /**
@@ -130,7 +131,7 @@ export class AICopilotService {
 
     const analysisPrompt = this.buildAnalysisPrompt(projectData, options);
 
-    const response = await this.callGemini(analysisPrompt);
+    const response = await this.callGemini(analysisPrompt, projectId);
 
     try {
       return JSON.parse(this.cleanJsonResponse(response));
@@ -419,98 +420,20 @@ Provide analysis in JSON format:
     }
   }
 
-  private async callGemini(prompt: string): Promise<string> {
-    const keys = await this.apiKeyService.getAllActiveKeys("gemini");
-    if (!keys || keys.length === 0) {
-      throw new Error("No active Gemini API key found");
-    }
-
-    let lastError: any;
-
-    for (const key of keys) {
-      try {
-        logger.info(
-          `🔑 Trying Gemini key for AI Copilot: ${key.key_value.slice(0, 12)}...`
-        );
-        const { GoogleGenerativeAI } = await import("@google/generative-ai");
-        const client = new GoogleGenerativeAI(key.key_value);
-        const model = client.getGenerativeModel({ model: "gemini-2.0-flash-001" });
-
-        const response = await model.generateContent({
-          contents: [{ role: "user", parts: [{ text: prompt }] }],
-        });
-
-        const text = response?.response?.text() || "";
-        return this.cleanJsonResponse(text);
-      } catch (error: any) {
-        lastError = error;
-        logger.error(`❌ Gemini key failed:`, error.message);
-
-        const message = error.message.toLowerCase();
-        if (message.includes("invalid") || message.includes("unauthorized")) {
-          try {
-            await this.apiKeyService.disableKey(key._id);
-            logger.warn(`⚠️ Disabled invalid key: ${key._id}`);
-          } catch {
-            // Ignore disable errors
-          }
-        }
-      }
-    }
-
-    throw lastError || new Error("All Gemini API keys failed");
+  /** Mọi lệnh gọi của Copilot đi qua Cổng AI của Lõi (Claude, key theo nhóm, ghi mức dùng theo dự án). */
+  private async callGemini(prompt: string, projectId?: string): Promise<string> {
+    const r = await aiComplete({ feature: "ai_copilot", projectId: projectId ?? null, prompt, maxTokens: 16000 });
+    return this.cleanJsonResponse(r.text);
   }
 
   private async callGeminiStream(
     prompt: string,
-    onChunk: (chunk: string) => void
+    onChunk: (chunk: string) => void,
+    projectId?: string
   ): Promise<void> {
-    const keys = await this.apiKeyService.getAllActiveKeys("gemini");
-    if (!keys || keys.length === 0) {
-      throw new Error("No active Gemini API key found");
-    }
-
-    let lastError: any;
-
-    for (const key of keys) {
-      try {
-        logger.info(
-          `🔑 Trying Gemini key for AI Copilot (streaming): ${key.key_value.slice(0, 12)}...`
-        );
-        const { GoogleGenerativeAI } = await import("@google/generative-ai");
-        const client = new GoogleGenerativeAI(key.key_value);
-        const model = client.getGenerativeModel({ model: "gemini-2.0-flash-001" });
-
-        const result = await model.generateContentStream({
-          contents: [{ role: "user", parts: [{ text: prompt }] }],
-        });
-
-        for await (const chunk of result.stream) {
-          const chunkText = chunk.text();
-          if (chunkText) {
-            onChunk(chunkText);
-          }
-        }
-
-        return; // Success
-      } catch (error: any) {
-        lastError = error;
-        logger.error(`❌ Gemini key failed (streaming):`, error.message);
-
-        const message = error.message.toLowerCase();
-        if (message.includes("invalid") || message.includes("unauthorized")) {
-          try {
-            await this.apiKeyService.disableKey(key._id);
-            logger.warn(`⚠️ Disabled invalid key: ${key._id}`);
-          } catch {
-            // Ignore disable errors
-          }
-        }
-      }
-    }
-
-    throw lastError || new Error("All Gemini API keys failed");
+    await aiComplete({ feature: "ai_copilot", projectId: projectId ?? null, prompt, maxTokens: 16000, onText: onChunk });
   }
+
 
   private cleanJsonResponse(text: string): string {
     if (!text) return "";

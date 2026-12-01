@@ -186,6 +186,12 @@ export function createServer(cfg: Config, engine: SyncEngine, reconciler: Reconc
     res.json({ changed: await reconciler.run(String(req.params.id), true) });
   }));
 
+  // Bản đồ dự án SmartSpec ↔ WorkHub cho Lõi (tra cứu một lần thay vì từng dự án) và cho script gộp dữ liệu.
+  app.get("/v1/project-links", h((_req, res) => res.json(store.allProjects().map((p) => ({
+    ssProjectId: p.ss_project_id, ownerSsUserId: p.owner_ss_user_id, whProjectId: p.wh_project_id, whProjectKey: p.wh_project_key,
+    whWorkspaceId: p.wh_workspace_id, whTeamId: p.wh_team_id, archived: !!(p as any).archived, paused: !!(p as any).paused,
+  })))));
+
   app.get("/v1/projects/:id", h((req, res) => res.json(engine.projectStatus(String(req.params.id)))));
 
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {

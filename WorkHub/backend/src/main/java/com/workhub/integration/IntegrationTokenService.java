@@ -57,10 +57,16 @@ public class IntegrationTokenService {
 			throw ApiException.unauthorized("INVALID_INTEGRATION_TOKEN", "Integration token is invalid or revoked");
 		}
 		User user = users.findById(token.getUserId())
+			.filter((u) -> !u.isLocked())
 			.orElseThrow(() -> ApiException.unauthorized("INVALID_INTEGRATION_TOKEN", "Integration token is invalid or revoked"));
 		token.used(clock.instant());
 		return new Exchanged(jwt.issueAccessToken(user.getId(), user.getEmail()), "Bearer",
 				jwt.accessTokenTtl().toSeconds(), UserProfile.from(user));
+	}
+
+	/** Every integration token of the user (VS Code, MCP, ForgeBridge) stops working. */
+	public int revokeAllOf(UUID userId) {
+		return tokens.revokeAllOf(userId, clock.instant());
 	}
 
 	public void revoke(UUID userId, UUID tokenId) {

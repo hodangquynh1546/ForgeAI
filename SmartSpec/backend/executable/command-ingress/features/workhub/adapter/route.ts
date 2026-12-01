@@ -1,4 +1,5 @@
 import { NextFunction, Request, Response, Router } from "express";
+import { changeUsecaseStatus, coreLinkStatus } from "../../work/domain/progress";
 import { requireAuthorizedUser } from "../../../middlewares/auth";
 import { guardProjectResources } from "../../../middlewares/projectAccess";
 import env from "../../../utils/env";
@@ -53,8 +54,10 @@ export default function initWorkhubRoute(): Router {
   }));
 
   // Link + use case progress of one project (for the "Mở WorkHub" button and the badges).
+  // ForgeBridge tắt (WORKHUB_ENABLED=false, sau sprint 6): dựng từ work_link của Lõi + tiến độ đọc thẳng ở Công việc.
   router.get("/projects/:projectId", wrap(async (req, res) => {
-    const data = await bridgeClient.projectStatus(String(req.params.projectId));
+    const projectId = String(req.params.projectId);
+    const data = env.WORKHUB_ENABLED ? await bridgeClient.projectStatus(projectId) : await coreLinkStatus(projectId);
     res.json({ success: true, data });
   }));
 
@@ -67,6 +70,7 @@ export default function initWorkhubRoute(): Router {
 
   // Tasks tab: use cases with their WorkHub progress
   router.get("/projects/:projectId/board", wrap(async (req, res) => {
+    if (!env.WORKHUB_ENABLED) await coreLinkStatus(String(req.params.projectId)).catch(() => undefined); // làm mới tiến độ
     res.json({ success: true, data: await workhubSyncService.board(String(req.params.projectId)) });
   }));
 
@@ -75,6 +79,13 @@ export default function initWorkhubRoute(): Router {
     const status = String(req.body?.status ?? "");
     if (!["TO_DO", "IN_PROGRESS", "CODE_REVIEW", "TESTING", "DONE"].includes(status)) {
       return void res.status(400).json({ success: false, code: "BAD_STATUS", message: "Trạng thái không hợp lệ" });
+    }
+    if (!env.WORKHUB_ENABLED) {
+      try {
+        return void res.json({ success: true, data: await changeUsecaseStatus(String(req.params.projectId), String(req.params.key), status, String(req.headers.authorization ?? "")) });
+      } catch (e: any) {
+        return void res.status(e.status ?? 502).json({ success: false, code: e.code ?? "WORK_ERROR", message: e.message });
+      }
     }
     res.json({ success: true, data: await workhubSyncService.changeStatus(String(req.params.projectId), String(req.params.key), status, req.getSubject()) });
   }));

@@ -1,38 +1,24 @@
 import axiosClient from '@/utils/axiosClient'
 
 /**
- * Dự án Công việc (id WorkHub) → dự án SmartSpec (id Mongo), tra qua liên kết ForgeBridge của các dự án người dùng
- * thấy được. Bộ nhớ đệm theo tab; gọi `forgetProjectMap()` sau khi tạo/nhận dự án mới.
- * (Khi Lõi giữ dự án ở một chỗ — giai đoạn 2 — hai id là một và file này bỏ đi.)
+ * Dự án Công việc (id WorkHub) → dự án của ứng dụng (id Lõi). Lõi giữ liên kết trên dự án (`work_link`), nên mỗi lần
+ * tra chỉ là một lời gọi `GET /api/work/projects/by-work-id/:id` (trước đây hỏi ForgeBridge từng dự án). Bộ nhớ đệm
+ * theo tab; gọi `forgetProjectMap()` sau khi tạo/nhận dự án mới.
  */
-let cache = null
-
-async function build() {
-  const map = new Map()
-  const lists = await Promise.allSettled([axiosClient.get('/api/projects/myproject'), axiosClient.get('/api/projects/shared')])
-  const projects = lists.flatMap((r) => (r.status === 'fulfilled' && Array.isArray(r.value.data?.data) ? r.value.data.data : []))
-  await Promise.allSettled(
-    projects.map(async (p) => {
-      const id = p._id ?? p.id
-      const { data } = await axiosClient.get(`/api/workhub/projects/${id}`)
-      const whId = data?.data?.workhub?.projectId
-      if (whId) map.set(whId, id)
-    }),
-  )
-  return map
-}
+const cache = new Map()
 
 export async function smartspecProjectOf(whProjectId) {
-  cache ??= build().catch(() => new Map())
-  let ss = (await cache).get(whProjectId)
-  if (!ss) {
-    // Dự án mới tạo/mới được mời: dựng lại một lần.
-    cache = build().catch(() => new Map())
-    ss = (await cache).get(whProjectId)
+  if (cache.has(whProjectId)) return cache.get(whProjectId)
+  try {
+    const { data } = await axiosClient.get(`/api/work/projects/by-work-id/${encodeURIComponent(whProjectId)}`)
+    const id = data?.data?.projectId ?? null
+    if (id) cache.set(whProjectId, id)
+    return id
+  } catch {
+    return null // chưa có dự án tương ứng (Lõi đang tạo) hoặc không được xem
   }
-  return ss ?? null
 }
 
 export function forgetProjectMap() {
-  cache = null
+  cache.clear()
 }
