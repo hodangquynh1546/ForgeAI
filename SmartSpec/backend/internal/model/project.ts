@@ -102,6 +102,20 @@ const projectSchema = new Schema({
     }, { _id: false }),
     default: null,
   },
+  // Kho mã nguồn trên GitHub (GitHub App của ForgeAI đã cài): agent tạo nhánh/PR ở đây. ForgeAI chỉ lưu tham chiếu.
+  repo: {
+    type: new Schema({
+      installation_id: { type: Number, required: true },
+      repo_id: { type: Number, required: true },
+      full_name: { type: String, required: true }, // owner/name
+      default_branch: { type: String, default: 'main' },
+      private: { type: Boolean, default: true },
+      html_url: { type: String, default: null },
+      linked_by: { type: Schema.Types.ObjectId, ref: 'users', default: null },
+      linked_at: { type: Date, default: Date.now },
+    }, { _id: false }),
+    default: null,
+  },
   owner_id: {
     type: Schema.Types.ObjectId,
     ref: 'users',
@@ -132,6 +146,7 @@ const projectSchema = new Schema({
 
 // tra dự án Lõi từ id dự án Công việc (liên kết dự án, thông báo, sự kiện)
 projectSchema.index({ "work_link.project_id": 1 }, { sparse: true });
+projectSchema.index({ "repo.full_name": 1 }, { sparse: true });
 
 // Kiểu dữ liệu cho project
 type ProjectSchemaInferType = InferSchemaType<typeof projectSchema>;

@@ -18,6 +18,9 @@ jest.mock("../../../../internal/model/user", () => ({
   __esModule: true,
   default: { findById: () => ({ select: () => ({ lean: async () => ({ email: "a@x.vn" }) }) }) },
 }));
+jest.mock("../devices/domain/service", () => ({
+  revokeAllDevices: async (id: string, mode: string) => { workCalls.push(`devices:${mode}:${id}`); },
+}));
 jest.mock("./workClient", () => ({
   workAccounts: {
     revokeSessions: async (id: string) => { workCalls.push(`revoke:${id}`); return { ok: true, status: 200 }; },
@@ -45,7 +48,7 @@ describe("Core sessions", () => {
     expect(await isSessionAlive("sid-a", "u1")).toBe(false); // cache dropped, DB row gone
     expect(deleted).toEqual(["u1"]);
     expect(disconnected).toEqual(["u1"]);
-    expect(workCalls).toEqual(["lock:u1"]);
+    expect(workCalls).toEqual(["devices:lock:u1", "lock:u1"]);
   });
 
   it("a session id must belong to the user in the token", async () => {
@@ -64,6 +67,6 @@ describe("Core sessions", () => {
   it("password change signs out everywhere", async () => {
     await revokeEverywhere("u1", "sessions");
     expect(deleted).toEqual(["u1"]);
-    expect(workCalls).toEqual(["revoke:u1"]);
+    expect(workCalls).toEqual(["devices:sessions:u1", "revoke:u1"]);
   });
 });

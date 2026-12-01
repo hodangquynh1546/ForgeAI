@@ -14,6 +14,8 @@
   "activationEvents": [],
   "contributes": {
     "commands": [
+      { "command": "forgeai.signIn", "title": "ForgeAI: Đăng nhập" },
+      { "command": "forgeai.signOut", "title": "ForgeAI: Đăng xuất" },
       { "command": "forgeai.trialAgent", "title": "ForgeAI: Thử agent (spike)" }
     ],
     "configuration": {

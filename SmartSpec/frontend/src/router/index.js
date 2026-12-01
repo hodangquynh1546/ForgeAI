@@ -31,6 +31,7 @@ const routes = [
   { path: '/forgot-password', component: ForgotPassword },
   { path: '/reset-password', component: ResetPassword },
   { path: '/change-password', component: ChangePasswordRequired },
+  { path: '/devices', name: 'DeviceApprove', component: () => import('@/pages/DeviceApprove.vue'), beforeEnter: authGuard },
   { path: '/org', name: 'Org', component: () => import('@/work/org/OrgView.vue'), beforeEnter: authGuard },
   { path: '/org/activity', name: 'OrgActivity', component: () => import('@/work/org/OrgAuditView.vue'), beforeEnter: authGuard },
   { path: '/org/workspaces/:workspaceId', name: 'OrgWorkspace', component: () => import('@/work/org/WorkspaceView.vue'), beforeEnter: authGuard },

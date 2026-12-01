@@ -1,6 +1,7 @@
 import Session from "../../../../internal/model/session";
 import User from "../../../../internal/model/user";
 import { workAccounts } from "./workClient";
+import { revokeAllDevices } from "../devices/domain/service";
 
 /**
  * Phiên đăng nhập của Lõi (bảng `sessions`, khoá `sid` trong token). Access token chỉ có hiệu lực khi phiên của nó còn,
@@ -54,6 +55,7 @@ export async function revokeEverywhere(userId: string, mode: "sessions" | "lock"
     await Session.deleteMany({ userID: userId });
     forgetUserSessions(userId);
     disconnectSockets(userId);
+    await revokeAllDevices(userId, mode).catch(() => undefined); // token thiết bị (VS Code agent) cũng mất hiệu lực
   }
   if (!user?.email) return;
   if (mode === "sessions") await workAccounts.revokeSessions(userId, user.email);

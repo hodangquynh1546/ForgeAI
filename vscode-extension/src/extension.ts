@@ -1,16 +1,44 @@
+import * as os from "os";
 import * as vscode from "vscode";
 import { runAgent } from "./agent";
+import { DeviceAuth } from "./auth";
 
 /**
- * ForgeAI Agent cho VS Code. Sprint 9: lệnh "Thử agent" (spike) chạy Claude Agent SDK trên thư mục đang mở với
- * giới hạn workspace/lệnh của `policy.ts`. Các sprint sau thêm: đăng nhập thiết bị, nhận task, chạy theo AI Run, đẩy
- * nhánh, mở PR.
+ * ForgeAI Agent cho VS Code.
+ * - S9: "Thử agent" (spike) chạy Claude Agent SDK trên thư mục đang mở với giới hạn của `policy.ts`.
+ * - S10: đăng nhập thiết bị (mã duyệt trên web, token ngắn hạn trong SecretStorage); agent gọi Claude qua Cổng AI.
  */
 let output: vscode.OutputChannel;
+let auth: DeviceAuth;
+
+const coreUrl = () => String(vscode.workspace.getConfiguration("forgeai").get<string>("coreUrl") ?? "").replace(/\/$/, "");
 
 export function activate(context: vscode.ExtensionContext): void {
   output = vscode.window.createOutputChannel("ForgeAI Agent");
+  auth = new DeviceAuth(coreUrl, context.secrets);
   context.subscriptions.push(output);
+
+  context.subscriptions.push(vscode.commands.registerCommand("forgeai.signIn", async () => {
+    try {
+      const start = await auth.startSignIn(`VS Code – ${os.hostname()}`, `${process.platform} ${os.release()}`);
+      const open = "Mở trang duyệt";
+      void vscode.window.showInformationMessage(`Mã đăng nhập ForgeAI: ${start.userCode}`, open).then((c) => {
+        if (c === open) void vscode.env.openExternal(vscode.Uri.parse(start.verificationUriComplete));
+      });
+      void vscode.env.openExternal(vscode.Uri.parse(start.verificationUriComplete));
+      await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Chờ duyệt mã ${start.userCode} trên web…`, cancellable: true }, async (_p, cancel) => {
+        await auth.waitForApproval(start.deviceCode, start.interval, start.expiresIn, () => cancel.isCancellationRequested);
+      });
+      vscode.window.showInformationMessage("Đã đăng nhập ForgeAI.");
+    } catch (e) {
+      vscode.window.showErrorMessage(`Đăng nhập ForgeAI không thành công: ${(e as Error).message}`);
+    }
+  }));
+
+  context.subscriptions.push(vscode.commands.registerCommand("forgeai.signOut", async () => {
+    await auth.signOut();
+    vscode.window.showInformationMessage("Đã đăng xuất ForgeAI trên máy này (thu hồi hẳn thiết bị ở trang Thiết bị trên web).");
+  }));
 
   context.subscriptions.push(vscode.commands.registerCommand("forgeai.trialAgent", async () => {
     const folder = vscode.workspace.workspaceFolders?.[0];
@@ -23,10 +51,13 @@ export function activate(context: vscode.ExtensionContext): void {
     if (!prompt) return;
 
     const cfg = vscode.workspace.getConfiguration("forgeai");
-    const token = await context.secrets.get("forgeai.deviceToken");
-    const gateway = token ? { baseUrl: `${cfg.get<string>("coreUrl")}/api/ai/proxy`, token } : null;
+    const token = await auth.accessToken().catch(() => null);
+    const gateway = token ? { baseUrl: `${coreUrl()}/api/ai/proxy`, token } : null;
     if (!gateway && !process.env.ANTHROPIC_API_KEY) {
-      return void vscode.window.showWarningMessage("Chưa đăng nhập ForgeAI (token thiết bị). Bản thử cần ANTHROPIC_API_KEY trong môi trường của VS Code.");
+      const signIn = "Đăng nhập";
+      const c = await vscode.window.showWarningMessage("Chưa đăng nhập ForgeAI.", signIn);
+      if (c === signIn) void vscode.commands.executeCommand("forgeai.signIn");
+      return;
     }
 
     const abort = new AbortController();

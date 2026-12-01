@@ -5,6 +5,9 @@ import initWorkRoute from "./features/work/adapter/route";
 import initMcpRoute from "./features/mcp/adapter/route";
 import initAiGatewayRoute from "./features/ai_gateway/adapter/route";
 import initAiPlanningRoute from "./features/ai_planning/adapter/route";
+import initDevicesRoute from "./features/devices/adapter/route";
+import initGithubRoute from "./features/github/adapter/route";
+import initAiRunsRoute from "./features/ai_runs/adapter/route";
 import initWorkhubRoute, { initWorkhubCallbackRoute } from "./features/workhub/adapter/route";
 import appLogger from "../../lib/logger";
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -139,7 +142,8 @@ const createHttpServer = (redisClient: any) => {
 
   app.use(morgan(() => null));
 
-  app.use(express.json({ limit: '10mb' })); // Tăng từ 100KB lên 10MB
+  // rawBody: webhook GitHub ký HMAC trên đúng byte nhận được
+  app.use(express.json({ limit: '10mb', verify: (req: any, _res, buf) => { if (req.url?.startsWith('/api/github/webhook')) req.rawBody = Buffer.from(buf); } }));
   app.use(express.urlencoded({ limit: '10mb', extended: true }));
   app.use(
     helmet({
@@ -241,6 +245,9 @@ const createHttpServer = (redisClient: any) => {
   app.use('/mcp', initMcpRoute()); // Claude Code (MCP) đọc/ghi đặc tả — chuyển từ ForgeBridge về Lõi
   app.use('/api/ai/plan', initAiPlanningRoute()); // AI chia task, AI lập sprint
   app.use('/api/ai', initAiGatewayRoute()); // Cổng AI: nhóm tài nguyên, quota, báo cáo mức dùng
+  app.use('/api/devices', initDevicesRoute()); // đăng nhập thiết bị (VS Code agent), token ngắn hạn
+  app.use('/api/github', initGithubRoute()); // GitHub App: cài, chọn kho, webhook PR/CI
+  app.use('/api/ai-runs', initAiRunsRoute()); // lượt chạy AI coding agent
   app.use('/api/integrations/workhub', initWorkhubCallbackRoute());
   app.use('/api/input', initInputHandleRoute(inputHandleController));
   app.use('/api/usecaseManagement', initUsecaseRoute(usecaseController));
