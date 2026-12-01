@@ -10,8 +10,9 @@ import { auditActionLabel, auditDetail } from './auditLabels'
 export async function loadWorkAudit(ssProjectId, size = 200) {
   let whId = null
   try {
-    const { data } = await axiosClient.get(`/api/workhub/projects/${ssProjectId}`)
-    whId = data?.data?.linked ? data.data.workhub?.projectId : null
+    // Liên kết dự án do Lõi giữ (`work_link`), chạy được cả khi ForgeBridge đã tắt.
+    const { data } = await axiosClient.get('/api/work/projects')
+    whId = (data?.data ?? []).find((p) => p.projectId === String(ssProjectId))?.workProjectId ?? null
   } catch {
     whId = null
   }

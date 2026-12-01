@@ -11,6 +11,8 @@ import {
 import IssueEditForm from './IssueEditForm.vue'
 import IssueComments from './IssueComments.vue'
 import RelatedDocuments from './documents/RelatedDocuments.vue'
+import RequirementPanel from './RequirementPanel.vue'
+import IssueRuns from './runs/IssueRuns.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -127,6 +129,8 @@ const fromSpec = computed(() => issue.value?.externalRef?.startsWith('smartspec:
             </template>
           </section>
 
+          <IssueRuns :issue="issue" :can-edit="canEdit" />
+
           <section v-if="childTypes.length || children.length" class="wk-card wk-stack">
             <h2>Công việc con <span v-if="children.length" class="wk-muted wk-small">({{ childDone }}/{{ children.length }} hoàn thành)</span></h2>
             <div v-if="children.length" class="wk-progress"><div :style="{ width: `${(childDone / children.length) * 100}%` }" /></div>
@@ -164,6 +168,7 @@ const fromSpec = computed(() => issue.value?.externalRef?.startsWith('smartspec:
         </div>
 
         <div class="wk-col">
+          <RequirementPanel :issue="issue" :can-edit="canEdit" @changed="run(async () => {})" />
           <section class="wk-card wk-stack">
             <h2>Chi tiết</h2>
             <dl class="wk-facts">

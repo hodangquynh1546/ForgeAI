@@ -119,7 +119,8 @@
 
       <!-- Charts and Analytics -->
       <AdminPlatformPanel />
-      <AdminAiUsagePanel />
+      <AdminAiUsagePanel ref="aiUsage" />
+      <AdminAiGroupsPanel @changed="aiUsage?.reload()" />
 
       <section class="analytics-section">
         <div class="analytics-grid">
@@ -1032,6 +1033,7 @@
 <script setup>
 import AdminPlatformPanel from '@/components/admin/AdminPlatformPanel.vue'
 import AdminAiUsagePanel from '@/components/admin/AdminAiUsagePanel.vue'
+import AdminAiGroupsPanel from '@/components/admin/AdminAiGroupsPanel.vue'
 import { ref, onMounted, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { actionLabel } from '@/utils/logLabels'
@@ -1047,6 +1049,7 @@ import AdminSystemSettingsModal from '@/components/admin/AdminSystemSettingsModa
 import AdminUserManagementModal from '@/components/admin/AdminUserManagementModal.vue'
 import AdminApiKeyManagementModal from '@/components/admin/AdminApiKeyManagementModal.vue'
 import AdminProjectManagementModal from '@/components/admin/AdminProjectManagementModal.vue'
+const aiUsage = ref(null)
 // import AdminLogManagementModal from '@/components/admin/AdminLogManagementModal.vue'
 // import AdminApiAnalyticsModal from '@/components/admin/AdminApiAnalyticsModal.vue'
 // import AdminProjectAnalyticsModal from '@/components/admin/AdminProjectAnalyticsModal.vue'

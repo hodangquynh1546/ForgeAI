@@ -64,9 +64,11 @@ function drop(e) {
         <span class="wk-key">{{ issue.key }}</span>
         <span class="wk-type" :class="`wk-type-${issue.type.toLowerCase()}`">{{ TYPE_LABELS[issue.type] }}</span>
         <router-link :to="issueLink(issue.id)">{{ issue.title }}</router-link>
+        <span v-if="nested && issue.spec?.change" class="wk-chip wk-req-changed">Yêu cầu đổi</span>
       </div>
       <div v-if="!nested" class="wk-issue-meta">
         <span v-if="issue.blocked" class="wk-chip wk-blocked" :title="issue.blockedReason || ''">Blocked</span>
+        <span v-if="issue.spec?.change" class="wk-chip wk-req-changed" :title="`Yêu cầu đã thay đổi: ${issue.spec.change.fromVersion ?? '(chưa ghi)'} → ${issue.spec.change.toVersion}`">Yêu cầu đổi</span>
         <span v-if="issue.sprint && issue.sprint.status !== 'COMPLETED'" class="wk-chip">{{ issue.sprint.name }}</span>
         <span v-if="issue.epic && issue.type !== 'EPIC'">Epic: {{ issue.epic.title }}</span>
         <span v-if="issue.parent && issue.parent.id !== issue.epic?.id">Thuộc {{ issue.parent.key }}</span>

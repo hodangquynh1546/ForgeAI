@@ -5,6 +5,7 @@ import { wh } from './client'
 import { errorMessage } from './errors'
 import { useResource } from './useResource'
 import { useWork } from './context'
+import GithubRepoCard from './runs/GithubRepoCard.vue'
 import { METHODOLOGY_LABELS, PROJECT_STATUS_LABELS, resizeToSquare, STATUS_LABELS } from './labels'
 
 const router = useRouter()
@@ -170,6 +171,7 @@ const ALERT_NUMBERS = [
     </section>
 
     <div class="wk-col">
+      <GithubRepoCard />
       <section class="wk-card wk-stack">
         <h2>Trạng thái</h2>
         <label class="wk-field">
