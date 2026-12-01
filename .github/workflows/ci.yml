@@ -21,6 +21,7 @@ jobs:
       workhub-frontend: ${{ steps.filter.outputs.workhub-frontend }}
       forgebridge: ${{ steps.filter.outputs.forgebridge }}
       deploy: ${{ steps.filter.outputs.deploy }}
+      agent-extension: ${{ steps.filter.outputs.agent-extension }}
     steps:
       - uses: actions/checkout@v4
       - uses: dorny/paths-filter@v3
@@ -44,6 +45,9 @@ jobs:
             forgebridge:
               - *ci
               - 'ForgeBridge/**'
+            agent-extension:
+              - *ci
+              - 'vscode-extension/**'
             deploy:
               - *ci
               - 'deploy/**'
@@ -140,6 +144,24 @@ jobs:
       - run: npm test
       - run: node --test vscode-extension/lib.test.js
 
+  # ForgeAI Agent (VS Code): policy + build.
+  agent-extension:
+    needs: changes
+    if: needs.changes.outputs.agent-extension == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: vscode-extension
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: vscode-extension/package-lock.json
+      - run: npm ci
+      - run: npm test
+
   # The images the staging stack (deploy/staging) runs must build.
   docker:
     needs: changes
@@ -151,7 +173,7 @@ jobs:
 
   ci-ok:
     if: always()
-    needs: [smartspec-backend, smartspec-frontend, workhub-backend, workhub-frontend, forgebridge, docker]
+    needs: [smartspec-backend, smartspec-frontend, workhub-backend, workhub-frontend, forgebridge, agent-extension, docker]
     runs-on: ubuntu-latest
     steps:
       - name: Every job that ran succeeded

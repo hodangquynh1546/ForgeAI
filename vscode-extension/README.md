@@ -1,0 +1,38 @@
+# ForgeAI Agent (VS Code)
+
+> Thay cho `ForgeBridge/vscode-extension` (danh sách task qua ForgeBridge, bỏ cùng Bridge): danh sách "Việc của tôi" sẽ chuyển sang đây, đọc từ Lõi.
+
+AI coding agent của ForgeAI chạy **trên máy lập trình viên** (quyết định đã chốt): nhận task từ ForgeAI, đọc ngữ cảnh,
+tạo nhánh, sửa code, chạy test, rồi ForgeAI đẩy nhánh và mở PR. Mọi lệnh gọi Claude đi qua **Cổng AI của Lõi**: key
+Claude không bao giờ nằm trên máy, mức dùng ghi theo người/task/lượt chạy, quota áp như mọi tính năng AI khác.
+
+```bash
+npm install
+npm run build      # dist/
+npm test           # kiểm thử chính sách (policy) + biến môi trường
+```
+
+Chạy thử trong VS Code: mở thư mục này, F5 (Extension Development Host), rồi lệnh **ForgeAI: Thử agent (spike)**.
+
+## Cấu trúc
+
+| File | Vai trò |
+|---|---|
+| `src/agent.ts` | `runAgent()` bọc `query()` của `@anthropic-ai/claude-agent-sdk`: cwd = workspace, `canUseTool` → `policy.ts`, `maxTurns`, `maxBudgetUsd`, `settingSources: []` (không nạp cấu hình Claude Code cá nhân), env trỏ về Cổng AI. |
+| `src/policy.ts` | Giới hạn workspace & lệnh (hàm thuần, có test): chỉ file trong workspace, không .env/khoá/.git, lệnh trong danh sách cho phép, cấm push/viết lại lịch sử/tải script từ mạng/đọc biến bí mật. |
+| `src/extension.ts` | Lệnh VS Code. |
+
+## Kết quả spike Agent SDK (sprint 9)
+
+- **Nạp SDK**: gói là ESM (`sdk.mjs`), extension là CommonJS → `import()` động, `tsconfig` `module: node16` (kiểu cần
+  `resolution-mode: "import"`). SDK tự chạy Claude Code đi kèm gói (cần Node ≥ 18; VS Code có sẵn Node của nó nhưng
+  tiến trình con dùng `node` trên PATH — máy dev cần cài Node).
+- **Đi qua Cổng AI**: đặt `ANTHROPIC_BASE_URL` (proxy của Lõi) + `ANTHROPIC_AUTH_TOKEN` (token thiết bị) trong `env`,
+  xoá `ANTHROPIC_API_KEY`/`CLAUDE_CODE_OAUTH_TOKEN` cục bộ. Đã chạy thử: phiên khởi tạo đúng model và gửi tới địa chỉ
+  Cổng AI. Lõi cần một endpoint tương thích Messages API (`POST {base}/v1/messages`, có stream SSE) — làm ở sprint 10/11.
+- **Khi Cổng AI không tới được**, SDK tự thử lại khá lâu (hơn 90 giây trong lần thử): lượt chạy thật phải có giới hạn
+  thời gian riêng (`AbortController`) và báo trạng thái "Lỗi" cho ForgeAI.
+- **Kiểm soát**: `canUseTool` nhận mọi lần dùng công cụ (tên + input) và trả `allow`/`deny` kèm lý do — agent đọc lý do
+  và đổi cách làm. Kết hợp `maxTurns`, `maxBudgetUsd` (dừng với `error_max_budget_usd`), `permissionMode: "default"`.
+- **Kết quả**: thông điệp `result` có `total_cost_usd`, `num_turns`, `usage` (token vào/ra/cache), `session_id` (để
+  chạy tiếp từ bình luận review bằng `resume`). Chi phí phía Cổng AI là số chính thức (ghi theo task/run).
