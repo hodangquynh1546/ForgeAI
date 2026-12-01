@@ -31,7 +31,11 @@ export const progressToImplementation = (p) => ({
   blocked: p.blocked, blocked_reason: p.blockedReason, done_at: p.doneAt, deleted: p.deleted,
 })
 
-const ensureProject = (id) => (workhub.projects[id] ??= { loaded: false, linked: false, sync: 'idle', workhub: null, items: {}, lastSyncedAt: null })
+// Trả về bản reactive (đọc lại qua `workhub`): `a[k] ??= obj` trả về obj thô, ghi vào đó không làm giao diện cập nhật.
+const ensureProject = (id) => {
+  workhub.projects[id] ??= { loaded: false, linked: false, sync: 'idle', workhub: null, items: {}, lastSyncedAt: null }
+  return workhub.projects[id]
+}
 
 function onEvent(e) {
   if (e?.type === 'WORKHUB_SYNC') {
@@ -95,10 +99,12 @@ export async function fetchUserStatus() {
     const { data } = await axiosClient.get('/api/workhub/status')
     const s = data.data
     workhub.bridge = !!s.bridge
+    workhub.core = !!s.core // giai đoạn 2: Bridge tắt, Lõi nối thẳng module Công việc (không liên kết tài khoản, không đồng bộ tay)
     workhub.linked = !!s.linked
     workhub.email = s.email || ''
   } catch {
     workhub.bridge = false
+    workhub.core = false
   } finally {
     workhub.loaded = true
   }

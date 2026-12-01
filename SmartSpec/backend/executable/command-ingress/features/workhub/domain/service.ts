@@ -505,6 +505,8 @@ export class WorkhubSyncService {
   }
 
   async userStatus(userId: string) {
+    // Giai đoạn 2 (Bridge tắt): không còn tài khoản WorkHub riêng để liên kết, token Lõi dùng chung cho module Công việc.
+    if (!env.WORKHUB_ENABLED) return { bridge: false, core: true, linked: true };
     try {
       const s = await bridgeClient.userStatus(userId);
       return { bridge: true, ...s };

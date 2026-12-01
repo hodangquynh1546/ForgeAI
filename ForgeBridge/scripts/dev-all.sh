@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Starts / stops / checks the whole stack for local development.
 #   scripts/dev-all.sh start | stop | status | logs <name>
+#   FORGE_MODE=core scripts/dev-all.sh start   → chế độ giai đoạn 2: không chạy ForgeBridge, Lõi gửi sự kiện thẳng sang
+#   module Công việc (WORKHUB_ENABLED=false, CORE_EVENTS_ENABLED=true). Mặc định (bridge) giữ như trước. Đổi chế độ: stop rồi start.
 # Layout expected: SmartSpec/, WorkHub/ and ForgeBridge/ side by side. Needs Docker, Node >= 22.13, JDK 21+.
 # Data lives in Docker volumes (Mongo, Postgres) and ForgeBridge/data, so it survives restarts.
 set -uo pipefail
@@ -26,6 +28,12 @@ if [ "${#CORE_JWT_SECRET}" -lt 32 ]; then
   WORK_CORE_SECRET=""
 fi
 
+MODE="${FORGE_MODE:-bridge}"
+case "$MODE" in bridge|core) ;; *) echo "FORGE_MODE phải là bridge hoặc core (đang là '$MODE')"; exit 1 ;; esac
+CORE_ENV=()
+# Biến truyền ở đây thắng giá trị trong backend/.env (dotenv không ghi đè biến đã có).
+[ "$MODE" = core ] && CORE_ENV=(WORKHUB_ENABLED=false CORE_EVENTS_ENABLED=true INTEGRATION_KEY="$WEBHOOK_SECRET" WORK_API_URL=http://localhost:8080)
+
 start_one() { # name, dir, command...
   local name="$1" dir="$2"; shift 2
   if [ -f "$RUN/$name.pid" ] && kill -0 "$(cat "$RUN/$name.pid")" 2>/dev/null; then echo "• $name already running"; return; fi
@@ -46,11 +54,20 @@ case "${1:-}" in
     (cd "$ROOT/WorkHub" && docker compose up -d) >/dev/null 2>&1 || echo "  ! WorkHub compose failed"
     sleep 8
 
-    start_one workhub-backend "$ROOT/WorkHub/backend" env SPRING_PROFILES_ACTIVE=postgres RATE_LIMIT_ENABLED=false \
-      INTEGRATION_WEBHOOK_URL=http://localhost:8090/webhooks/workhub INTEGRATION_WEBHOOK_SECRET="$WEBHOOK_SECRET" \
-      INTEGRATION_IDENTITY_URL=http://localhost:8090/identity/smartspec/verify CORE_JWT_SECRET="$WORK_CORE_SECRET" ./mvnw -q spring-boot:run
+    echo "Chế độ: $MODE"
+    if [ "$MODE" = core ]; then
+      # Không webhook/identity sang Bridge; khoá nội bộ X-Integration-Key = INTEGRATION_WEBHOOK_SECRET (cùng giá trị bên Lõi).
+      start_one workhub-backend "$ROOT/WorkHub/backend" env SPRING_PROFILES_ACTIVE=postgres RATE_LIMIT_ENABLED=false \
+        INTEGRATION_WEBHOOK_SECRET="$WEBHOOK_SECRET" CORE_JWT_SECRET="$WORK_CORE_SECRET" SELF_REGISTRATION=false ./mvnw -q spring-boot:run
+    else
+      start_one workhub-backend "$ROOT/WorkHub/backend" env SPRING_PROFILES_ACTIVE=postgres RATE_LIMIT_ENABLED=false \
+        INTEGRATION_WEBHOOK_URL=http://localhost:8090/webhooks/workhub INTEGRATION_WEBHOOK_SECRET="$WEBHOOK_SECRET" \
+        INTEGRATION_IDENTITY_URL=http://localhost:8090/identity/smartspec/verify CORE_JWT_SECRET="$WORK_CORE_SECRET" ./mvnw -q spring-boot:run
+    fi
     start_one workhub-frontend "$ROOT/WorkHub/frontend" npx vite
-    if [ -f "$BRIDGE_DIR/.env" ]; then
+    if [ "$MODE" = core ]; then
+      echo "• ForgeBridge không chạy (chế độ Lõi)"
+    elif [ -f "$BRIDGE_DIR/.env" ]; then
       start_one forgebridge "$BRIDGE_DIR" npx tsx --env-file=.env src/main.ts
     else
       start_one forgebridge "$BRIDGE_DIR" env PORT=8090 BRIDGE_SECRET="$BRIDGE_SECRET" WORKHUB_WEBHOOK_SECRET="$WEBHOOK_SECRET" \
@@ -58,7 +75,7 @@ case "${1:-}" in
     fi
     if [ -f "$ROOT/SmartSpec/backend/.env" ]; then
       # everything else (database, JWT, email, Google…) is read from backend/.env by the app itself
-      start_one smartspec-backend "$ROOT/SmartSpec/backend" env BRIDGE_SECRET="$BRIDGE_SECRET" npx ts-node executable/command-ingress/main.ts
+      start_one smartspec-backend "$ROOT/SmartSpec/backend" env BRIDGE_SECRET="$BRIDGE_SECRET" ${CORE_ENV[@]+"${CORE_ENV[@]}"} npx ts-node executable/command-ingress/main.ts
     else
       echo "  ! SmartSpec/backend/.env is missing — using throw-away development defaults (email will not work)"
       start_one smartspec-backend "$ROOT/SmartSpec/backend" env PORT=8000 DEV=true CLIENT_URL=http://localhost:5174 \
@@ -66,12 +83,12 @@ case "${1:-}" in
         JWT_SECRET="$CORE_JWT_SECRET" JWT_REFRESH_SECRET=dev-jwt-refresh-secret JWT_OTP_SECRET=dev-jwt-otp-secret JWT_EMAIL_SECRET=dev-jwt-email-secret \
         UPLOADS_PATH=./uploads GOOGLE_OAUTH_CLIENT_ID=unset GOOGLE_OAUTH_CLIENT_SECRET=unset \
         GOOGLE_OAUTH_REDIRECT_URL=http://localhost:8000/api/auth/google/oauth BRIDGE_URL=http://localhost:8090 BRIDGE_SECRET="$BRIDGE_SECRET" \
-        npx ts-node executable/command-ingress/main.ts
+        ${CORE_ENV[@]+"${CORE_ENV[@]}"} npx ts-node executable/command-ingress/main.ts
     fi
     start_one smartspec-frontend "$ROOT/SmartSpec/frontend" env VITE_API_TARGET=http://localhost:8000 npx vite
 
     wait_http workhub-backend http://localhost:8080/actuator/health 120
-    wait_http forgebridge http://localhost:8090/health 30
+    [ "$MODE" = core ] || wait_http forgebridge http://localhost:8090/health 30
     wait_http smartspec-backend http://localhost:8000/api/workhub/status 90
     wait_http smartspec-frontend http://localhost:5174 30
     wait_http workhub-frontend http://localhost:5173 30

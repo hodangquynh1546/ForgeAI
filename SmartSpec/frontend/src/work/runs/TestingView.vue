@@ -1,6 +1,8 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import axiosClient from '@/utils/axiosClient'
+import { wh } from '../client'
+import { useToast } from 'vue-toastification'
 import { useWork } from '../context'
 import { formatDateTime } from '../labels'
 import { CASE_STATUS } from './labels'
@@ -10,7 +12,8 @@ import { CASE_STATUS } from './labels'
  * các lần CI báo kết quả (`/reports`, chi tiết `/api/ci/reports/:id`) và mã test case để đặt vào tên test tự động
  * (`/testcase-codes`). Kết quả khớp theo mã `TC-…` trong tên test của báo cáo JUnit.
  */
-const { ssId } = useWork()
+const { ssId, whId, can, issueLink, bump } = useWork()
+const toast = useToast()
 const cov = ref(null)
 const reports = ref(null)
 const codes = ref(null)
@@ -39,8 +42,65 @@ async function openReport(r) {
   report.value = { _id: r.id, loading: true }
   try {
     report.value = await get(`/api/ci/reports/${r.id}`)
+    await loadCiBugs()
   } catch {
     report.value = null
+  }
+}
+
+/*
+ * Test hỏng → Bug ở module Công việc (thay cho "test case thất bại → Bug" của ForgeBridge). Một test (classname + tên)
+ * chỉ có một Bug đang mở: nhận ra qua `externalRef` + nhãn `ci-test`. Bug gắn use case của mã test case (nếu khớp).
+ */
+const CI_LABEL = 'ci-test'
+const caseRef = (c) => `test:${c.classname ? `${c.classname} › ` : ''}${c.name}`.slice(0, 200)
+const isBad = (c) => c.status === 'failed' || c.status === 'error'
+const ciBugs = ref({}) // externalRef → bug chưa xong
+const creating = ref({})
+async function loadCiBugs() {
+  if (!whId.value) return
+  try {
+    const page = await wh(`/api/projects/${whId.value}/issues?type=BUG&label=${CI_LABEL}&status=TO_DO&status=IN_PROGRESS&status=CODE_REVIEW&status=TESTING&size=200`)
+    ciBugs.value = Object.fromEntries((page?.items ?? []).filter((b) => b.externalRef).map((b) => [b.externalRef, b]))
+  } catch {
+    ciBugs.value = {}
+  }
+}
+function usecaseOf(c) {
+  for (const code of c.codes ?? []) {
+    const tc = codes.value?.find((t) => t.code === code)
+    if (tc?.usecaseIds?.length) return tc.usecaseIds[0]
+  }
+  return null
+}
+async function createBug(c) {
+  const ref_ = caseRef(c)
+  creating.value[ref_] = true
+  try {
+    const r = report.value
+    const lines = [
+      `Test tự động hỏng trong lần CI ${r.branch ? `nhánh \`${r.branch}\`` : ''}${r.sha ? ` (commit \`${r.sha.slice(0, 7)}\`)` : ''}.`,
+      '',
+      `- Test: \`${c.classname ? `${c.classname} › ` : ''}${c.name}\``,
+      c.codes?.length ? `- Test case: ${c.codes.join(', ')}` : null,
+      r.url ? `- CI: ${r.url}` : null,
+      c.message ? `\n\`\`\`\n${String(c.message).slice(0, 4000)}\n\`\`\`` : null,
+    ].filter((l) => l !== null)
+    const usecaseId = usecaseOf(c)
+    const bug = await wh(`/api/projects/${whId.value}/issues`, {
+      method: 'POST',
+      body: {
+        type: 'BUG', priority: 'HIGH', title: `Test hỏng: ${c.name}`.slice(0, 255), description: lines.join('\n'),
+        labels: [CI_LABEL], externalRef: ref_, ...(usecaseId ? { usecaseId } : {}),
+      },
+    })
+    ciBugs.value = { ...ciBugs.value, [ref_]: bug }
+    toast.success(`Đã tạo ${bug.key}`)
+    bump()
+  } catch (e) {
+    toast.error(e?.message ?? 'Không tạo được Bug')
+  } finally {
+    creating.value[ref_] = false
   }
 }
 const reportCases = computed(() => {
@@ -130,6 +190,10 @@ const origin = window.location.origin.replace(':5174', ':8000')
                       <span class="wk-chip" :class="{ 'wk-blocked': c.status === 'failed' || c.status === 'error' }">{{ CASE_STATUS[c.status] ?? c.status }}</span>
                       {{ c.classname ? `${c.classname} › ` : '' }}{{ c.name }}
                       <code v-for="code in c.codes" :key="code">{{ code }}</code>
+                      <template v-if="isBad(c)">
+                        <router-link v-if="ciBugs[caseRef(c)]" class="ts-bug" :to="issueLink(ciBugs[caseRef(c)].id)">{{ ciBugs[caseRef(c)].key }}</router-link>
+                        <button v-else-if="can('EDIT_ISSUES')" type="button" class="wk-link ts-bug" :disabled="creating[caseRef(c)]" @click="createBug(c)">Tạo Bug</button>
+                      </template>
                       <pre v-if="c.message" class="ts-msg">{{ c.message }}</pre>
                     </li>
                   </ul>
@@ -181,4 +245,5 @@ const origin = window.location.origin.replace(':5174', ':8000')
 .ts-cases code, .ts-how code { font-size: 12px; background: var(--sunken); padding: 0 4px; border-radius: 4px; }
 .ts-msg { margin: 4px 0 0; padding: 6px 8px; background: var(--sunken); border-radius: 8px; font-size: 12px; white-space: pre-wrap; max-height: 160px; overflow: auto; }
 .ts-how { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; }
+.ts-bug { margin-left: 8px; font-weight: 500; }
 </style>
