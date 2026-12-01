@@ -6,7 +6,8 @@ Nền tảng phát triển phần mềm bằng AI: từ yêu cầu, phân tích,
 |---|---|
 | `SmartSpec/` | Yêu cầu → phân tích → thiết kế (use case, UML, ERD, test case) |
 | `WorkHub/` | Chia task, sprint, board, báo cáo |
-| `ForgeBridge/` | Đồng bộ SmartSpec ↔ WorkHub, SSO, MCP cho Claude Code, extension VS Code ở `vscode-extension/` |
+| `ForgeBridge/` | Đồng bộ SmartSpec ↔ WorkHub, SSO (chỉ dùng tới khi chuyển hẳn sang Lõi, xem `docs/ops/phase2-cutover.md`) |
+| `vscode-extension/` | ForgeAI Agent: nhận task AI do web giao, sửa code, chạy test, mở PR |
 
 Cổng mặc định: WorkHub 8080/5173, SmartSpec 8000/5174, ForgeBridge 8090.
 Chạy toàn bộ: `ForgeBridge/scripts/dev-all.sh start`.

@@ -1,6 +1,6 @@
 // Projects created/renamed in either system appear in the other. Uses the dev stack (SmartSpec :8000, WorkHub :8080, Bridge :8090).
 const SS = "http://localhost:8000", WH = "http://localhost:8080";
-const EMAIL = process.env.E2E_EMAIL ?? "hodangquynh1546@gmail.com", PASS = process.env.E2E_PASS ?? "15102004Quynh@";
+const { email: EMAIL, pass: PASS } = require("./env-accounts.cjs").main();
 let pass = 0, fail = 0;
 const ok = (c, m) => { c ? (pass++, console.log("✓", m)) : (fail++, console.log("✗", m)); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

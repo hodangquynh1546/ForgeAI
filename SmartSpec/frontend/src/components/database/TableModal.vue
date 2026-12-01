@@ -673,7 +673,7 @@ export default {
       return {
         name: tableData.name,
         description: tableData.description || '',
-        columns: (tableData.columns || []).map((col, index) => {
+        columns: (tableData.columns || []).map((col) => {
           let type = col.type || ''
           let length = col.length
 
@@ -852,7 +852,7 @@ export default {
       return pk?.type || null
     },
 
-    handleTypeChange(column, index) {
+    handleTypeChange(column) {
       const defaultLengths = {
         VARCHAR: '255',
         CHAR: '1',

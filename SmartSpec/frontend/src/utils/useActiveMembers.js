@@ -6,8 +6,6 @@ export function useActiveMembers() {
     const activeUsers = ref([])
     const isSocketConnected = ref(false)
 
-    const currentUserId = localStorage.getItem('userId')
-
     // Socket event handlers - CHỈ active members
     const handleUserJoined = (event) => {
         console.log('👤 User joined event received:', event)

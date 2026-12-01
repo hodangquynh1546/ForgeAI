@@ -720,7 +720,7 @@
 <script>
 import { formatErrorForDisplay } from '@/utils/errorMessages'
 import WorkhubBugBadge from '@/components/workhub/WorkhubBugBadge.vue'
-import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch, watchEffect } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useToast } from 'vue-toastification'
 import GenerateTestcaseModal from '@/components/testcase/GenerateTestcaseModal.vue'
@@ -924,15 +924,14 @@ export default {
 
     const paginatedTestCases = computed(() => {
       const startIndex = (pagination.value.currentPage - 1) * pagination.value.pageSize
-      const endIndex = startIndex + pagination.value.pageSize
-
+      return sortedTestCases.value.slice(startIndex, startIndex + pagination.value.pageSize)
+    })
+    // Chỉ số trang (từ/đến/tổng trang) đi theo danh sách: tách khỏi computed để computed không ghi trạng thái.
+    watchEffect(() => {
+      const startIndex = (pagination.value.currentPage - 1) * pagination.value.pageSize
       pagination.value.startIndex = startIndex
-      pagination.value.endIndex = Math.min(endIndex, sortedTestCases.value.length)
-      pagination.value.totalPages = Math.ceil(
-        sortedTestCases.value.length / pagination.value.pageSize
-      )
-
-      return sortedTestCases.value.slice(startIndex, endIndex)
+      pagination.value.endIndex = Math.min(startIndex + pagination.value.pageSize, sortedTestCases.value.length)
+      pagination.value.totalPages = Math.ceil(sortedTestCases.value.length / pagination.value.pageSize)
     })
 
     const visiblePages = computed(() => {
@@ -1103,32 +1102,28 @@ export default {
         // Check if custom sheets and fields are provided
         if (exportConfig.sheets && exportConfig.fields) {
           // Custom export with sheets and fields - use POST request
-          try {
-            const response = await axiosClient.post(
-              `/api/testcases/projects/${project.value._id}/export-excel`,
-              {
-                versionId: exportConfig.options.versionId,
-                sheets: exportConfig.sheets,
-                fields: exportConfig.fields,
-                ...exportConfig.options,
-              },
-              {
-                responseType: 'blob',
-              }
-            )
+          const response = await axiosClient.post(
+            `/api/testcases/projects/${project.value._id}/export-excel`,
+            {
+              versionId: exportConfig.options.versionId,
+              sheets: exportConfig.sheets,
+              fields: exportConfig.fields,
+              ...exportConfig.options,
+            },
+            {
+              responseType: 'blob',
+            }
+          )
 
-            // Download the file
-            const url = window.URL.createObjectURL(new Blob([response.data]))
-            const link = document.createElement('a')
-            link.href = url
-            link.setAttribute('download', `testcases-${project.value._id}-${Date.now()}.xlsx`)
-            document.body.appendChild(link)
-            link.click()
-            link.remove()
-            window.URL.revokeObjectURL(url)
-          } catch (error) {
-            throw error
-          }
+          // Download the file
+          const url = window.URL.createObjectURL(new Blob([response.data]))
+          const link = document.createElement('a')
+          link.href = url
+          link.setAttribute('download', `testcases-${project.value._id}-${Date.now()}.xlsx`)
+          document.body.appendChild(link)
+          link.click()
+          link.remove()
+          window.URL.revokeObjectURL(url)
         } else {
           // Default export - use GET request
           const exportParams = {
@@ -1142,7 +1137,7 @@ export default {
             exportParams.requirementIds = exportConfig.options.requirementIds
           }
 
-          const result = await testcaseApi.handleExcelExport(
+          await testcaseApi.handleExcelExport(
             testcaseApi.exportTestCasesToExcel,
             project.value._id,
             exportParams,
@@ -1647,7 +1642,7 @@ export default {
           month: 'short',
           day: 'numeric',
         })
-      } catch (error) {
+      } catch {
         return 'Ngày không hợp lệ'
       }
     }

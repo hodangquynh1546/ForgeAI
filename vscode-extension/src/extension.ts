@@ -4,18 +4,21 @@ import { runAgent } from "./agent";
 import { DeviceAuth } from "./auth";
 import { CoreClient } from "./core";
 import { executeRun } from "./runner";
+import { MyTasksProvider, registerMyTasks } from "./myTasksView";
 
 /**
  * ForgeAI Agent cho VS Code.
  * - S9: "Thử agent" (spike) chạy Claude Agent SDK trên thư mục đang mở với giới hạn của `policy.ts`.
  * - S10: đăng nhập thiết bị (mã duyệt trên web, token ngắn hạn trong SecretStorage); agent gọi Claude qua Cổng AI.
  * - S11: nhận lượt chạy từ ForgeAI và thực thi (worktree riêng, giới hạn, test độc lập); tự nhận việc khi bật forgeai.autoRun.
+ * - "Việc của tôi" (khung Explorer): việc chưa xong được giao cho tôi; mở trên web, đổi trạng thái, giao cho AI.
  */
 let output: vscode.OutputChannel;
 let auth: DeviceAuth;
 let core: CoreClient;
 let busy = false;
 let poller: NodeJS.Timeout | null = null;
+let myTasks: MyTasksProvider | null = null;
 
 const coreUrl = () => String(vscode.workspace.getConfiguration("forgeai").get<string>("coreUrl") ?? "").replace(/\/$/, "");
 
@@ -25,6 +28,7 @@ export function activate(context: vscode.ExtensionContext): void {
   core = new CoreClient(coreUrl, () => auth.accessToken());
 
   context.subscriptions.push(vscode.commands.registerCommand("forgeai.runNext", () => runNext(true)));
+  myTasks = registerMyTasks(context, core, async () => !!(await auth.current()), () => runNext(true));
   const schedule = () => {
     if (poller) { clearInterval(poller); poller = null; }
     if (vscode.workspace.getConfiguration("forgeai").get<boolean>("autoRun")) poller = setInterval(() => void runNext(false), 60_000);
@@ -46,6 +50,7 @@ export function activate(context: vscode.ExtensionContext): void {
         await auth.waitForApproval(start.deviceCode, start.interval, start.expiresIn, () => cancel.isCancellationRequested);
       });
       vscode.window.showInformationMessage("Đã đăng nhập ForgeAI.");
+      void myTasks?.refresh();
     } catch (e) {
       vscode.window.showErrorMessage(`Đăng nhập ForgeAI không thành công: ${(e as Error).message}`);
     }
@@ -53,6 +58,7 @@ export function activate(context: vscode.ExtensionContext): void {
 
   context.subscriptions.push(vscode.commands.registerCommand("forgeai.signOut", async () => {
     await auth.signOut();
+    void myTasks?.refresh();
     vscode.window.showInformationMessage("Đã đăng xuất ForgeAI trên máy này (thu hồi hẳn thiết bị ở trang Thiết bị trên web).");
   }));
 
@@ -121,6 +127,7 @@ async function runNext(manual: boolean): Promise<void> {
     }));
     const text: Record<string, string> = { done: "xong, đang mở PR", question: "cần bạn trả lời trên ForgeAI", error: "lỗi (xem ForgeAI)", cancelled: "đã huỷ", released: "trả lại (sai kho)" };
     vscode.window.showInformationMessage(`ForgeAI ${ctx.run.task.key ?? ""}: ${text[outcome]}`);
+    void myTasks?.refresh();
   } catch (e) {
     if (manual) vscode.window.showErrorMessage(`ForgeAI: ${(e as Error).message}`);
     output.appendLine(`Lỗi: ${(e as Error).message}`);

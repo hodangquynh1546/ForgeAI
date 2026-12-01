@@ -699,7 +699,7 @@ export default {
             .map((log) => log.trim()),
           environment: Object.fromEntries(
             Object.entries(formData.value.environment).filter(
-              ([_, value]) => value && value.trim().length > 0
+              ([, value]) => value && value.trim().length > 0
             )
           ),
           exceptions: formData.value.exceptions

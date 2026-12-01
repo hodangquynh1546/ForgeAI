@@ -981,7 +981,6 @@ import {
   generateFromUsecase,
   generateFromActor,
   deleteActivityDiagram,
-  updateNodePosition,
   updateMultipleNodePositions,
 } from '@/api/avd'
 
@@ -1058,6 +1057,8 @@ export default {
         activity: '',
         sequence: '',
       },
+      // tiêu chí sắp xếp đang chọn (dùng chung cho cả ba loại sơ đồ; phải khai báo để danh sách sắp xếp lại khi đổi)
+      globalSortFilter: 'name',
       sortFilters: {
         usecase: 'name',
         activity: 'name',
@@ -1564,7 +1565,7 @@ export default {
               newDiagram = data?.data || data
             }
             break
-          case 'sequence':
+          case 'sequence': {
             const { data: sequenceData } = await generateSequenceDiagram(
               this.selectedVersionId,
               usecaseId,
@@ -1572,14 +1573,16 @@ export default {
             )
             newDiagram = sequenceData?.data || sequenceData
             break
+          }
           case 'usecase':
-          default:
+          default: {
             const { data: usecaseData } = await generateUsecaseDiagram(
               this.selectedVersionId,
               language
             )
             newDiagram = usecaseData?.data || usecaseData
             break
+          }
         }
 
         if (newDiagram) {
@@ -1841,7 +1844,7 @@ export default {
       this.triggerPreviewGenerationForDiagrams(this.activityDiagrams, 'activity')
       this.triggerPreviewGenerationForDiagrams(this.sequenceDiagrams, 'sequence')
     },
-    triggerPreviewGenerationForDiagrams(diagrams, type) {
+    triggerPreviewGenerationForDiagrams(diagrams) {
       diagrams.forEach((diagram, index) => {
         const diagramId = diagram.id || diagram._id
         const needsPreview = !diagram.previewImage && !this.previewCache.has(diagramId)
@@ -2092,18 +2095,21 @@ export default {
         
         // Load only the specific diagram type
         switch (type) {
-          case 'usecase':
+          case 'usecase': {
             const usecaseResponse = await getUsecaseDiagrams(this.selectedVersionId).catch(() => ({ data: { data: [] } }))
             this.usecaseDiagrams = this.processDiagrams(usecaseResponse.data?.data || [], 'usecase')
             break
-          case 'activity':
+          }
+          case 'activity': {
             const activityResponse = await getActivityDiagrams(this.selectedVersionId).catch(() => ({ data: { data: [] } }))
             this.activityDiagrams = this.processDiagrams(activityResponse.data?.data || [], 'activity')
             break
-          case 'sequence':
+          }
+          case 'sequence': {
             const sequenceResponse = await getSequenceDiagrams(this.selectedVersionId).catch(() => ({ data: { data: [] } }))
             this.sequenceDiagrams = this.processDiagrams(sequenceResponse.data?.data || [], 'sequence')
             break
+          }
         }
 
         // Trigger preview generation for refreshed diagrams

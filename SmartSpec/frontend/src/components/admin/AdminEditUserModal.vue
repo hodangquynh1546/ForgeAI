@@ -225,18 +225,6 @@ const handleSave = async () => {
   }
 }
 
-const formatLastLogin = (date) => {
-  if (!date) return 'Chưa đăng nhập'
-  return new Date(date).toLocaleDateString('vi-VN', {
-    hour: '2-digit',
-    minute: '2-digit',
-  })
-}
-
-const formatDate = (date) => {
-  if (!date) return 'N/A'
-  return new Date(date).toLocaleDateString('vi-VN')
-}
 </script>
 
 <style scoped>

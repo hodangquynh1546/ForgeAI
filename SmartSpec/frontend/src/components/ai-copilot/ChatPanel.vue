@@ -146,7 +146,7 @@
 <script setup>
 import { ref, computed, watch, nextTick } from 'vue'
 import { escapeHtml, sanitizeHtml } from '@/utils/sanitize'
-import { chatWithAI, chatWithAIStream, applyAIAction } from '@/api/ai-copilot'
+import { chatWithAIStream, applyAIAction } from '@/api/ai-copilot'
 
 const props = defineProps({
   projectId: {
@@ -461,7 +461,7 @@ const applyAction = async (action) => {
   }
 }
 
-const rejectAction = (action) => {
+const rejectAction = () => {
   pendingAction.value = null
   messages.value.push({
     role: 'assistant',

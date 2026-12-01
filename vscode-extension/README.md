@@ -1,6 +1,19 @@
 # ForgeAI Agent (VS Code)
 
-> Thay cho `ForgeBridge/vscode-extension` (danh sách task qua ForgeBridge, bỏ cùng Bridge): danh sách "Việc của tôi" sẽ chuyển sang đây, đọc từ Lõi.
+> Thay cho `ForgeBridge/vscode-extension` (đã bỏ).
+
+## Việc của tôi
+
+Khung **ForgeAI: Việc của tôi** trong thanh Explorer: các việc chưa xong được giao cho bạn, gom theo dự án (đang làm
+trước, rồi theo độ ưu tiên và hạn), kèm trạng thái, điểm, hạn, "bị chặn", "yêu cầu đổi". Tự làm mới mỗi 2 phút khi khung
+đang mở; nút ⟳ để làm mới ngay.
+
+- Bấm một việc: mở trang việc trên web.
+- Chuột phải: **Đổi trạng thái…**, **Giao cho AI…** (nút ✨ trên dòng). Giao cho AI tạo lượt chạy như nút trên web (dự án
+  phải đã liên kết kho GitHub) rồi hỏi có chạy ngay trên máy này không.
+
+Dữ liệu đến từ `GET /api/agent/my-tasks` của Lõi (token thiết bị). Lõi ký một access token 60 giây cho chính người dùng
+của thiết bị và hỏi module Công việc thay họ, nên quyền vẫn do module Công việc kiểm tra.
 
 AI coding agent của ForgeAI chạy **trên máy lập trình viên** (quyết định đã chốt): nhận task từ ForgeAI, đọc ngữ cảnh,
 tạo nhánh, sửa code, chạy test, rồi ForgeAI đẩy nhánh và mở PR. Mọi lệnh gọi Claude đi qua **Cổng AI của Lõi**: key
@@ -21,6 +34,7 @@ Chạy thử trong VS Code: mở thư mục này, F5 (Extension Development Host
 | `src/agent.ts` | `runAgent()` bọc `query()` của `@anthropic-ai/claude-agent-sdk`: cwd = workspace, `canUseTool` → `policy.ts`, `maxTurns`, `maxBudgetUsd`, `settingSources: []` (không nạp cấu hình Claude Code cá nhân), env trỏ về Cổng AI. |
 | `src/policy.ts` | Giới hạn workspace & lệnh (hàm thuần, có test): chỉ file trong workspace, không .env/khoá/.git, lệnh trong danh sách cho phép, cấm push/viết lại lịch sử/tải script từ mạng/đọc biến bí mật. |
 | `src/extension.ts` | Lệnh VS Code. |
+| `src/myTasks.ts`, `src/myTasksView.ts` | Khung "Việc của tôi": dựng cây (hàm thuần, có test) và provider/lệnh. |
 
 ## Kết quả spike Agent SDK (sprint 9)
 

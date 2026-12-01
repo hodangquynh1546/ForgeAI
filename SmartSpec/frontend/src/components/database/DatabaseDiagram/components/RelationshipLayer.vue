@@ -125,7 +125,7 @@ export default {
       return this.drawOrthogonalPath(startPoint, endPoint)
     },
 
-    calculateConnectionPoint(tablePos, targetPos, isStart) {
+    calculateConnectionPoint(tablePos, targetPos) {
       // Hardcode kích thước bảng là 300x300
       const tableWidth = 300
       const tableHeight = 300
@@ -216,7 +216,7 @@ export default {
       return path
     },
 
-    getFirstIntermediatePoint(start, end) {
+    getFirstIntermediatePoint(start) {
       const offset = 50
 
       switch (start.side) {

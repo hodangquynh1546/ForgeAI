@@ -1036,7 +1036,6 @@ import AdminAiUsagePanel from '@/components/admin/AdminAiUsagePanel.vue'
 import AdminAiGroupsPanel from '@/components/admin/AdminAiGroupsPanel.vue'
 import { ref, onMounted, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { actionLabel } from '@/utils/logLabels'
 import axiosClient from '@/utils/axiosClient'
 import { socket, initSocketConnection } from '@/utils/socket'
 import { useToast } from 'vue-toastification'
@@ -1233,52 +1232,6 @@ const formatFullTime = (date) => {
   })
 }
 
-const formatLogLevel = (level) => {
-  const levelMap = {
-    info: 'Thông tin',
-    warning: 'Cảnh báo',
-    error: 'Lỗi'
-  }
-  return levelMap[level] || level
-}
-
-const formatLogType = (type) => {
-  const typeMap = {
-    system: 'Hệ thống',
-    user: 'Người dùng',
-    project: 'Dự án',
-    member: 'Thành viên'
-  }
-  return typeMap[type] || type
-}
-
-const formatLogAction = (action) => {
-  if (!action) return ''
-  return actionLabel(action)
-}
-
-const getLogIcon = (log) => {
-  const action = log.action?.toLowerCase() || ''
-  if (action.includes('login')) return 'login'
-  if (action.includes('logout')) return 'logout'
-  if (action.includes('create')) return 'add_circle'
-  if (action.includes('update')) return 'edit'
-  if (action.includes('delete')) return 'delete'
-  if (action.includes('generate')) return 'auto_awesome'
-  if (action.includes('export')) return 'download'
-  if (action.includes('error') || action.includes('failed')) return 'error'
-  return 'info'
-}
-
-const getLevelIcon = (level) => {
-  const iconMap = {
-    info: 'info',
-    warning: 'warning',
-    error: 'error'
-  }
-  return iconMap[level] || 'circle'
-}
-
 const getLogStatus = (log) => {
   // Xác định status dựa trên level và action
   if (log.level === 'error' || log.action?.toLowerCase().includes('failed') || log.action?.toLowerCase().includes('error')) {
@@ -1286,16 +1239,6 @@ const getLogStatus = (log) => {
   }
   // Nếu không phải error thì coi là success
   return 'status-success'
-}
-
-const getLogStatusText = (log) => {
-  const status = getLogStatus(log)
-  return status === 'status-failed' ? 'Thất bại' : 'Thành công'
-}
-
-const getStatusIcon = (log) => {
-  const status = getLogStatus(log)
-  return status === 'status-failed' ? 'cancel' : 'check_circle'
 }
 
 const formatLogMessage = (log) => {
@@ -1370,16 +1313,6 @@ const formatLogMessage = (log) => {
 }
 
 
-const pieBackground = computed(() => {
-  let start = 0
-  const gradients = userDistribution.value.map((item) => {
-    const end = start + item.percentage * 3.6
-    const part = `${item.color} ${start}deg ${end}deg`
-    start = end
-    return part
-  })
-  return `conic-gradient(${gradients.join(', ')})`
-})
 const refreshProjectStats = async () => {
   try {
     const res = await axiosClient.get('/api/projects/admin/all')
@@ -2064,34 +1997,6 @@ const loadUserTimelineChart = async () => {
   } catch (error) {
     console.error('❌ Lỗi khi vẽ user timeline chart:', error)
     toast.error('Không thể vẽ biểu đồ đăng ký người dùng')
-  }
-}
-
-const refreshActivities = async () => {
-  try {
-    const res = await axiosClient.get('/api/stats/activities')
-    if (res.data?.dailyActive !== undefined) {
-      stats.value.dailyActive = res.data.dailyActive
-    }
-  } catch (error) {
-    console.error('❌ Lỗi khi tải activities:', error)
-  }
-}
-
-const refreshSystemStatus = async () => {
-  try {
-    const res = await axiosClient.get('/api/stats/system')
-    if (res.data) {
-      systemServices.value = res.data.services || []
-      systemMetrics.value = {
-        cpu: res.data.cpu || 0,
-        memory: res.data.memory || 0,
-        disk: res.data.disk || 0,
-        network: res.data.network || 0,
-      }
-    }
-  } catch (error) {
-    console.error('❌ Lỗi khi tải system status:', error)
   }
 }
 

@@ -332,7 +332,7 @@ export default {
     },
     // Watch useCases to re-populate conflicts when usecases are loaded/updated
     useCases: {
-      handler(newVal, oldVal) {
+      handler(newVal) {
         // Only re-populate if we have conflicts and usecases changed
         if (this.hasConflicts && this.pendingConflicts.length > 0 && newVal && newVal.length > 0) {
           console.log('🔄 Usecases changed, re-populating conflicts...')
@@ -517,7 +517,7 @@ export default {
       await this.fetchUseCases()
 
       // 4. Tải lại toàn bộ dữ liệu của version mới (nếu cần)
-      const res = await getProjectDetail(this.project._id, this.selectedVersionId)
+      await getProjectDetail(this.project._id, this.selectedVersionId)
 
       this.toast.info(`Đã chuyển sang phiên bản mới: ${version.version_number || version._id}`)
     },
@@ -638,7 +638,7 @@ export default {
 
       this.$forceUpdate()
     },
-    handleRemoteVersionUpdated(event) {},
+    handleRemoteVersionUpdated() {},
 
     handleInputEvent(event) {
       console.log('📩 Realtime input event received:', event)
@@ -678,6 +678,17 @@ export default {
         default:
           console.warn('Unknown input event type:', event.type)
       }
+    },
+
+    // Sự kiện từ thanh bên nguồn đầu vào (InputSidebar) → cập nhật danh sách input của trang
+    handleInputAdded(input) {
+      if (input && !this.inputs.some((i) => i._id === input._id)) this.inputs.push(input)
+    },
+    handleInputDeleted(inputId) {
+      this.inputs = this.inputs.filter((i) => i._id !== inputId)
+    },
+    handleInputsReloaded(inputs) {
+      if (Array.isArray(inputs)) this.inputs = inputs
     },
 
     handleRemoteInputCreated(event) {
@@ -1489,7 +1500,6 @@ export default {
       this.isResolvingConflicts = true
 
       let resolvedCount = 0
-      const totalToResolve = this.resolvedConflictsCount
 
       try {
         for (const [conflictId, keepUseCaseId] of Object.entries(this.selectedResolutions)) {
@@ -1841,9 +1851,6 @@ export default {
         this.checkConflicts()
       }
 
-      const message =
-        mode === 'incremental' ? 'Phân tích gia tăng hoàn tất!' : 'Retry completed successfully!'
-      //this.toast.success(message)
     },
 
     handleProcessingFailure(mode) {
@@ -1985,7 +1992,7 @@ export default {
         const minLoadingTime = new Promise((resolve) => setTimeout(resolve, 2000))
         const apiCall = addInputsToVersion(versionId, formData)
 
-        const [_, response] = await Promise.all([minLoadingTime, apiCall])
+        const [, response] = await Promise.all([minLoadingTime, apiCall])
 
         if (response.data && response.data.status === 'Success') {
           // ✅ Cập nhật selectedVersionId nếu có version mới được bump
@@ -2043,7 +2050,7 @@ export default {
         // Sử dụng formatErrorForDisplay nếu có
         try {
           errorMessage = formatErrorForDisplay(error, errorMessage)
-        } catch (e) {
+        } catch {
           // Nếu không load được formatErrorForDisplay, dùng message đã xử lý
         }
         

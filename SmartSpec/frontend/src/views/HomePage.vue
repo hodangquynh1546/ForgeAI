@@ -384,7 +384,7 @@ import {
   rejectInvite,
   leaveProject,
 } from '@/api/share'
-import { getUserInfo, logout as authLogout } from '@/utils/authGuard'
+import { logout as authLogout } from '@/utils/authGuard'
 import { socket } from '@/utils/socket'
 import eventBus from '@/utils/eventBus'
 
@@ -721,7 +721,7 @@ export default {
     /**
      * Refresh data ngay lập tức với retry mechanism
      */
-    async refreshProjectDataImmediately(previewInfo = null) {
+    async refreshProjectDataImmediately() {
       const maxRetries = 2
       
       for (let attempt = 1; attempt <= maxRetries; attempt++) {

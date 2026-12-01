@@ -281,11 +281,11 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted, watch } from 'vue'
+import { ref, reactive, computed, onMounted, watch, watchEffect } from 'vue'
 import AdminLogDetailsModal from './AdminLogDetailsModal.vue'
 import AdminConfirmModal from './AdminConfirmModal.vue'
 
-const emit = defineEmits(['close'])
+defineEmits(['close'])
 
 // Modal states
 const showLogDetailsModal = ref(false)
@@ -440,10 +440,13 @@ const filteredLogs = computed(() => {
 
 const paginatedLogs = computed(() => {
   const start = (pagination.currentPage - 1) * pagination.pageSize
-  const end = start + pagination.pageSize
+  return filteredLogs.value.slice(start, start + pagination.pageSize)
+})
+// Số thứ tự "từ … đến …" của trang hiện tại (tách khỏi computed để computed không ghi trạng thái).
+watchEffect(() => {
+  const start = (pagination.currentPage - 1) * pagination.pageSize
   pagination.start = start + 1
-  pagination.end = Math.min(end, filteredLogs.value.length)
-  return filteredLogs.value.slice(start, end)
+  pagination.end = Math.min(start + pagination.pageSize, filteredLogs.value.length)
 })
 
 // Methods

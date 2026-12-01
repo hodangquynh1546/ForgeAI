@@ -681,7 +681,7 @@ export default {
         // Preconditions & Postconditions
         content += 'Điều kiện tiên quyết:\n'
         if (uc.preconditions && uc.preconditions.length > 0) {
-          uc.preconditions.forEach((precond, i) => {
+          uc.preconditions.forEach((precond) => {
             content += `  • ${precond}\n`
           })
         } else {
@@ -691,7 +691,7 @@ export default {
 
         content += 'Điều kiện sau:\n'
         if (uc.postconditions && uc.postconditions.length > 0) {
-          uc.postconditions.forEach((postcond, i) => {
+          uc.postconditions.forEach((postcond) => {
             content += `  • ${postcond}\n`
           })
         } else {

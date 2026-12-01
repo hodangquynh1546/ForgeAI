@@ -122,28 +122,41 @@ const issueLink = (id) => `/project/${ssId.value}/work/issues/${id}`
 
 provide(WORK_KEY, { ssId, whId, project, members, workflow, workflowEntries, can, active, tick, bump, issueLink, reloadProject, reloadMembers, reloadWorkflow, me })
 
-const tabs = computed(() => [
-  { to: `/project/${ssId.value}/work`, label: 'Tổng quan', exact: true },
-  { to: `/project/${ssId.value}/work/backlog`, label: 'Backlog' },
-  { to: `/project/${ssId.value}/work/plan`, label: 'AI lập kế hoạch' },
-  ...(project.value?.methodology === 'SCRUM' ? [{ to: `/project/${ssId.value}/work/sprints`, label: 'Sprint' }] : []),
-  { to: `/project/${ssId.value}/work/board`, label: 'Board' },
-  { to: `/project/${ssId.value}/work/runs`, label: 'AI chạy task' },
-  { to: `/project/${ssId.value}/work/testing`, label: 'Kiểm thử' },
-  { to: `/project/${ssId.value}/work/reports`, label: 'Báo cáo' },
-  { to: `/project/${ssId.value}/work/documents`, label: 'Tài liệu' },
-  { to: `/project/${ssId.value}/work/meetings`, label: 'Cuộc họp', also: '/work/calendar' },
-  { to: `/project/${ssId.value}/work/chat`, label: 'Trao đổi' },
-  { to: `/project/${ssId.value}/work/usecases`, label: 'Theo use case' },
-  { to: `/project/${ssId.value}/work/members`, label: 'Thành viên' },
-  ...(project.value?.permissions?.includes('UPDATE_PROJECT')
-    ? [
-        { to: `/project/${ssId.value}/work/audit`, label: 'Nhật ký' },
-        { to: `/project/${ssId.value}/work/settings`, label: 'Cài đặt' },
-      ]
-    : []),
-])
-const isActive = (t) => (t.exact ? route.path === t.to : route.path.startsWith(t.to) || (t.also && route.path.includes(t.also)))
+// Thanh tab cấp 1 (gọn) + nhóm "AI" và "Quản lý" có hàng tab con hiện khi đang ở trong nhóm.
+const tabs = computed(() => {
+  const at = (path) => `/project/${ssId.value}/work${path}`
+  const manage = [
+    { to: at('/usecases'), label: 'Theo use case' },
+    { to: at('/members'), label: 'Thành viên' },
+    ...(project.value?.permissions?.includes('UPDATE_PROJECT')
+      ? [{ to: at('/audit'), label: 'Nhật ký' }, { to: at('/settings'), label: 'Cài đặt' }]
+      : []),
+  ]
+  return [
+    { to: at(''), label: 'Tổng quan', exact: true },
+    { to: at('/backlog'), label: 'Backlog' },
+    ...(project.value?.methodology === 'SCRUM' ? [{ to: at('/sprints'), label: 'Sprint' }] : []),
+    { to: at('/board'), label: 'Board' },
+    {
+      label: 'AI',
+      children: [
+        { to: at('/plan'), label: 'Lập kế hoạch' },
+        { to: at('/runs'), label: 'AI chạy task' },
+        { to: at('/testing'), label: 'Kiểm thử' },
+      ],
+    },
+    { to: at('/reports'), label: 'Báo cáo' },
+    { to: at('/documents'), label: 'Tài liệu' },
+    { to: at('/meetings'), label: 'Cuộc họp', also: '/work/calendar' },
+    { to: at('/chat'), label: 'Trao đổi' },
+    { label: 'Quản lý', children: manage },
+  ].map((t) => (t.children ? { ...t, to: t.children[0].to } : t))
+})
+const isActive = (t) =>
+  t.children
+    ? t.children.some((c) => isActive(c))
+    : t.exact ? route.path === t.to : route.path.startsWith(t.to) || (t.also && route.path.includes(t.also))
+const subTabs = computed(() => tabs.value.find((t) => t.children && isActive(t))?.children ?? null)
 </script>
 
 <template>
@@ -169,7 +182,10 @@ const isActive = (t) => (t.exact ? route.path === t.to : route.path.startsWith(t
           <span class="wk-badge" :class="`wk-status-${project.status.toLowerCase()}`">{{ PROJECT_STATUS_LABELS[project.status] }}</span>
         </div>
         <nav class="wk-tabs" aria-label="Khu vực Công việc">
-          <router-link v-for="t in tabs" :key="t.to" :to="t.to" :class="{ active: isActive(t) }">{{ t.label }}</router-link>
+          <router-link v-for="t in tabs" :key="t.label" :to="t.to" :class="{ active: isActive(t) }">{{ t.label }}<span v-if="t.children" aria-hidden="true"> ▾</span></router-link>
+        </nav>
+        <nav v-if="subTabs" class="wk-subtabs" aria-label="Mục con">
+          <router-link v-for="t in subTabs" :key="t.to" :to="t.to" :class="{ active: isActive(t) }">{{ t.label }}</router-link>
         </nav>
       </div>
       <div v-if="project && !active" class="wk-card wk-info">Dự án đã được lưu trữ: chỉ xem.</div>

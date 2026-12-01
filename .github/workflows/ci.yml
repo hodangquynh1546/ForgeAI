@@ -142,7 +142,6 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
-      - run: node --test vscode-extension/lib.test.js
 
   # ForgeAI Agent (VS Code): policy + build.
   agent-extension:

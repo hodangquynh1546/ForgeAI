@@ -762,7 +762,7 @@ const saveChanges = async () => {
       const tableData = {
         name: editedItem.value.name,
         description: editedItem.value.description,
-        columns: editedItem.value.columns.map((col, idx) => ({
+        columns: editedItem.value.columns.map((col) => ({
           ...col,
           // Ensure primary_key_order for composite keys
           primary_key_order: col.is_primary_key && !col.primary_key_order 

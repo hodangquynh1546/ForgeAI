@@ -424,7 +424,7 @@ export default {
       pollingInterval.value = setInterval(async () => {
         try {
           const response = await getVersionStatus(versionId)
-          const { status, version, project } = response.data.data
+          const { status, version } = response.data.data
 
           // 🚀 Update progress/stage khi còn processing
           if (status === 'processing' && version) {

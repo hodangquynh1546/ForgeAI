@@ -179,7 +179,6 @@
 <script>
 import {
   saveSelectedVersion,
-  getSelectedOrDefaultVersion,
   filterApprovedVersions,
   isOwner as checkIsOwner,
 } from '@/utils/versionSync'
