@@ -44,11 +44,15 @@ export async function context(run: any) {
       if (uc) usecase = { name: String(uc.name ?? ""), version: version.number, text: usecaseLines(uc).join("\n") };
     }
   }
-  let review: Array<{ author: string; body: string; url: string | null }> = [];
-  if (run.parent_run_id) {
-    const parent: any = await AiRun.findById(run.parent_run_id).select("events session_id").lean();
-    review = (parent?.events ?? []).filter((e: any) => e.type === "review" && e.data?.body).map((e: any) => ({ author: e.message.split(":")[0], body: e.data.body, url: e.data.url ?? null }));
-    if (Array.isArray(run.events)) review.push(...run.events.filter((e: any) => e.type === "review_comment").map((e: any) => ({ author: e.data?.author ?? "", body: e.data?.body ?? e.message, url: e.data?.url ?? null })));
+  // góp ý review: bình luận đã gắn vào chính lượt chạy tiếp; nếu không có (tạo tay) thì lấy review "yêu cầu sửa" của lượt trước
+  let review: Array<{ author: string; body: string; url: string | null }> = (run.events ?? [])
+    .filter((e: any) => e.type === "review_comment")
+    .map((e: any) => ({ author: e.data?.author ?? "", body: e.data?.body ?? e.message, url: e.data?.url ?? null }));
+  if (!review.length && run.parent_run_id) {
+    const parent: any = await AiRun.findById(run.parent_run_id).select("events").lean();
+    review = (parent?.events ?? [])
+      .filter((e: any) => e.type === "review" && e.data?.body && /yêu cầu sửa/.test(e.message))
+      .map((e: any) => ({ author: e.message.split(":")[0], body: e.data.body, url: e.data.url ?? null }));
   }
   const answers = (run.events ?? []).filter((e: any) => e.type === "answer").map((e: any) => e.message);
   return {

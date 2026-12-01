@@ -1,6 +1,7 @@
 import { runAgent } from "./agent";
 import { CoreClient, EventBuffer, RunContext } from "./core";
-import { changedSince, commitAll, prepareWorktree, remoteFor, removeWorktree } from "./git";
+import * as fs from "fs";
+import { changedSince, commitAll, prepareWorktree, pushBranch, remoteFor, removeWorktree, worktreePath } from "./git";
 import { buildPrompt, commitMessage, extractQuestion, SYSTEM_APPEND } from "./prompt";
 import { detectTestCommand, runTests } from "./tests";
 
@@ -9,7 +10,8 @@ import { detectTestCommand, runTests } from "./tests";
  *   1. kiểm tra thư mục đang mở là đúng kho → tạo worktree cho nhánh của lượt chạy;
  *   2. báo bắt đầu, chạy agent trong worktree (giới hạn workspace/lệnh, số lượt, ngân sách, thời gian), gửi log theo lô,
  *      nhịp tim 30 giây (thấy CANCELLED thì dừng);
- *   3. agent hỏi → NEEDS_INFO; lỗi → ERROR; xong → commit, chạy test độc lập, báo kết quả → PUSHING (sprint 12 đẩy nhánh, mở PR).
+ *   3. agent hỏi → NEEDS_INFO; lỗi → ERROR; xong → commit, chạy test độc lập, báo kết quả → PUSHING;
+ *   4. (sprint 12) xin token thu hẹp, đẩy nhánh, Lõi mở/cập nhật PR → PR_OPEN; dọn worktree.
  */
 export interface RunnerDeps {
   core: CoreClient;
@@ -20,8 +22,21 @@ export interface RunnerDeps {
   testCommand?: string | null;
   author: { name: string; email: string };
   log: (line: string) => void;
-  /** sprint 12: đẩy nhánh sau khi agent xong */
-  afterFinish?: (ctx: RunContext, worktree: string, remote: string) => Promise<void>;
+}
+
+/** Chạy tiếp phiên cũ sau khi người giao trả lời: chỉ cần gửi câu trả lời. */
+const resumePrompt = (ctx: RunContext) => `Trả lời cho câu hỏi của bạn:\n${ctx.answers.map((a) => `- ${a}`).join("\n")}\n\nTiếp tục task.`;
+
+/** Sprint 12: xin token đẩy nhánh, đẩy, báo Lõi mở/cập nhật PR. */
+export async function pushAndOpenPr(core: CoreClient, ctx: RunContext, worktree: string, log: (l: string) => void): Promise<string | null> {
+  const t = await core.gitToken(ctx.run.id);
+  if (!t) throw new Error("Lõi không cấp token đẩy nhánh");
+  const sha = await pushBranch(worktree, t.pushUrl, t.branch, t.token);
+  log(`Đã đẩy ${t.branch} (${sha.slice(0, 7)})`);
+  const r = await core.pushed(ctx.run.id, sha);
+  const url = (r as any)?.pr?.url ?? null;
+  if (url) log(`PR: ${url}`);
+  return url;
 }
 
 export async function executeRun(ctx: RunContext, d: RunnerDeps): Promise<"done" | "question" | "error" | "cancelled" | "released"> {
@@ -36,6 +51,7 @@ export async function executeRun(ctx: RunContext, d: RunnerDeps): Promise<"done"
     return "released";
   }
 
+  const resumable = !!ctx.resumeSessionId && ctx.answers.length > 0 && fs.existsSync(worktreePath(d.workspaceRoot, id));
   let worktree: string;
   try {
     say("git", `Chuẩn bị worktree nhánh ${ctx.run.branch} từ ${remote}/${ctx.run.repo.base_branch}`);
@@ -47,6 +63,7 @@ export async function executeRun(ctx: RunContext, d: RunnerDeps): Promise<"done"
 
   const abort = new AbortController();
   let cancelled = false;
+  let finished = false;
   const beat = setInterval(() => {
     d.core.heartbeat(id).then((s) => {
       if (s?.status === "CANCELLED") { cancelled = true; abort.abort(); }
@@ -59,10 +76,10 @@ export async function executeRun(ctx: RunContext, d: RunnerDeps): Promise<"done"
     if (!token) throw new Error("Phiên thiết bị đã hết, hãy đăng nhập lại");
     let started = false;
     const result = await runAgent({
-      cwd: worktree, prompt: buildPrompt(ctx), systemAppend: SYSTEM_APPEND, model: d.model,
+      cwd: worktree, prompt: resumable ? resumePrompt(ctx) : buildPrompt(ctx), systemAppend: SYSTEM_APPEND, model: d.model,
       maxTurns: ctx.limits.maxTurns, maxBudgetUsd: ctx.limits.maxBudgetUsd, abort,
       gateway: { baseUrl: d.gatewayBaseUrl, token },
-      resume: ctx.run.status === "CLAIMED" && ctx.resumeSessionId ? ctx.resumeSessionId : undefined,
+      resume: resumable ? ctx.resumeSessionId! : undefined,
       onSession: (sessionId) => { if (!started) { started = true; void d.core.start(id, sessionId); } },
       onLog: (l) => say("log", l),
       onDenied: (tool, reason) => events.push("denied", `${tool}: ${reason}`),
@@ -95,12 +112,14 @@ export async function executeRun(ctx: RunContext, d: RunnerDeps): Promise<"done"
     }
     await events.flush();
     await d.core.finish(id, { summary: result.text, filesChanged: files, tests, turns: result.turns, commitSha: commit.sha, sessionId: result.sessionId });
-    if (d.afterFinish) await d.afterFinish(ctx, worktree, remote);
+    finished = true;
+    await pushAndOpenPr(d.core, ctx, worktree, d.log);
+    await removeWorktree(d.workspaceRoot, worktree);
     return "done";
   } catch (e) {
     await events.flush();
     if (cancelled) return "cancelled";
-    await d.core.fail(id, (e as Error).message).catch(() => undefined);
+    await d.core.fail(id, finished ? `Không đẩy được nhánh / mở PR: ${(e as Error).message}` : (e as Error).message).catch(() => undefined);
     return "error";
   } finally {
     clearInterval(beat);

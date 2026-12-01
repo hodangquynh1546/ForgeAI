@@ -40,7 +40,12 @@ export function worktreePath(root: string, runId: string): string {
  */
 export async function prepareWorktree(root: string, remote: string, base: string, branch: string, runId: string): Promise<string> {
   const dir = worktreePath(root, runId);
-  if (fs.existsSync(dir)) await git(root, ["worktree", "remove", "--force", dir]).catch(() => fs.rmSync(dir, { recursive: true, force: true }));
+  if (fs.existsSync(dir)) {
+    // cùng lượt chạy quay lại (sau khi người dùng trả lời câu hỏi): giữ nguyên phần agent đã làm
+    const head = await git(dir, ["rev-parse", "--abbrev-ref", "HEAD"]).catch(() => "");
+    if (head === branch) return dir;
+    await git(root, ["worktree", "remove", "--force", dir]).catch(() => fs.rmSync(dir, { recursive: true, force: true }));
+  }
   fs.mkdirSync(path.dirname(dir), { recursive: true });
   await git(root, ["fetch", remote, base], 300_000);
   const remoteBranch = await git(root, ["ls-remote", "--heads", remote, branch]).catch(() => "");
@@ -72,4 +77,18 @@ export async function commitAll(dir: string, message: string, author: { name: st
 export async function changedSince(dir: string, remote: string, base: string): Promise<string[]> {
   const out = await git(dir, ["diff", "--name-only", `${remote}/${base}...HEAD`]).catch(() => "");
   return out.split("\n").filter(Boolean);
+}
+
+/** Header Basic cho token cài đặt GitHub (không để token trong URL/remote). */
+export const authHeader = (token: string) => `AUTHORIZATION: basic ${Buffer.from(`x-access-token:${token}`).toString("base64")}`;
+
+/** Đẩy HEAD lên nhánh của lượt chạy bằng token thu hẹp do Lõi cấp; không bao giờ --force, không đẩy nhánh khác. */
+export async function pushBranch(dir: string, pushUrl: string, branch: string, token: string): Promise<string> {
+  if (!branch.startsWith("ai/")) throw new Error(`Không đẩy nhánh ngoài ai/*: ${branch}`);
+  try {
+    await git(dir, ["-c", `http.extraheader=${authHeader(token)}`, "push", pushUrl, `HEAD:refs/heads/${branch}`], 300_000);
+  } catch (e) {
+    throw new Error((e as Error).message.split(token).join("***"));
+  }
+  return git(dir, ["rev-parse", "HEAD"]);
 }

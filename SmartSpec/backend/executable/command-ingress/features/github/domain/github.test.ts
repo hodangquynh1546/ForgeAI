@@ -71,3 +71,18 @@ describe("AI Run lifecycle", () => {
     expect(branchName(null, "")).toBe("ai/task");
   });
 });
+
+import { prBody } from "./pr";
+
+describe("PR body", () => {
+  it("summarises the task, tests and files, and says a person must merge", () => {
+    const body = prBody({ _id: "r1", attempt: 2, task: { key: "WP-12", title: "Đăng nhập", usecase_id: "L1", spec_version: "2.0" },
+      result: { summary: "Thêm API đăng nhập", files_changed: ["src/a.ts", "src/a.test.ts"], tests: { ok: false, command: "npm test", passed: 3, failed: 1 } } }, "https://forge/x");
+    expect(body).toContain("**Task:** WP-12 Đăng nhập — https://forge/x");
+    expect(body).toContain("`L1` (đặc tả 2.0)");
+    expect(body).toContain("❌ Không đạt — `npm test` (3 đạt, 1 hỏng)");
+    expect(body).toContain("### File thay đổi (2)");
+    expect(body).toContain("AI không merge");
+    expect(prBody({ _id: "r2", task: {}, result: {} }, null)).toContain("Chưa chạy test");
+  });
+});

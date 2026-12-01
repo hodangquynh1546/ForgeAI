@@ -6,7 +6,7 @@ import * as path from "path";
 import { execFileSync } from "child_process";
 import { buildPrompt, extractQuestion } from "../prompt";
 import { detectTestCommand, parseCounts, runTests } from "../tests";
-import { commitAll, changedSince, parseRemote, prepareWorktree, remoteFor } from "../git";
+import { commitAll, changedSince, parseRemote, prepareWorktree, pushBranch, remoteFor } from "../git";
 import { EventBuffer, RunContext } from "../core";
 
 const ctx = (over: Partial<RunContext> = {}): RunContext => ({
@@ -92,6 +92,16 @@ test("prepares an isolated worktree on the run branch and commits there", async 
   assert.deepEqual(c.files, ["login.ts"]);
   assert.deepEqual(await changedSince(wt, "origin", "main"), ["login.ts"]);
   assert.equal(fs.existsSync(path.join(clone, "login.ts")), false); // thư mục làm việc của dev không bị đụng
+
+  // quay lại cùng lượt chạy (sau câu trả lời): giữ nguyên worktree
+  fs.writeFileSync(path.join(wt, "draft.txt"), "chưa commit");
+  assert.equal(await prepareWorktree(clone, "origin", "main", "ai/WP-12-dang-nhap", "665000000000000000000abc"), wt);
+  assert.equal(fs.existsSync(path.join(wt, "draft.txt")), true);
+
+  const sha = await pushBranch(wt, origin, "ai/WP-12-dang-nhap", "ghs_secret");
+  assert.equal(g(origin, "rev-parse", "refs/heads/ai/WP-12-dang-nhap"), sha);
+  await assert.rejects(pushBranch(wt, origin, "main", "ghs_secret"), /ngoài ai/);
+  await assert.rejects(pushBranch(wt, path.join(tmp, "missing.git"), "ai/x", "ghs_secret"), (e: Error) => !e.message.includes("ghs_secret"));
 });
 
 test("event buffer batches and flushes", async () => {

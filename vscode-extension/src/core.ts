@@ -39,6 +39,8 @@ export class CoreClient {
   finish(id: string, body: unknown) { return this.call("POST", `/runs/${id}/finish`, body); }
   fail(id: string, error: string) { return this.call("POST", `/runs/${id}/fail`, { error }); }
   release(id: string, reason: string) { return this.call("POST", `/runs/${id}/release`, { reason }); }
+  gitToken(id: string) { return this.call<{ token: string; expiresAt: string; pushUrl: string; branch: string }>("POST", `/runs/${id}/git-token`); }
+  pushed(id: string, headSha: string | null) { return this.call<{ pr: { number: number; url: string } }>("POST", `/runs/${id}/pushed`, { headSha }); }
 }
 
 /** Gom sự kiện gửi theo lô (mỗi 3 giây hoặc 20 sự kiện) để không gọi Lõi cho từng dòng log. */

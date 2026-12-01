@@ -1,6 +1,8 @@
 import express, { NextFunction, Request, Response } from "express";
 import { RunError } from "../../ai_runs/domain/service";
 import { requireDevice } from "../../devices/adapter/route";
+import { afterPush } from "../../ai_runs/domain/lifecycle";
+import { pushToken } from "../../github/domain/pr";
 import { ask, claimNext, context, fail, finish, heartbeat, ownRun, release, report, start } from "../domain/service";
 
 type Req = Request & { getSubject(): string; deviceId: string };
@@ -23,6 +25,8 @@ const onRun = (fn: (req: Req, res: Response, run: any) => Promise<unknown>) => w
  *   `POST /runs/:id/heartbeat` (trả trạng thái: thấy CANCELLED thì dừng), `POST /runs/:id/question {question}`,
  *   `POST /runs/:id/finish {summary, filesChanged, tests, turns, commitSha}`, `POST /runs/:id/fail {error}`,
  *   `POST /runs/:id/release {reason}`.
+ * - Sprint 12: `POST /runs/:id/git-token` → token đẩy nhánh (một kho, contents:write, 1 giờ; chỉ khi PUSHING, nhánh `ai/…`),
+ *   `POST /runs/:id/pushed {headSha}` → Lõi mở/cập nhật PR, gửi kết quả về task → PR_OPEN.
  */
 export default function initAgentRoute(): express.Router {
   const router = express.Router();
@@ -48,6 +52,19 @@ export default function initAgentRoute(): express.Router {
   router.post("/runs/:runId/finish", onRun(async (req, res, run) => res.json({ success: true, data: await finish(String(run._id), req.body ?? {}) })));
   router.post("/runs/:runId/fail", onRun(async (req, res, run) => res.json({ success: true, data: await fail(String(run._id), String(req.body?.error ?? "Lỗi không rõ")) })));
   router.post("/runs/:runId/release", onRun(async (req, res, run) => res.json({ success: true, data: await release(String(run._id), String(req.body?.reason ?? "")) })));
+
+  router.post("/runs/:runId/git-token", onRun(async (_req, res, run) => {
+    if (run.status !== "PUSHING") return void res.status(409).json({ success: false, code: "NOT_PUSHING", message: "Chỉ cấp token khi lượt chạy đang đẩy nhánh" });
+    if (!String(run.branch).startsWith("ai/") || run.branch === run.repo.base_branch) return void res.status(409).json({ success: false, code: "BRANCH_NOT_ALLOWED" });
+    try {
+      res.json({ success: true, data: { ...(await pushToken(run)), branch: run.branch } });
+    } catch (e: any) {
+      res.status(e.status ?? 502).json({ success: false, code: "GITHUB_ERROR", message: e.message });
+    }
+  }));
+  router.post("/runs/:runId/pushed", onRun(async (req, res, run) => {
+    res.json({ success: true, data: await afterPush(String(run._id), req.body?.headSha ? String(req.body.headSha) : null) });
+  }));
 
   return router;
 }

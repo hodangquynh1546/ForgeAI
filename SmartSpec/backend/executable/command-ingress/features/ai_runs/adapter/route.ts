@@ -3,6 +3,7 @@ import AiRun from "../../../../../internal/model/ai_run";
 import { requireAuthorizedUser } from "../../../middlewares/auth";
 import { HttpRequest } from "../../../types";
 import { canSeeProject } from "../../work/domain/service";
+import { answer, createFollowUp, registerFollowUps, retry } from "../domain/lifecycle";
 import { cancelRun, createRun, getRun, isObjectId, listRuns, RunError } from "../domain/service";
 
 const wrap = (fn: (req: HttpRequest, res: Response) => Promise<unknown>) => (req: Request, res: Response, next: NextFunction) =>
@@ -31,9 +32,12 @@ async function runFor(req: HttpRequest, res: Response): Promise<any | null> {
  * `/api/ai-runs` (sprint 10):
  * - `POST /projects/:projectId {issueId, instructions?, budgetUsd?, parentRunId?}` → tạo lượt chạy (QUEUED) cho task.
  * - `GET /projects/:projectId?issueId=&status=` → danh sách; `GET /:runId` → chi tiết + dòng thời gian; `POST /:runId/cancel`.
+ * - Sprint 12: `POST /:runId/answer {answer}` (NEEDS_INFO → QUEUED), `POST /:runId/retry` (ERROR → QUEUED),
+ *   `POST /:runId/follow-up {instructions}` (PR đang mở → lượt chạy tiếp trên cùng nhánh). Review "Request changes" tự tạo lượt chạy tiếp.
  */
 export default function initAiRunsRoute(): express.Router {
   const router = express.Router();
+  registerFollowUps();
   router.use(requireAuthorizedUser);
 
   router.post("/projects/:projectId", wrap(async (req, res) => {
@@ -69,6 +73,23 @@ export default function initAiRunsRoute(): express.Router {
   router.post("/:runId/cancel", wrap(async (req, res) => {
     if (!(await runFor(req, res))) return;
     res.json({ success: true, data: await cancelRun(String(req.params.runId), req.getSubject()) });
+  }));
+
+  router.post("/:runId/answer", wrap(async (req, res) => {
+    if (!(await runFor(req, res))) return;
+    const text = String(req.body?.answer ?? "").trim();
+    if (!text) return void res.status(400).json({ success: false, code: "INVALID_BODY", message: "Cần câu trả lời" });
+    res.json({ success: true, data: await answer(String(req.params.runId), req.getSubject(), text) });
+  }));
+  router.post("/:runId/retry", wrap(async (req, res) => {
+    if (!(await runFor(req, res))) return;
+    res.json({ success: true, data: await retry(String(req.params.runId), req.getSubject()) });
+  }));
+  router.post("/:runId/follow-up", wrap(async (req, res) => {
+    if (!(await runFor(req, res))) return;
+    const text = String(req.body?.instructions ?? "").trim();
+    if (!text) return void res.status(400).json({ success: false, code: "INVALID_BODY", message: "Cần nội dung cần sửa" });
+    res.status(201).json({ success: true, data: await createFollowUp(String(req.params.runId), { requestedBy: req.getSubject(), instructions: text }) });
   }));
 
   return router;
