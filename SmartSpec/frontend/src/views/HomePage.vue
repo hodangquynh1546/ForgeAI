@@ -67,45 +67,11 @@
               </span>
             </button>
 
-            <div class="notifications-container">
-              <button @click="toggleNotifications" class="btn-icon notifications-btn">
-                <span class="material-symbols-outlined">notifications</span>
-                <span v-if="notificationCount > 0" class="notification-badge">{{
-                  notificationCount
-                }}</span>
-              </button>
-
-              <div v-if="isNotificationsVisible" class="notifications-dropdown">
-                <div class="dropdown-header">
-                  <h3>Lời mời tham gia dự án</h3>
-                </div>
-                <ul v-if="myInvitations.length > 0" class="invitations-list">
-                  <li v-for="inv in myInvitations" :key="inv.id" class="invitation-item">
-                    <div class="invitation-details">
-                      <p>
-                        <strong>{{ inv.invitedBy }}</strong> đã mời bạn tham gia dự án với vai trò
-                        <strong>{{ inv.role }}</strong
-                        >.
-                      </p>
-                      <small
-                        >Dự án: <strong>{{ inv.projectName }}</strong></small
-                      >
-                    </div>
-                    <div class="invitation-actions">
-                      <button @click="handleAcceptInvitation(inv)" class="btn btn-sm btn-primary">
-                        Chấp nhận
-                      </button>
-                      <button @click="handleRejectInvitation(inv)" class="btn btn-sm btn-secondary">
-                        Từ chối
-                      </button>
-                    </div>
-                  </li>
-                </ul>
-                <div v-else class="empty-invitations">
-                  <p>Không có lời mời nào đang chờ.</p>
-                </div>
-              </div>
-            </div>
+            <NotificationBell
+              :invitations="myInvitations"
+              @accept-invite="handleAcceptInvitation"
+              @reject-invite="handleRejectInvitation"
+            />
             <AccountMenu />
           </div>
         </header>
@@ -393,6 +359,7 @@ import { useToast } from 'vue-toastification'
 import Sidebar from '@/components/Sidebar.vue'
 import PersonalInfor from '../components/PersonalInfor.vue'
 import AccountMenu from '../components/AccountMenu.vue'
+import NotificationBell from '@/components/NotificationBell.vue'
 import ProjectSharingModal from '@/components/ProjectSharingModal.vue'
 import NewProjectModal from '@/components/NewProjectForm.vue'
 import ProjectCard from '@/components/ProjectCard.vue'
@@ -430,6 +397,7 @@ export default {
     AppModal,
     PersonalInfor,
     AccountMenu,
+    NotificationBell,
     ProjectSharingModal,
     InvitationsModal,
     PreviewModal,
@@ -470,7 +438,6 @@ export default {
       sortBy: 'updatedAt',
       showLanguageFilter: false,
       showSortFilter: false,
-      isNotificationsVisible: false,
       myInvitations: [],
       sentInvitations: [],
       isMobile: false,
@@ -489,7 +456,7 @@ export default {
     window.addEventListener('resize', this.checkMobile)
     document.addEventListener('click', this.handleClickOutside)
 
-    socket.on('notification', (data) => {
+    this.onSocketNotification = (data) => {
       console.log('📩 Realtime notification received:', data)
       this.toast.info(`${data.title}: ${data.message}`, {
         dangerouslyHTMLString: true,
@@ -504,12 +471,10 @@ export default {
       ) {
         this.fetchInitialData()
       }
-    })
+    }
+    socket.on('notification', this.onSocketNotification)
   },
   computed: {
-    notificationCount() {
-      return this.myInvitations.length
-    },
     currentProjects() {
       switch (this.currentView) {
         case 'recent-projects':
@@ -563,7 +528,7 @@ export default {
     window.removeEventListener('resize', this.checkMobile)
     document.removeEventListener('click', this.handleClickOutside)
     if (socket) {
-      socket.off('notification')
+      socket.off('notification', this.onSocketNotification)
       console.log('🧹 Socket listener removed on unmount')
     }
   },
@@ -922,10 +887,6 @@ export default {
       }
     },
 
-    toggleNotifications() {
-      this.isNotificationsVisible = !this.isNotificationsVisible
-    },
-
     async handleAcceptInvitation(inv) {
       try {
         console.log('🎯 Accepting invitation:', {
@@ -1264,7 +1225,8 @@ export default {
 }
 
 @keyframes gradientShift {
-  0%, 100% {
+  0%,
+100% {
     background-position: 0% 50%;
   }
   50% {
@@ -1393,11 +1355,6 @@ export default {
   align-items: center;
 }
 
-.notifications-container {
-  position: relative;
-}
-
-.notifications-btn,
 .invitations-btn {
   position: relative;
   background: none;
@@ -1411,12 +1368,10 @@ export default {
   justify-content: center;
 }
 
-.notifications-btn:hover,
 .invitations-btn:hover {
   background-color: var(--sunken);
 }
 
-.notification-badge,
 .invitation-badge {
   position: absolute;
   top: -5px;
@@ -1435,80 +1390,6 @@ export default {
 
 .invitation-badge {
   background-color: var(--ink);
-}
-
-.notifications-dropdown {
-  position: absolute;
-  top: 120%;
-  right: 0;
-  width: 350px;
-  background-color: white;
-  border-radius: var(--radius-sm);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-  border: 1px solid var(--border);
-  z-index: 100;
-  overflow: hidden;
-}
-
-.dropdown-header {
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--border);
-}
-
-.dropdown-header h3 {
-  margin: 0;
-  font-size: 1rem;
-}
-
-.invitations-list {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  max-height: 400px;
-  overflow-y: auto;
-  scrollbar-width: thin;
-}
-
-.invitations-list::-webkit-scrollbar {
-  width: 6px;
-}
-
-.invitations-list::-webkit-scrollbar-thumb {
-  background: var(--muted);
-  border-radius: var(--radius-sm);
-}
-
-.invitation-item {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--border);
-}
-
-.invitation-item:last-child {
-  border-bottom: none;
-}
-
-.invitation-details p {
-  margin: 0;
-  font-weight: 500;
-}
-
-.invitation-details small {
-  color: var(--muted);
-}
-
-.invitation-actions {
-  display: flex;
-  gap: 8px;
-  flex-shrink: 0;
-}
-
-.empty-invitations {
-  padding: 24px;
-  text-align: center;
-  color: var(--muted);
 }
 
 .btn-sm {
@@ -1993,21 +1874,6 @@ export default {
     font-size: 1.1rem;
   }
 
-  .notifications-dropdown {
-    width: 300px;
-    right: -50px;
-  }
-
-  .invitation-item {
-    flex-direction: column;
-    gap: 12px;
-    align-items: flex-start;
-  }
-
-  .invitation-actions {
-    width: 100%;
-    justify-content: space-between;
-  }
 
   .btn-sm {
     flex: 1;
@@ -2036,11 +1902,6 @@ export default {
     font-size: 0.8rem;
   }
 
-  .notifications-dropdown {
-    width: 280px;
-    right: 0px;
-  }
-
   .empty-state {
     padding: 30px 12px;
   }
@@ -2059,13 +1920,11 @@ export default {
     justify-content: center;
   }
 
-  .invitations-btn,
-  .notifications-btn {
+  .invitations-btn {
     padding: 6px;
   }
 
-  .invitation-badge,
-  .notification-badge {
+  .invitation-badge {
     width: 18px;
     height: 18px;
     font-size: 10px;
@@ -2073,10 +1932,6 @@ export default {
 }
 
 @media (max-width: 360px) {
-  .notifications-dropdown {
-    width: 260px;
-    right: 0px;
-  }
   .stat-text {
     top: 240px;
     left: 70%;

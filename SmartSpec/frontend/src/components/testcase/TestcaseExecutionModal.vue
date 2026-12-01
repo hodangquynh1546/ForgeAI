@@ -443,7 +443,7 @@
             <button type="submit" class="btn btn-primary" :disabled="executing || !formData.status">
               <span v-if="executing" class="spinner"></span>
               <span class="material-symbols-outlined" v-else>save</span>
-              {{ executing ? 'Saving Execution...' : 'Lưu kết quả chạy' }}
+              {{ executing ? 'Đang lưu kết quả…' : 'Lưu kết quả chạy' }}
             </button>
           </div>
         </form>

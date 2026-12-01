@@ -51,7 +51,7 @@
           :disabled="isProcessingIncremental"
         >
           <span v-if="isProcessingIncremental" class="button-spinner-small"></span>
-          {{ isProcessingIncremental ? 'Analyzing...' : 'Phân tích gia tăng' }}
+          {{ isProcessingIncremental ? 'Đang phân tích…' : 'Phân tích gia tăng' }}
         </button>
       </div>
     </div>

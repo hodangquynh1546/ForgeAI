@@ -196,7 +196,7 @@ export default {
 
         // Emit event
         this.$emit('model-selected', this.selectedModel)
-        this.toast.success(`Model "${this.getModelDisplayName(this.selectedModel)}" selected`)
+        this.toast.success(`Đã chọn model "${this.getModelDisplayName(this.selectedModel)}"`)
         this.close()
       } catch (error) {
         console.error('❌ [ModelSelectionModal] Failed to save model preference:', error)

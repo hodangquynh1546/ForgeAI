@@ -718,6 +718,7 @@
 </template>
 
 <script>
+import { formatErrorForDisplay } from '@/utils/errorMessages'
 import WorkhubBugBadge from '@/components/workhub/WorkhubBugBadge.vue'
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -1162,8 +1163,7 @@ export default {
       } catch (error) {
         console.error('Export error:', error)
         exportProgress.value.status = 'error'
-        const { formatErrorForDisplay } = require('@/utils/errorMessages')
-        toast.error(formatErrorForDisplay(error, 'Failed to export test cases. Please try again.'))
+        toast.error(formatErrorForDisplay(error, 'Không xuất được test case. Vui lòng thử lại.'))
       } finally {
         exportLoading.value = false
       }
@@ -1252,8 +1252,7 @@ export default {
         closeModal()
       } catch (error) {
         console.error('Error saving test case:', error)
-        const { formatErrorForDisplay } = require('@/utils/errorMessages')
-        const errorMessage = formatErrorForDisplay(error, 'An error occurred')
+        const errorMessage = formatErrorForDisplay(error, 'Đã có lỗi xảy ra')
         toast.error(`Lưu test case thất bại: ${errorMessage}`)
       }
     }
@@ -1280,8 +1279,7 @@ export default {
         executingTestcase.value = null
       } catch (error) {
         console.error('Error executing test case:', error)
-        const { formatErrorForDisplay } = require('@/utils/errorMessages')
-        const errorMessage = formatErrorForDisplay(error, 'An error occurred')
+        const errorMessage = formatErrorForDisplay(error, 'Đã có lỗi xảy ra')
         toast.error(`Chạy test case thất bại: ${errorMessage}`)
       }
     }
@@ -1303,8 +1301,7 @@ export default {
         await loadTestCases()
       } catch (error) {
         console.error('Error bulk executing:', error)
-        const { formatErrorForDisplay } = require('@/utils/errorMessages')
-        const errorMessage = formatErrorForDisplay(error, 'An error occurred')
+        const errorMessage = formatErrorForDisplay(error, 'Đã có lỗi xảy ra')
         toast.error(`Cập nhật test case thất bại: ${errorMessage}`)
       }
     }
@@ -1331,8 +1328,7 @@ export default {
         await loadTestCases()
       } catch (error) {
         console.error('Error bulk deleting:', error)
-        const { formatErrorForDisplay } = require('@/utils/errorMessages')
-        const errorMessage = formatErrorForDisplay(error, 'An error occurred')
+        const errorMessage = formatErrorForDisplay(error, 'Đã có lỗi xảy ra')
         toast.error(`Xoá test case thất bại: ${errorMessage}`)
       }
     }
@@ -1353,8 +1349,7 @@ export default {
         await loadTestCases()
       } catch (error) {
         console.error('Error deleting test case:', error)
-        const { formatErrorForDisplay } = require('@/utils/errorMessages')
-        const errorMessage = formatErrorForDisplay(error, 'An error occurred')
+        const errorMessage = formatErrorForDisplay(error, 'Đã có lỗi xảy ra')
         toast.error(`Xoá test case thất bại: ${errorMessage}`)
       }
     }

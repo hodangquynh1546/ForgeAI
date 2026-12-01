@@ -16,7 +16,7 @@
             <span v-else class="material-symbols-outlined">
               {{ isSelected ? 'check_circle' : 'radio_button_unchecked' }}
             </span>
-            {{ isSelecting ? 'Selecting...' : isSelected ? 'Đã chọn' : 'Chọn use case này' }}
+            {{ isSelecting ? 'Đang chọn…' : isSelected ? 'Đã chọn' : 'Chọn use case này' }}
           </button>
           <button
             v-if="showSkipButton"
@@ -26,7 +26,7 @@
           >
             <span v-if="isSkipping" class="button-spinner-small"></span>
             <span v-else class="material-symbols-outlined">close</span>
-            {{ isSkipping ? 'Skipping...' : 'Bỏ qua xung đột' }}
+            {{ isSkipping ? 'Đang bỏ qua…' : 'Bỏ qua xung đột' }}
           </button>
           <button class="close-btn" @click="$emit('close')">
             <span class="material-symbols-outlined">close</span>

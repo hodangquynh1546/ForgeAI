@@ -35,4 +35,48 @@ function keysIn(text) {
   return [...new Set((String(text).match(/\b[A-Z][A-Z0-9]{1,9}-\d+\b/g) || []))];
 }
 
-module.exports = { STATUS_LABEL, slug, branchName, specMarkdown, keysIn };
+
+/**
+ * Brief cho AI: task + đặc tả SmartSpec + tài liệu thiết kế (mỗi tài liệu cắt ở `maxChars`) + quy ước làm việc.
+ * Ghi ra .forge/tasks/<KEY>.md trong repo để Claude Code đọc.
+ */
+function taskBrief(task, designDocs = [], branch = '', maxChars = 12000) {
+  const out = [specMarkdown(task)];
+  const docs = designDocs.filter((d) => d && d.content);
+  if (docs.length) {
+    out.push('## Tài liệu thiết kế');
+    for (const d of docs) {
+      const body = d.content.length > maxChars ? d.content.slice(0, maxChars) + '\n\n_(đã cắt bớt)_' : d.content;
+      out.push(`### ${d.title}${d.scope === 'use-case' ? ' (của use case này)' : ' (toàn dự án)'}\n\n${body}`);
+    }
+  }
+  out.push([
+    '## Cách làm',
+    `- Làm trên branch \`${branch || branchName(task)}\`; commit nhỏ, message có mã ${task.key} (ví dụ "${task.key}: …").`,
+    '- Bám đúng luồng chính, luồng thay thế, ngoại lệ và quy tắc ở trên; chỗ nào đặc tả mơ hồ thì hỏi lại thay vì đoán.',
+    '- Viết hoặc cập nhật test cho phần vừa làm và chạy test trước khi báo xong.',
+    '- Không sửa file trong .forge/ và không commit thư mục này.',
+    '- Xong thì tóm tắt: đã đổi gì, cách kiểm thử, việc còn lại. Người làm sẽ chạy "Forge: Nộp kết quả" để chuyển task sang Review.',
+  ].join('\n'));
+  return out.join('\n\n');
+}
+
+/** Đề bài một dòng cho Claude Code, trỏ vào file brief. */
+function aiPrompt(task, briefPath) {
+  return `Thực hiện task ${task.key} "${task.title}". Đọc kỹ ${briefPath} (đặc tả, thiết kế và quy ước) rồi lên kế hoạch ngắn, viết code và test theo đúng đặc tả.`;
+}
+
+/** Bọc một chuỗi thành một tham số shell POSIX an toàn. */
+function shellQuote(s) {
+  return `'${String(s).replace(/'/g, `'\\''`)}'`;
+}
+
+/** Bình luận nộp kết quả: danh sách commit (mới nhất trước) + branch. */
+function submitComment(branch, commits, note = '') {
+  const lines = [`Đã nộp kết quả trên branch \`${branch}\` (${commits.length} commit):`, ...commits.slice(0, 30).map((c) => `- ${c}`)];
+  if (commits.length > 30) lines.push(`- … và ${commits.length - 30} commit khác`);
+  if (note) lines.push('', note);
+  return lines.join('\n');
+}
+
+module.exports = { STATUS_LABEL, slug, branchName, specMarkdown, keysIn, taskBrief, aiPrompt, shellQuote, submitComment };

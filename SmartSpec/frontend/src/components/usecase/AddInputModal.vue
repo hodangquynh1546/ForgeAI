@@ -58,7 +58,7 @@
         <button class="cancel-btn" @click="$emit('close')">Huỷ</button>
         <button class="submit-btn" @click="handleSubmit" :disabled="!canSubmit || isAddingInput">
           <span v-if="isAddingInput" class="button-spinner-small"></span>
-          {{ isAddingInput ? 'Adding...' : 'Thêm đầu vào' }}
+          {{ isAddingInput ? 'Đang thêm…' : 'Thêm đầu vào' }}
         </button>
       </div>
     </div>
