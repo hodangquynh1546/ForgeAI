@@ -2,13 +2,14 @@ import express, { NextFunction, Request, Response } from "express";
 import { RunError } from "../../ai_runs/domain/service";
 import { requireDevice } from "../../devices/adapter/route";
 import { afterPush } from "../../ai_runs/domain/lifecycle";
+import { myTasks, MyTasksError, runMyTask, setMyTaskStatus } from "../domain/myTasks";
 import { pushToken } from "../../github/domain/pr";
 import { ask, claimNext, context, fail, finish, heartbeat, ownRun, release, report, start } from "../domain/service";
 
 type Req = Request & { getSubject(): string; deviceId: string };
 const wrap = (fn: (req: Req, res: Response) => Promise<unknown>) => (req: Request, res: Response, next: NextFunction) =>
   fn(req as Req, res).catch((e) => {
-    if (e instanceof RunError) return void res.status(e.status).json({ success: false, code: e.code, message: e.message });
+    if (e instanceof RunError || e instanceof MyTasksError) return void res.status(e.status).json({ success: false, code: e.code, message: e.message });
     next(e);
   });
 
@@ -27,6 +28,8 @@ const onRun = (fn: (req: Req, res: Response, run: any) => Promise<unknown>) => w
  *   `POST /runs/:id/release {reason}`.
  * - Sprint 12: `POST /runs/:id/git-token` → token đẩy nhánh (một kho, contents:write, 1 giờ; chỉ khi PUSHING, nhánh `ai/…`),
  *   `POST /runs/:id/pushed {headSha}` → Lõi mở/cập nhật PR, gửi kết quả về task → PR_OPEN.
+ * - "Việc của tôi" (khung trong VS Code): `GET /my-tasks` (việc chưa xong được giao cho tôi, gom theo dự án),
+ *   `PUT /my-tasks/:issueId/status {status}`, `POST /my-tasks/:issueId/run {projectId, instructions?}` (giao cho AI).
  */
 export default function initAgentRoute(): express.Router {
   const router = express.Router();
@@ -61,6 +64,19 @@ export default function initAgentRoute(): express.Router {
     } catch (e: any) {
       res.status(e.status ?? 502).json({ success: false, code: "GITHUB_ERROR", message: e.message });
     }
+  }));
+  router.get("/my-tasks", wrap(async (req, res) => {
+    res.json({ success: true, data: await myTasks(req.getSubject(), req.deviceId) });
+  }));
+  router.put("/my-tasks/:issueId/status", wrap(async (req, res) => {
+    await setMyTaskStatus(req.getSubject(), req.deviceId, String(req.params.issueId), String(req.body?.status ?? ""));
+    res.status(204).end();
+  }));
+  router.post("/my-tasks/:issueId/run", wrap(async (req, res) => {
+    const projectId = String(req.body?.projectId ?? "");
+    if (!/^[a-f\d]{24}$/i.test(projectId)) return void res.status(400).json({ success: false, code: "INVALID_BODY", message: "Cần projectId" });
+    const instructions = req.body?.instructions ? String(req.body.instructions).slice(0, 20000) : undefined;
+    res.status(201).json({ success: true, data: await runMyTask(req.getSubject(), req.deviceId, projectId, String(req.params.issueId), instructions) });
   }));
   router.post("/runs/:runId/pushed", onRun(async (req, res, run) => {
     res.json({ success: true, data: await afterPush(String(run._id), req.body?.headSha ? String(req.body.headSha) : null) });

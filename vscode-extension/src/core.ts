@@ -17,6 +17,13 @@ export interface RunContext {
   resumeSessionId: string | null;
 }
 
+/** "Việc của tôi": việc chưa xong được giao cho người dùng của thiết bị, gom theo dự án (`GET /api/agent/my-tasks`). */
+export interface MyTask {
+  id: string; key: string; title: string; type: string; status: string; priority: string;
+  dueDate: string | null; storyPoints: number | null; blocked: boolean; sprint: string | null; requirementChanged: boolean; webUrl: string;
+}
+export interface MyProjectTasks { projectId: string; projectName: string; projectKey: string | null; tasks: MyTask[] }
+
 export class CoreClient {
   constructor(private base: () => string, private token: () => Promise<string | null>, private fetchImpl: typeof fetch = fetch) {}
 
@@ -42,6 +49,11 @@ export class CoreClient {
   fail(id: string, error: string) { return this.call("POST", `/runs/${id}/fail`, { error }); }
   release(id: string, reason: string) { return this.call("POST", `/runs/${id}/release`, { reason }); }
   gitToken(id: string) { return this.call<{ token: string; expiresAt: string; pushUrl: string; branch: string }>("POST", `/runs/${id}/git-token`); }
+  myTasks() { return this.call<MyProjectTasks[]>("GET", "/my-tasks"); }
+  setTaskStatus(issueId: string, status: string) { return this.call("PUT", `/my-tasks/${encodeURIComponent(issueId)}/status`, { status }); }
+  runTask(issueId: string, projectId: string, instructions?: string) {
+    return this.call<{ id: string; status: string }>("POST", `/my-tasks/${encodeURIComponent(issueId)}/run`, { projectId, instructions });
+  }
   pushed(id: string, headSha: string | null) { return this.call<{ pr: { number: number; url: string } }>("POST", `/runs/${id}/pushed`, { headSha }); }
 }
 
