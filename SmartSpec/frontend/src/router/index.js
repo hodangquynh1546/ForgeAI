@@ -94,6 +94,9 @@ const routes = [
         children: [
           { path: '', name: 'WorkOverview', component: () => import('@/work/OverviewView.vue') },
           { path: 'backlog', name: 'WorkBacklog', component: () => import('@/work/BacklogView.vue') },
+          { path: 'plan', name: 'WorkPlan', component: () => import('@/work/plan/PlanView.vue') },
+          { path: 'runs', name: 'WorkRuns', component: () => import('@/work/runs/RunsView.vue') },
+          { path: 'testing', name: 'WorkTesting', component: () => import('@/work/runs/TestingView.vue') },
           { path: 'issues/:issueId', name: 'WorkIssue', component: () => import('@/work/IssueView.vue') },
           { path: 'sprints', name: 'WorkSprints', component: () => import('@/work/SprintsView.vue') },
           { path: 'sprints/:sprintId', name: 'WorkSprint', component: () => import('@/work/SprintView.vue') },

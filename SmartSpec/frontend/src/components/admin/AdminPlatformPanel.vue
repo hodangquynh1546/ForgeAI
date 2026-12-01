@@ -3,9 +3,9 @@ import { onBeforeUnmount, onMounted, ref } from 'vue'
 import axiosClient from '@/utils/axiosClient'
 
 /**
- * Tình trạng các thành phần của ForgeAI cho quản trị viên: API Đặc tả (SmartSpec), Công việc (WorkHub qua proxy /wh)
- * và cầu nối ForgeBridge. Phần quản trị bên Công việc (workspace, khoá tài khoản hai bên, trạng thái liên kết từng dự án)
- * cần API của Lõi (devB) nên mới chỉ liệt kê.
+ * Tình trạng các thành phần của ForgeAI cho quản trị viên: Lõi (API Đặc tả), Công việc (WorkHub qua proxy /wh) và
+ * ForgeBridge (chỉ còn dùng khi chưa chuyển sang giai đoạn 2, `workhubIntegration` của `/api/admin/system/info`).
+ * Kèm hàng đợi sự kiện Lõi → Công việc (`/api/admin/core-events`, nút đồng bộ lại toàn bộ).
  */
 const BRIDGE = (import.meta.env.VITE_BRIDGE_URL || 'http://localhost:8090').replace(/\/$/, '')
 
@@ -15,6 +15,11 @@ const services = ref([
   { key: 'bridge', name: 'Cầu nối đồng bộ (ForgeBridge)', state: 'checking', ms: null, detail: '' },
 ])
 const checkedAt = ref(null)
+const bridgeMode = ref(null) // true: ForgeBridge còn đồng bộ; false: Lõi sở hữu dữ liệu, Bridge đã tắt
+const events = ref(null)
+const eventsError = ref(null)
+const resyncing = ref(false)
+const resyncNote = ref('')
 
 async function timed(fn) {
   const t = performance.now()
@@ -30,6 +35,7 @@ const probes = {
   spec: async () => {
     const { data } = await axiosClient.get('/api/admin/system/info')
     const info = data?.data ?? data
+    bridgeMode.value = info?.workhubIntegration !== false
     if (info?.mongo && info.mongo !== 'connected') throw new Error('Mất kết nối MongoDB')
     return info?.uptimeSeconds ? `Chạy ${Math.round(info.uptimeSeconds / 3600)} giờ` : ''
   },
@@ -47,11 +53,40 @@ const probes = {
   },
 }
 
+async function loadEvents() {
+  eventsError.value = null
+  try {
+    const { data } = await axiosClient.get('/api/admin/core-events')
+    events.value = data?.data ?? null
+  } catch (e) {
+    eventsError.value = e.response?.data?.message || 'Không đọc được hàng đợi sự kiện'
+  }
+}
+async function resync() {
+  if (!window.confirm('Gửi lại toàn bộ người dùng và dự án sang module Công việc?')) return
+  resyncing.value = true
+  resyncNote.value = ''
+  try {
+    const { data } = await axiosClient.post('/api/admin/core-events/resync')
+    const d = data?.data ?? {}
+    resyncNote.value = `Đã xếp hàng ${d.users ?? 0} người dùng và ${d.projects ?? 0} dự án.`
+    await loadEvents()
+  } catch (e) {
+    resyncNote.value = e.response?.data?.message || 'Không đồng bộ lại được'
+  } finally {
+    resyncing.value = false
+  }
+}
+
 async function check() {
   for (const s of services.value) s.state = 'checking'
   await Promise.all(
     services.value.map(async (s) => Object.assign(s, await timed(probes[s.key]))),
   )
+  // Giai đoạn 2: Bridge tắt là bình thường, không phải sự cố.
+  const bridge = services.value.find((s) => s.key === 'bridge')
+  if (bridgeMode.value === false && bridge.state === 'down') Object.assign(bridge, { state: 'off', detail: 'Đã tắt: Lõi đồng bộ trực tiếp' })
+  loadEvents()
   checkedAt.value = new Date()
 }
 
@@ -62,12 +97,10 @@ onMounted(() => {
 })
 onBeforeUnmount(() => clearInterval(timer))
 
-const STATE_TEXT = { up: 'Hoạt động', down: 'Không kết nối được', checking: 'Đang kiểm tra…' }
+const STATE_TEXT = { up: 'Hoạt động', down: 'Không kết nối được', checking: 'Đang kiểm tra…', off: 'Không dùng' }
 const PENDING = [
   'Danh sách workspace, team, dự án bên Công việc của toàn hệ thống',
-  'Khoá/mở khoá tài khoản đồng thời ở cả Đặc tả và Công việc',
-  'Trạng thái liên kết và lần đồng bộ gần nhất của từng dự án',
-  'Hạn mức dùng AI theo người dùng và dự án',
+  'Trạng thái liên kết của từng dự án (Lõi ↔ Công việc) cho mọi người dùng',
 ]
 </script>
 
@@ -102,6 +135,32 @@ const PENDING = [
         <router-link to="/org" class="link-row"><span class="material-symbols-outlined">domain</span> Workspace và team của bạn</router-link>
         <router-link to="/notifications" class="link-row"><span class="material-symbols-outlined">notifications</span> Thông báo</router-link>
         <router-link to="/connect-claude" class="link-row"><span class="material-symbols-outlined">smart_toy</span> Kết nối Claude (MCP)</router-link>
+      </div>
+      <div class="box">
+        <h3>Đồng bộ Lõi → Công việc
+          <span class="tag">{{ bridgeMode === null ? '…' : bridgeMode ? 'Qua ForgeBridge' : 'Lõi trực tiếp' }}</span>
+        </h3>
+        <p v-if="eventsError" class="muted">{{ eventsError }}</p>
+        <template v-else-if="events">
+          <p v-if="!events.enabled" class="muted">
+            Hàng đợi sự kiện chưa bật (CORE_EVENTS_ENABLED). Dữ liệu đang đồng bộ qua ForgeBridge; xem
+            <code>docs/ops/phase2-cutover.md</code> để chuyển hẳn sang Lõi.
+          </p>
+          <template v-else>
+            <ul>
+              <li>Đang chờ gửi: <strong>{{ events.pending }}</strong></li>
+              <li :class="{ bad: events.failing }">Đang lỗi, sẽ thử lại: <strong>{{ events.failing }}</strong></li>
+              <li>Đã gửi trong 24 giờ: <strong>{{ events.sentLastDay }}</strong></li>
+            </ul>
+            <ul v-if="events.errors?.length" class="errs">
+              <li v-for="e in events.errors.slice(0, 5)" :key="e._id">{{ e.type === 'user' ? 'Người dùng' : 'Dự án' }} {{ e.entity_id }} · {{ e.attempts }} lần: {{ e.last_error }}</li>
+            </ul>
+            <button type="button" class="btn-ghost" :disabled="resyncing" @click="resync">
+              <span class="material-symbols-outlined">sync</span> {{ resyncing ? 'Đang xếp hàng…' : 'Đồng bộ lại toàn bộ' }}
+            </button>
+            <p v-if="resyncNote" class="muted">{{ resyncNote }}</p>
+          </template>
+        </template>
       </div>
       <div class="box">
         <h3>Quản trị phần Công việc <span class="tag">Chờ API Lõi</span></h3>
@@ -139,6 +198,11 @@ const PENDING = [
 .svc.up .dot { background: var(--success); }
 .svc.down .dot { background: var(--danger); }
 .svc.down { border-color: var(--danger); }
+.svc.off .dot { background: var(--border); }
+.box p { margin: 0 0 8px; font-size: 13px; }
+.box li.bad { color: var(--danger); }
+.box .errs { font-size: 12px; overflow-wrap: anywhere; }
+.box code { font-size: 12px; }
 .platform-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
 .box h3 { display: flex; align-items: center; gap: 8px; font-size: 13px; margin: 0 0 8px; color: var(--text); }
 .box ul { margin: 0; padding-left: 18px; color: var(--muted); font-size: 13px; line-height: 1.7; }

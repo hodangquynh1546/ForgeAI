@@ -76,6 +76,10 @@ export const FIELD_LABELS = {
   labels: 'nhãn',
   blocked: 'cờ Blocked',
   blockedReason: 'lý do bị chặn',
+  usecase: 'use case',
+  specVersion: 'phiên bản đặc tả',
+  requirementDecision: 'quyết định khi yêu cầu đổi',
+  requirement: 'yêu cầu (use case)',
 }
 
 /** Dịch giá trị kiểu enum trong lịch sử, giữ nguyên phần còn lại. */
@@ -86,6 +90,7 @@ export function historyValue(field, value, names = STATUS_LABELS) {
   if (field === 'priority') return PRIORITY_LABELS[value] ?? value
   if (field === 'type') return TYPE_LABELS[value] ?? value
   if (field === 'refinement') return REFINEMENT_LABELS[value] ?? value
+  if (field === 'requirementDecision') return { KEEP: 'giữ, theo phiên bản mới', REWORK: 'làm lại' }[value] ?? value
   return value
 }
 

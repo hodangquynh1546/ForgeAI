@@ -125,8 +125,11 @@ provide(WORK_KEY, { ssId, whId, project, members, workflow, workflowEntries, can
 const tabs = computed(() => [
   { to: `/project/${ssId.value}/work`, label: 'Tổng quan', exact: true },
   { to: `/project/${ssId.value}/work/backlog`, label: 'Backlog' },
+  { to: `/project/${ssId.value}/work/plan`, label: 'AI lập kế hoạch' },
   ...(project.value?.methodology === 'SCRUM' ? [{ to: `/project/${ssId.value}/work/sprints`, label: 'Sprint' }] : []),
   { to: `/project/${ssId.value}/work/board`, label: 'Board' },
+  { to: `/project/${ssId.value}/work/runs`, label: 'AI chạy task' },
+  { to: `/project/${ssId.value}/work/testing`, label: 'Kiểm thử' },
   { to: `/project/${ssId.value}/work/reports`, label: 'Báo cáo' },
   { to: `/project/${ssId.value}/work/documents`, label: 'Tài liệu' },
   { to: `/project/${ssId.value}/work/meetings`, label: 'Cuộc họp', also: '/work/calendar' },

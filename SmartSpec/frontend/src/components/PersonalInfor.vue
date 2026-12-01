@@ -94,6 +94,8 @@
           </div>
         </div>
 
+        <MyAiUsage />
+
         <div class="security-section">
           <h3>Bảo mật</h3>
           <div class="security-item">
@@ -184,8 +186,10 @@
 
 <script>
 import axiosClient from '@/utils/axiosClient'
+import MyAiUsage from './MyAiUsage.vue'
 
 export default {
+  components: { MyAiUsage },
   name: 'PersonalInfor',
   data() {
     return {

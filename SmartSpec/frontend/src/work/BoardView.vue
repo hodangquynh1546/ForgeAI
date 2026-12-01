@@ -140,6 +140,7 @@ function toggleBlocked(issue) {
             <router-link :to="issueLink(issue.id)" class="wk-card-title">{{ issue.title }}</router-link>
             <span v-if="issue.parent" class="wk-muted wk-small">{{ issue.parent.key }} · {{ issue.parent.title }}</span>
             <span v-if="issue.blocked" class="wk-chip wk-blocked">Blocked{{ issue.blockedReason ? `: ${issue.blockedReason}` : '' }}</span>
+            <span v-if="issue.spec?.change" class="wk-chip wk-req-changed" :title="`Yêu cầu đã thay đổi: ${issue.spec.change.fromVersion ?? '(chưa ghi)'} → ${issue.spec.change.toVersion}`">Yêu cầu đổi</span>
             <div class="wk-row wk-small">
               <span :class="`wk-priority-${issue.priority.toLowerCase()}`">{{ PRIORITY_LABELS[issue.priority] }}</span>
               <span class="wk-muted">{{ issue.storyPoints ?? '–' }} SP</span>

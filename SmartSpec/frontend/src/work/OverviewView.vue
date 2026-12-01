@@ -12,10 +12,13 @@ const today = localIsoDate()
 const { data: stats, reload: reloadStats } = useResource(at(`/stats?today=${today}`))
 const { data: sprints, reload: reloadSprint } = useResource(at('/sprints?status=ACTIVE'))
 const { data: alerts, error: alertsError, reload: reloadAlerts } = useResource(at('/alerts'))
+// Task có use case đã đổi ở phiên bản đặc tả mới, đang chờ người làm quyết định giữ hay làm lại.
+const { data: reqChanges, reload: reloadReq } = useResource(at('/requirement-changes'))
 watch(tick, () => {
   reloadStats()
   reloadSprint()
   reloadAlerts()
+  reloadReq()
 })
 
 const sprint = computed(() => sprints.value?.[0] ?? null)
@@ -59,6 +62,23 @@ const alertLink = (link) => {
           <p class="wk-muted wk-prewrap">{{ sprint.doneIssueCount }}/{{ sprint.issueCount }} công việc · {{ sprint.donePoints }}/{{ sprint.scopePoints }} SP đã xong</p>
         </template>
         <p v-else class="wk-muted wk-prewrap">Chưa có sprint nào đang chạy.</p>
+      </section>
+
+      <section v-if="reqChanges?.length" class="wk-card wk-stack">
+        <h2>Yêu cầu đã thay đổi</h2>
+        <p class="wk-muted wk-small wk-prewrap">Use case của các task này đã đổi trong phiên bản đặc tả mới. Mở task để xem phần khác biệt và chọn giữ hay làm lại.</p>
+        <ul class="wk-list">
+          <li v-for="i in reqChanges" :key="i.id" class="wk-issue">
+            <div class="wk-issue-main">
+              <span class="wk-row"><span class="wk-key">{{ i.key }}</span><router-link :to="issueLink(i.id)">{{ i.title }}</router-link></span>
+              <span class="wk-muted wk-small">
+                {{ i.spec.change.removed ? `Use case bị bỏ ở phiên bản ${i.spec.change.toVersion}` : `Phiên bản ${i.spec.change.fromVersion ?? '(chưa ghi)'} → ${i.spec.change.toVersion}` }}
+                · {{ i.assignee?.fullName ?? 'Chưa giao' }}
+              </span>
+            </div>
+            <span class="wk-chip wk-req-changed">Chờ quyết định</span>
+          </li>
+        </ul>
       </section>
 
       <section class="wk-card wk-stack">
