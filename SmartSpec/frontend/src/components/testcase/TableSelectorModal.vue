@@ -192,7 +192,6 @@ import { ref, computed, onMounted } from 'vue'
 import { useToast } from 'vue-toastification'
 import {
   getDatabaseWithReferences,
-  getDatabaseById,
   getDatabasesByVersion, // THÊM DÒNG NÀY
 } from '@/api/project.js'
 

@@ -151,30 +151,6 @@ const removeContext = (contextId) => {
   contextItems.value = contextItems.value.filter(c => c.id !== contextId)
 }
 
-// Content changes
-const handleContentChanged = (content) => {
-  editorContent.value = content
-}
-
-// Save changes
-const saveChanges = async () => {
-  if (!selectedItem.value || !selectedItemType.value) return
-  
-  try {
-    // Parse JSON content
-    const updatedData = JSON.parse(editorContent.value)
-    
-    // Call appropriate API based on item type
-    // This will be implemented based on the API structure
-    console.log('Saving:', selectedItemType.value, updatedData)
-    
-    // TODO: Implement save logic
-  } catch (error) {
-    console.error('Error saving:', error)
-    alert('Định dạng JSON không hợp lệ')
-  }
-}
-
 // AI Action handling
 const handleActionRequest = async (action) => {
   // Handle AI actions (Create/Update/Delete)

@@ -5,16 +5,10 @@ Dịch vụ trung gian giữa **SmartSpec** (đặc tả) và **WorkHub** (công
 ```
 SmartSpec ──(đẩy snapshot đặc tả)──► ForgeBridge ──(REST, token của user)──► WorkHub
 SmartSpec ◄──(tiến độ issue)──────── ForgeBridge ◄──(webhook ký HMAC)──────── WorkHub
-VS Code extension / MCP ──(token WorkHub whk_…)──► /ide/* ──► WorkHub
+MCP / công cụ cũ ──(token WorkHub whk_…)──► /ide/* ──► WorkHub
 ```
 
-Repo này gồm dịch vụ Bridge (gốc) và extension VS Code (`vscode-extension/`: `node --test lib.test.js`, chạy bằng *Run Extension* trong VS Code).
-
-### Giao task cho AI trong VS Code (extension 0.2)
-
-- **Forge: Giao cho AI (Claude Code)** (nút ✨ trên task): lấy task + đặc tả SmartSpec + tài liệu thiết kế, ghi brief vào `.forge/tasks/<KEY>.md` của repo (tự thêm `.forge/` vào `.git/info/exclude`, không bị commit), sang branch của task (tạo nếu chưa có), chuyển task sang Đang làm, bình luận vào task, rồi mở terminal chạy `claude '<đề bài trỏ vào brief>'`. AI chạy trên máy lập trình viên bằng tài khoản Claude của họ; token WorkHub không bị đưa cho AI.
-- **Forge: Nộp kết quả**: kiểm tra đang ở branch của task và không còn thay đổi chưa commit, `git push -u origin <branch>`, bình luận danh sách commit (so với `forge.baseBranch`) + ghi chú, chuyển task sang Review. Mở PR như thường; webhook GitHub lo phần còn lại (merge → Kiểm thử).
-- Cấu hình: `forge.aiCommand` (mặc định `claude`), `forge.baseBranch` (mặc định `main`), `forge.aiDesignMaxChars`.
+Extension VS Code cũ của Bridge (giao task cho Claude Code bằng token `whk_…`) đã bỏ: dùng **ForgeAI Agent** ở `vscode-extension/` của monorepo (đăng nhập bằng tài khoản Lõi, nhận lượt chạy AI do web giao, mở PR qua GitHub App). Các endpoint `/ide/*` và MCP của Bridge vẫn còn cho tới khi tắt Bridge (giai đoạn 2).
 
 ## Đồng bộ hai chiều (hiện tại)
 - **WorkHub → SmartSpec**: mọi thay đổi ở một dự án có issue liên kết được ghi vào *outbox bền* của WorkHub (gộp nhiều thay đổi thành một thông báo, gửi lại có backoff) → Bridge **đọc trạng thái thật** của dự án (không tin payload) → SmartSpec lưu lên từng use case: trạng thái, người được giao, sprint, hạn, điểm, bị chặn, ngày xong, task bị xoá. Thêm **đối soát định kỳ** (`RECONCILE_SECONDS`, mặc định 300) để tự chữa lệch khi mất webhook/restart.

@@ -249,7 +249,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted, watch } from 'vue' // Đã thêm watch vào import
+import { ref, reactive, computed, onMounted, watch, watchEffect } from 'vue' // Đã thêm watch vào import
 import AdminAddUserModal from './AdminAddUserModal.vue'
 import AdminEditUserModal from './AdminEditUserModal.vue'
 import AdminUserDetailsModal from './AdminUserDetailsModal.vue'
@@ -257,7 +257,7 @@ import AdminConfirmModal from './AdminConfirmModal.vue'
 import axiosClient from '@/utils/axiosClient'
 import { useToast } from 'vue-toastification'
 const toast = useToast()
-const emit = defineEmits(['close'])
+defineEmits(['close'])
 
 // Modal states
 const showAddUserModal = ref(false)
@@ -321,10 +321,13 @@ const filteredUsers = computed(() => {
 
 const paginatedUsers = computed(() => {
   const start = (pagination.currentPage - 1) * pagination.pageSize
-  const end = start + pagination.pageSize
+  return filteredUsers.value.slice(start, start + pagination.pageSize)
+})
+// Số thứ tự "từ … đến …" của trang hiện tại (tách khỏi computed để computed không ghi trạng thái).
+watchEffect(() => {
+  const start = (pagination.currentPage - 1) * pagination.pageSize
   pagination.start = start + 1
-  pagination.end = Math.min(end, filteredUsers.value.length)
-  return filteredUsers.value.slice(start, end)
+  pagination.end = Math.min(start + pagination.pageSize, filteredUsers.value.length)
 })
 
 const isAllSelected = computed(() => {

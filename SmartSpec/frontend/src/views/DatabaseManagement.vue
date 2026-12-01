@@ -271,19 +271,16 @@ import {
   getDatabasesByVersion,
   getDatabaseById,
   updateDatabase,
-  deleteDatabase,
   addTableToDatabase,
   updateTableInDatabase,
   deleteTableFromDatabase,
   getAvailableTablesForReferences,
   updateMultipleTablePositions,
-  updateTablePosition,
   getCompositeKeyInfo,
   createCompositeKey,
   convertToSingleKey,
   getDatabaseStats,
   exportDatabaseSQL,
-  validateTableStructure,
 } from '@/api/project'
 import { useToast } from 'vue-toastification'
 import DatabaseStats from '@/components/database/DatabaseStats.vue'
@@ -693,7 +690,7 @@ export default {
 
       this.generatingSchema = true
       try {
-        const { data } = await generateDatabaseSchema(this.selectedVersionId)
+        await generateDatabaseSchema(this.selectedVersionId)
         this.toast.success('Tạo database schema thành công!')
         await this.loadDatabaseData()
       } catch (err) {
@@ -969,8 +966,6 @@ export default {
     generateSQLiteSQL() {
       const sqlStatements = this.databaseTables
         .map((table) => {
-          const primaryKeys = table.columns?.filter((col) => col.is_primary_key) || []
-          const hasPK = primaryKeys.length > 0
 
           const columns = (table.columns || [])
             .map((col) => {

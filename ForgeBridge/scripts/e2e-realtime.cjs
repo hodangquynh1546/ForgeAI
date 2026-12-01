@@ -3,9 +3,8 @@
 const path = require("path");
 const { io } = require(require.resolve("socket.io-client", { paths: [path.join(__dirname, "../../SmartSpec/frontend"), path.join(__dirname, "../../SmartSpec/backend")] }));
 const SS = "http://localhost:8000";
-const A = { email: "hodangquynh1546@gmail.com", pass: "15102004Quynh@" };
-const B = { email: "hodangquynh1504@gmail.com", pass: "15102004Quynh@" };
-const X = { email: "hodangquynh2k4@gmail.com", pass: "15102004Quynh@" };
+const accounts = require("./env-accounts.cjs");
+const A = accounts.main(), B = accounts.second(), X = accounts.outsider();
 let pass = 0, fail = 0;
 const ok = (c, m) => { c ? (pass++, console.log("✓", m)) : (fail++, console.log("✗", m)); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

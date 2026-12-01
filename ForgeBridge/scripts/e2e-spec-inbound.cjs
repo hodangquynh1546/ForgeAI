@@ -1,6 +1,8 @@
 // Use cases created/edited in WorkHub appear/update in SmartSpec; members removed in WorkHub leave the SmartSpec project.
 const SS = "http://localhost:8000", WH = "http://localhost:8080";
-const A = { e: "hodangquynh1546@gmail.com", p: "15102004Quynh@" }, B = { e: "hodangquynh1504@gmail.com", p: "15102004Quynh@" };
+const accounts = require("./env-accounts.cjs");
+const toEP = (a) => ({ e: a.email, p: a.pass });
+const A = toEP(accounts.main()), B = toEP(accounts.second());
 let pass = 0, fail = 0;
 const ok = (c, m) => { c ? (pass++, console.log("✓", m)) : (fail++, console.log("✗", m)); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

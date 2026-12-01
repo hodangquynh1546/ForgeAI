@@ -240,7 +240,7 @@
 </template>
 
 <script setup>
- import { ref, reactive, computed, onMounted, watch } from 'vue'
+ import { ref, reactive, computed, onMounted, watch, watchEffect } from 'vue'
  import axiosClient from '@/utils/axiosClient.js'
 // import AdminCreateProjectModal from './AdminCreateProjectModal.vue'
  import AdminEditProjectModal from './AdminEditProjectModal.vue'
@@ -248,7 +248,7 @@
  import AdminManageMembersModal from './AdminManageMembersModal.vue'
  import AdminConfirmModal from './AdminConfirmModal.vue'
 
-const emit = defineEmits(['close'])
+defineEmits(['close'])
 
 // Modal states
 const showCreateProjectModal = ref(false)
@@ -314,10 +314,13 @@ const filteredProjects = computed(() => {
 
 const paginatedProjects = computed(() => {
   const start = (pagination.currentPage - 1) * pagination.pageSize
-  const end = start + pagination.pageSize
+  return filteredProjects.value.slice(start, start + pagination.pageSize)
+})
+// Số thứ tự "từ … đến …" của trang hiện tại (tách khỏi computed để computed không ghi trạng thái).
+watchEffect(() => {
+  const start = (pagination.currentPage - 1) * pagination.pageSize
   pagination.start = start + 1
-  pagination.end = Math.min(end, filteredProjects.value.length)
-  return filteredProjects.value.slice(start, end)
+  pagination.end = Math.min(start + pagination.pageSize, filteredProjects.value.length)
 })
 
 // Methods

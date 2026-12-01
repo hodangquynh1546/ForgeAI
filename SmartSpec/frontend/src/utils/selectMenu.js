@@ -24,7 +24,7 @@ function open(select) {
   menu.className = 'app-select-menu'
   menu.setAttribute('role', 'listbox')
   let focusIdx = Math.max(0, opts.findIndex((o) => o.selected))
-  const items = opts.map((o, i) => {
+  const items = opts.map((o) => {
     const li = document.createElement('li')
     li.setAttribute('role', 'option')
     li.className = (o.selected ? 'on ' : '') + (o.disabled ? 'off' : '')

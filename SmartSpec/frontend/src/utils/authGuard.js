@@ -1,5 +1,4 @@
 // Authentication Guard cho Admin Panel
-import { useRouter } from 'vue-router'
 import axios from 'axios'
 /**
  * Kiểm tra user có đăng nhập không

@@ -1015,7 +1015,7 @@ export default {
         }
 
         // Then save the enhanced test cases using saveTestCases API
-        const response = await testcaseApi.saveTestCases(props.projectId, props.versionId, {
+        await testcaseApi.saveTestCases(props.projectId, props.versionId, {
           testCases: generatedTestCases.value.map((testcase) => ({
             ...testcase,
             project_id: props.projectId,

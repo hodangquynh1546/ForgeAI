@@ -1052,7 +1052,7 @@ export default {
       })
 
       // Tạo lifelines ảo đối xứng phía dưới - đặt ở cuối lifeline-line
-      const bottomLifelines = topLifelines.map((topLifeline, index) => {
+      const bottomLifelines = topLifelines.map((topLifeline) => {
         // Lifelines ảo nằm ở cuối lifeline-line (endY)
         // Điều chỉnh Y để lifeline ảo nằm ở giữa (center của header) tại endY
         const x = topLifeline.x
@@ -1210,7 +1210,7 @@ export default {
   },
   watch: {
     diagramData: {
-      handler(newData, oldData) {
+      handler() {
         this.updateVirtualSpace()
         if (this.autoGeneratePreview && !this.previewGenerated) {
           this.$nextTick(() => {
@@ -1338,7 +1338,7 @@ export default {
 
         let currentY = mainFragment.y + 30
 
-        fragment.children.forEach((child, childIndex) => {
+        fragment.children.forEach((child) => {
           const childMessages = child.messages
 
           if (childMessages.length === 0) {

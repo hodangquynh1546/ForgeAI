@@ -492,7 +492,6 @@ import {
   computed,
   onMounted,
   onUnmounted,
-  onBeforeUnmount,
   watch,
   provide,
   nextTick,
@@ -623,17 +622,6 @@ export default {
         console.error('❌ Error restoring processes from storage:', error)
         // Clear corrupted data
         localStorage.removeItem(getStorageKey())
-      }
-    }
-
-    // Clear processes from storage
-    const clearProcessesFromStorage = () => {
-      try {
-        if (!projectId.value) return
-        localStorage.removeItem(getStorageKey())
-        console.log('🗑️ Cleared LLM processes from storage')
-      } catch (error) {
-        console.error('❌ Error clearing processes from storage:', error)
       }
     }
 
@@ -783,7 +771,7 @@ export default {
                 const rect = entry.target.getBoundingClientRect()
                 const centerX = rect.left + rect.width / 2
                 itemPositions.value[key] = centerX
-              } catch (e) {
+              } catch {
                 // Ignore errors
               }
             } else {
@@ -814,7 +802,7 @@ export default {
             if (!isNaN(centerX) && isFinite(centerX) && rect.width > 0) {
               itemPositions.value[key] = centerX
             }
-          } catch (e) {
+          } catch {
             // Ignore errors
           }
         }
@@ -866,24 +854,6 @@ export default {
       return [...generating, ...others]
     }
 
-    // Group processes by userId
-    // ✅ Computed: Get loading items that are out of view
-    const outOfViewLoadingItems = computed(() => {
-      const loadingItems = []
-      Object.entries(llmProcesses.value).forEach(([key, process]) => {
-        // Only include items that are loading (not success/failed) and not visible
-        if (
-          process &&
-          process.status !== 'success' &&
-          process.status !== 'failed' &&
-          !visibleProgressItems.value.has(key)
-        ) {
-          loadingItems.push({ key, process })
-        }
-      })
-      return loadingItems
-    })
-
     // ✅ Force reactivity để cập nhật vị trí indicators khi scroll/resize
     const handleScroll = () => {
       // Trigger reactivity để computed tính lại positions
@@ -925,7 +895,7 @@ export default {
                   // Lưu position hợp lệ
                   itemPositions.value[key] = centerX
                 }
-              } catch (e) {
+              } catch {
                 centerX = window.innerWidth / 2
               }
             } else {
@@ -1531,7 +1501,7 @@ export default {
       }
     }
 
-    const handleActiveUsersUpdate = (users) => {
+    const handleActiveUsersUpdate = () => {
       // activeUsers is managed by useActiveMembers hook
       // This can be used if views need to update active users
     }

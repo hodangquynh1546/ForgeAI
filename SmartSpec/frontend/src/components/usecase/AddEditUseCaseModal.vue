@@ -1303,7 +1303,7 @@ export default {
       // Normalize main_flow: array of objects -> tasks array of objects
       if (Array.isArray(normalized.main_flow) && normalized.main_flow.length > 0) {
         // Convert main_flow objects thành tasks objects
-        normalized.tasks = normalized.main_flow.map((step, index) => {
+        normalized.tasks = normalized.main_flow.map((step) => {
           if (typeof step === 'object' && step !== null) {
             // Extract action và expected_result từ step object
             return {

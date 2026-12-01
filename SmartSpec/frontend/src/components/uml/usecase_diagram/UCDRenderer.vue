@@ -1130,7 +1130,7 @@ export default {
   },
   watch: {
     diagramData: {
-      handler(newData, oldData) {
+      handler() {
         this.updateVirtualSpace()
 
         if (this.autoGeneratePreview && !this.previewGenerated) {
@@ -1465,7 +1465,7 @@ export default {
       return `M ${startX} ${startY} L ${endX} ${endY}`
     },
 
-    calculateActorOffset(actor, nx, ny) {
+    calculateActorOffset() {
       return 25
     },
 

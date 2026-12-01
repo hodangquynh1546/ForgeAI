@@ -104,7 +104,7 @@ export default {
       // Format field name để hiển thị đẹp hơn
       return fieldLabel(key)
     },
-    getFieldComponent(key) {
+    getFieldComponent() {
       return 'FieldValueRenderer'
     },
   },

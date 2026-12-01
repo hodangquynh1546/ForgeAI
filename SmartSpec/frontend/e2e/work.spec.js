@@ -80,16 +80,24 @@ test('Công việc: Sprint, Board, Thành viên, Cài đặt hiển thị đư�
   }
   await tabs.getByText('Board').click()
   await expect(page.locator('.wk-board, .wk-card').first()).toBeVisible()
-  await tabs.getByText('Thành viên').click()
+  // Thành viên, Cài đặt, Nhật ký nằm trong nhóm "Quản lý" (hàng tab con)
+  await tabs.getByText('Quản lý').click()
+  const sub = page.locator('.wk-subtabs')
+  await sub.getByText('Thành viên').click()
   await expect(page.getByRole('heading', { name: /Thành viên dự án/ })).toBeVisible()
   await expect(page.locator('.wk-table tbody tr').first()).toBeVisible()
-  if (await tabs.getByText('Cài đặt').count()) {
-    await tabs.getByText('Cài đặt').click()
+  if (await sub.getByText('Cài đặt').count()) {
+    await sub.getByText('Cài đặt').click()
     await expect(page.getByRole('heading', { name: 'Cột của Board' })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Ngưỡng cảnh báo' })).toBeVisible()
-    await tabs.getByText('Nhật ký').click()
+    await sub.getByText('Nhật ký').click()
     await expect(page.locator('.wk-filters select[aria-label="Loại hành động"]')).toBeVisible()
   }
+  // nhóm AI
+  await tabs.getByText('AI', { exact: false }).first().click()
+  await expect(page.getByRole('heading', { name: 'AI chia task từ use case' })).toBeVisible()
+  await sub.getByText('Kiểm thử').click()
+  await expect(page.getByRole('heading', { name: 'Độ phủ test theo use case' })).toBeVisible()
 })
 
 test('Công việc: Báo cáo, Tài liệu, Cuộc họp, Lịch, Trao đổi, Thông báo hiển thị được', async ({ page }) => {

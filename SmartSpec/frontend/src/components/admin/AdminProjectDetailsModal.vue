@@ -75,7 +75,7 @@
 </template>
 
 <script setup>
-const props = defineProps({
+defineProps({
   project: {
     type: Object,
     required: true,

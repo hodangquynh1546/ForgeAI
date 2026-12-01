@@ -1185,7 +1185,7 @@ export default {
   },
   watch: {
     diagramData: {
-      handler(newData, oldData) {
+      handler() {
         this.updateVirtualSpace()
         // Kiểm tra nodes nằm ngoài lane để hiển thị gợi ý
         this.$nextTick(() => {
@@ -1383,8 +1383,7 @@ export default {
     },
 
     calculateDecisionEdgePath(edge) {
-      const { source, target, condition } = edge
-      const normalizedCondition = this.normalizeCondition(condition)
+      const { source, target } = edge
       const startOffset = this.getNodeOffset(source, 0, 1)
       const endOffset = this.getNodeOffset(target, 0, -1)
 

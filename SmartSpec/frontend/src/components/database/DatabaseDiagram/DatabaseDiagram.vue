@@ -1109,7 +1109,7 @@ export default {
 
       return this.drawOrthogonalPath(startPoint, endPoint)
     },
-    calculateConnectionPoint(tablePos, targetPos, isStart) {
+    calculateConnectionPoint(tablePos, targetPos) {
       const tableCenter = {
         x: tablePos.x + 150,
         y: tablePos.y + 100,
@@ -1186,7 +1186,7 @@ export default {
 
       return path
     },
-    getFirstIntermediatePoint(start, end) {
+    getFirstIntermediatePoint(start) {
       const offset = 50
 
       switch (start.side) {
@@ -1419,7 +1419,7 @@ export default {
           removeContainer: false,
           width: container.scrollWidth || container.offsetWidth || diagramWidth,
           height: container.scrollHeight || container.offsetHeight || diagramHeight,
-          onclone: (clonedDoc, element) => {
+          onclone: (clonedDoc) => {
             // Đảm bảo SVG trong cloned document có đầy đủ styles và attributes
             const clonedSvgs = clonedDoc.querySelectorAll('svg.relationships-layer')
             console.log('Found SVG elements:', clonedSvgs.length)
@@ -1582,7 +1582,7 @@ export default {
       this.saveToHistory('Table added')
       this.hideContextMenu()
     },
-    handleContainerMouseMove(event) {
+    handleContainerMouseMove() {
       // Handle panning and other mouse interactions
     },
     handleContainerMouseUp() {

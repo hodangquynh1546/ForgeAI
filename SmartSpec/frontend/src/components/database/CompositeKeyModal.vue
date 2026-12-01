@@ -287,7 +287,7 @@ export default {
     },
   },
   watch: {
-    selectedColumns(newColumns) {
+    selectedColumns() {
       this.validateSelection()
     },
   },

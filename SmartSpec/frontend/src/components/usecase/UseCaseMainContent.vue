@@ -269,19 +269,19 @@
               <button class="btn-link" type="button" @click="selectedUseCases = []">Bỏ chọn</button>
             </div>
             <div class="bulk-buttons">
-              <button class="btn-secondary" @click="showBulkRoleModal = true" :disabled="loading">
+              <button class="btn-secondary" @click="showBulkRoleModal = true" :disabled="loading || bulkLoading">
                 <span class="material-symbols-outlined">group</span>
                 Đổi vai trò
               </button>
               <button
                 class="btn-secondary"
                 @click="showBulkPriorityModal = true"
-                :disabled="loading"
+                :disabled="loading || bulkLoading"
               >
                 <span class="material-symbols-outlined">priority_high</span>
                 Đổi độ ưu tiên
               </button>
-              <button class="btn-secondary danger" @click="bulkDelete" :disabled="loading">
+              <button class="btn-secondary danger" @click="bulkDelete" :disabled="loading || bulkLoading">
                 <span class="material-symbols-outlined">delete</span>
                 Xoá mục đã chọn
               </button>
@@ -442,7 +442,7 @@
           <!-- Pagination -->
           <div v-if="filteredUseCases.length > 0" class="pagination">
             <div class="pagination-info">
-              Hiển thị {{ pagination.startIndex + 1 }} to {{ pagination.endIndex }} /
+              Hiển thị {{ pagination.startIndex + 1 }}–{{ pagination.endIndex }} /
               {{ filteredUseCases.length }} use case
             </div>
             <div class="pagination-controls">
@@ -769,7 +769,7 @@
         <!-- Grid View -->
         <div v-else-if="viewMode === 'grid'" class="usecase-grid-view">
           <div
-            v-for="(uc, index) in filteredUseCases"
+            v-for="(uc) in filteredUseCases"
             :key="getUsecaseId(uc)"
             class="usecase-grid-card"
             :class="{
@@ -832,7 +832,7 @@
         <!-- List View -->
         <div v-else-if="viewMode === 'list'" class="usecase-list-view">
           <div
-            v-for="(uc, index) in filteredUseCases"
+            v-for="(uc) in filteredUseCases"
             :key="getUsecaseId(uc)"
             class="usecase-list-item"
             :class="{
@@ -897,7 +897,7 @@
         <!-- Compact View -->
         <div v-else-if="viewMode === 'compact'" class="usecase-compact-view">
           <div
-            v-for="(uc, index) in filteredUseCases"
+            v-for="(uc) in filteredUseCases"
             :key="getUsecaseId(uc)"
             class="usecase-compact-item"
             :class="{
@@ -1041,11 +1041,11 @@
             class="btn-primary"
             @click="bulkUpdateRole"
             :disabled="
-              loading || (!bulkRoleValue && !createNewRole) || (createNewRole && !newRoleName)
+              bulkLoading || (!bulkRoleValue && !createNewRole) || (createNewRole && !newRoleName)
             "
           >
-            <span v-if="loading" class="button-spinner"></span>
-            {{ loading ? 'Đang cập nhật…' : 'Cập nhật vai trò' }}
+            <span v-if="bulkLoading" class="button-spinner"></span>
+            {{ bulkLoading ? 'Đang cập nhật…' : 'Cập nhật vai trò' }}
           </button>
         </div>
       </div>
@@ -1072,9 +1072,9 @@
         </div>
         <div class="modal-actions">
           <button class="btn-secondary" @click="showBulkPriorityModal = false">Huỷ</button>
-          <button class="btn-primary" @click="bulkUpdatePriority" :disabled="loading">
-            <span v-if="loading" class="button-spinner"></span>
-            {{ loading ? 'Đang cập nhật…' : 'Cập nhật độ ưu tiên' }}
+          <button class="btn-primary" @click="bulkUpdatePriority" :disabled="bulkLoading">
+            <span v-if="bulkLoading" class="button-spinner"></span>
+            {{ bulkLoading ? 'Đang cập nhật…' : 'Cập nhật độ ưu tiên' }}
           </button>
         </div>
       </div>
@@ -1495,7 +1495,8 @@ export default {
       bulkPriorityValue: 'medium',
       createNewRole: false,
       newRoleName: '',
-      loading: false,
+      // trạng thái của thao tác hàng loạt (khác prop `loading` = danh sách đang tải)
+      bulkLoading: false,
 
       // Form data
       usecaseForm: this.getEmptyForm(),
@@ -1666,13 +1667,16 @@ export default {
     // Paginated use cases
     paginatedUseCases() {
       const startIndex = (this.pagination.currentPage - 1) * this.pagination.pageSize
-      const endIndex = startIndex + this.pagination.pageSize
-
-      this.pagination.startIndex = startIndex
-      this.pagination.endIndex = Math.min(endIndex, this.sortedUseCases.length)
-      this.pagination.totalPages = Math.ceil(this.sortedUseCases.length / this.pagination.pageSize)
-
-      return this.sortedUseCases.slice(startIndex, endIndex)
+      return this.sortedUseCases.slice(startIndex, startIndex + this.pagination.pageSize)
+    },
+    // Chỉ số trang đi theo danh sách; `watch.pageBounds` ghi vào `pagination` (computed không ghi trạng thái).
+    pageBounds() {
+      const startIndex = (this.pagination.currentPage - 1) * this.pagination.pageSize
+      return {
+        startIndex,
+        endIndex: Math.min(startIndex + this.pagination.pageSize, this.sortedUseCases.length),
+        totalPages: Math.ceil(this.sortedUseCases.length / this.pagination.pageSize),
+      }
     },
     // Visible pages for pagination
     visiblePages() {
@@ -2072,7 +2076,7 @@ export default {
         return
       }
 
-      this.loading = true
+      this.bulkLoading = true
       let successCount = 0
       let failCount = 0
       const total = this.selectedUseCases.length
@@ -2129,7 +2133,7 @@ export default {
         const errorMessage = formatErrorForDisplay(error, 'Không cập nhật được use case')
         this.toast.error(errorMessage)
       } finally {
-        this.loading = false
+        this.bulkLoading = false
       }
     },
     async bulkUpdatePriority() {
@@ -2143,7 +2147,7 @@ export default {
         return
       }
 
-      this.loading = true
+      this.bulkLoading = true
       let successCount = 0
       let failCount = 0
       const total = this.selectedUseCases.length
@@ -2195,7 +2199,7 @@ export default {
         const errorMessage = formatErrorForDisplay(error, 'Không cập nhật được use case')
         this.toast.error(errorMessage)
       } finally {
-        this.loading = false
+        this.bulkLoading = false
       }
     },
     async bulkDelete() {
@@ -2212,7 +2216,7 @@ export default {
         return
       }
 
-      this.loading = true
+      this.bulkLoading = true
       let successCount = 0
       let failCount = 0
       const total = this.selectedUseCases.length
@@ -2247,7 +2251,7 @@ export default {
         const errorMessage = formatErrorForDisplay(error, 'Không xoá được use case')
         this.toast.error(errorMessage)
       } finally {
-        this.loading = false
+        this.bulkLoading = false
       }
     },
   },
@@ -2276,6 +2280,12 @@ export default {
   },
 
   watch: {
+    pageBounds: {
+      handler(b) {
+        Object.assign(this.pagination, b)
+      },
+      immediate: true,
+    },
     useCases: {
       handler(newUseCases) {
         if (newUseCases && newUseCases.length > 0) {

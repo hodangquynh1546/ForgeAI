@@ -1,7 +1,7 @@
 // A use case created in SmartSpec appears as a WorkHub task; undoing it in the preview ("hoàn tác") removes the task again.
-// Deletion applies whatever the task state. Uses the dev stack, account hodangquynh1546.
+// Deletion applies whatever the task state. Uses the dev stack; account from E2E_EMAIL/E2E_PASS.
 const SS = "http://localhost:8000", WH = "http://localhost:8080";
-const E = process.env.E2E_EMAIL ?? "hodangquynh1546@gmail.com", P = process.env.E2E_PASS ?? "15102004Quynh@";
+const { email: E, pass: P } = require("./env-accounts.cjs").main();
 let pass = 0, fail = 0;
 const ok = (c, m) => { c ? (pass++, console.log("✓", m)) : (fail++, console.log("✗", m)); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
