@@ -1,4 +1,3 @@
-/* global process */
 import { defineConfig, devices } from '@playwright/test'
 
 // E2E chạy trên stack dev đang chạy (ForgeBridge/scripts/dev-all.sh start): SmartSpec + WorkHub + ForgeBridge cần cùng

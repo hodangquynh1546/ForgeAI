@@ -37,7 +37,7 @@ const hint = computed(() => (bug.value?.status === 'DONE' && props.testcase.stat
     <b>{{ bug.issue_key }}</b>
     <span>{{ bug.deleted ? 'Đã xoá' : NAMES[bug.status] || bug.status }}</span>
   </a>
-  <select v-if="editable && bug && bug.issue_key && !bug.deleted" class="bug-status" :value="bug.status" :disabled="busy" aria-label="Đổi trạng thái bug" @change="change($event.target.value)">
+  <select v-if="editable && !workhub.core && bug && bug.issue_key && !bug.deleted" class="bug-status" :value="bug.status" :disabled="busy" aria-label="Đổi trạng thái bug" @change="change($event.target.value)">
     <option v-for="[v, n] in OPTIONS" :key="v" :value="v">{{ n }}</option>
   </select>
 </template>

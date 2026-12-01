@@ -1,4 +1,3 @@
-/* global process */
 import { expect } from '@playwright/test'
 
 export const E2E = {

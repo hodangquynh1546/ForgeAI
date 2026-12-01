@@ -20,6 +20,12 @@ export default defineConfig([
     },
   },
 
+  // file chạy bằng Node (cấu hình, script, Playwright): có `process`…
+  {
+    files: ['*.config.{js,mjs}', 'scripts/**/*.{js,mjs}', 'e2e/**/*.js'],
+    languageOptions: { globals: { ...globals.node } },
+  },
+
   js.configs.recommended,
   ...pluginVue.configs['flat/essential'],
   {

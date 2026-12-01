@@ -10,12 +10,13 @@ const p = computed(() => workhub.projects[props.projectId] || { linked: false, s
 
 onMounted(async () => {
   await fetchUserStatus()
-  if (workhub.bridge) await loadProject(props.projectId)
+  if (workhub.bridge || workhub.core) await loadProject(props.projectId)
 })
 
 const menuOpen = ref(false)
 
 const label = computed(() => {
+  if (workhub.core) return p.value.archived ? 'Dự án Công việc đã lưu trữ' : p.value.linked ? 'Đã kết nối Công việc' : 'Đang tạo dự án Công việc…'
   if (!workhub.bridge) return 'ForgeBridge chưa chạy'
   if (!workhub.linked) return 'Chưa liên kết WorkHub'
   if (p.value.paused) return 'Đã tạm dừng đồng bộ'
@@ -26,9 +27,11 @@ const label = computed(() => {
   if (!p.value.linked) return 'Chờ đặc tả hoàn tất'
   return 'Đã đồng bộ'
 })
-const tone = computed(() => (p.value.sync === 'error' || !workhub.bridge ? 'bad' : p.value.paused || p.value.archived ? 'idle' : p.value.sync === 'syncing' ? 'busy' : p.value.linked && workhub.linked ? 'ok' : 'idle'))
+// Chế độ Lõi: không có đồng bộ tay, liên kết dự án do Lõi tạo (sự kiện) nên chỉ còn ok/đang tạo/lưu trữ
+const tone = computed(() => workhub.core ? (p.value.archived ? 'idle' : p.value.linked ? 'ok' : 'busy') : (p.value.sync === 'error' || !workhub.bridge ? 'bad' : p.value.paused || p.value.archived ? 'idle' : p.value.sync === 'syncing' ? 'busy' : p.value.linked && workhub.linked ? 'ok' : 'idle'))
 
 async function open() {
+  if (workhub.core) { try { await openWorkhub() } catch (e) { toast.error(workhubErrorMessage(e)) } return }
   if (!workhub.linked) { workhub.dismissed = false; workhub.modalOpen = true; return }
   if (!p.value.workhub?.url) {
     try { await syncNow(props.projectId); toast.info('Đang tạo dự án trong WorkHub…') } catch (e) { toast.error(workhubErrorMessage(e)) }
@@ -77,7 +80,7 @@ async function resync() {
         <button type="button" role="menuitem" class="danger" @click="unlink">Huỷ liên kết tài khoản WorkHub</button>
       </div>
     </span>
-    <button type="button" class="open" :disabled="!workhub.bridge" @click="open">
+    <button type="button" class="open" :disabled="!workhub.bridge && !workhub.core" @click="open">
       {{ workhub.linked ? 'Công việc' : 'Liên kết WorkHub' }}
       <span class="material-symbols-outlined">{{ workhub.linked ? 'view_kanban' : 'north_east' }}</span>
     </button>

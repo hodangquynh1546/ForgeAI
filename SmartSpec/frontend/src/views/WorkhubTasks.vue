@@ -129,6 +129,7 @@ async function recreate(item) {
 
 async function refreshNow() {
   try {
+    if (workhub.core) { await Promise.all([load(), loadProject(projectId.value)]); return } // Lõi đọc thẳng module Công việc mỗi lần tải
     await axiosClient.post(`/api/workhub/projects/${projectId.value}/reconcile`)
     await syncNow(projectId.value).catch(() => undefined)
     await load()
@@ -198,11 +199,12 @@ onBeforeUnmount(() => {
           </div>
           <div class="summary-actions">
             <button class="ghost" type="button" @click="refreshNow"><span class="material-symbols-outlined">sync</span> Đối soát ngay</button>
-            <a v-if="projectState.workhub?.url" class="primary" :href="projectState.workhub.url" target="_blank" rel="noopener" @click.prevent="openWorkhub(projectState.workhub.url)">Mở Backlog <span class="material-symbols-outlined">view_list</span></a>
+            <router-link v-if="workhub.core && projectState.linked" class="primary" :to="`/project/${projectId}/work/backlog`">Mở Backlog <span class="material-symbols-outlined">view_list</span></router-link>
+            <a v-else-if="projectState.workhub?.url" class="primary" :href="projectState.workhub.url" target="_blank" rel="noopener" @click.prevent="openWorkhub(projectState.workhub.url)">Mở Backlog <span class="material-symbols-outlined">view_list</span></a>
           </div>
         </div>
         <div class="bar" role="progressbar" :aria-valuenow="donePercent" aria-valuemin="0" aria-valuemax="100"><i :style="{ width: donePercent + '%' }" /></div>
-        <p class="note">Giao việc, sprint và hạn chót được quản lý trong WorkHub; SmartSpec hiển thị lại và luôn cập nhật theo.</p>
+        <p class="note">Giao việc, sprint và hạn chót được quản lý trong {{ workhub.core ? 'mục Công việc' : 'WorkHub' }}; trang này hiển thị lại và luôn cập nhật theo.</p>
       </section>
 
       <section class="modules">
@@ -243,13 +245,14 @@ onBeforeUnmount(() => {
       <section v-if="waiting.length || deleted.length" class="side">
         <div v-if="waiting.length" class="card">
           <h2>Chờ đồng bộ ({{ waiting.length }})</h2>
-          <p class="muted small">Sẽ tự có task trong WorkHub sau lần đồng bộ kế tiếp.</p>
+          <p v-if="workhub.core" class="muted small">Chưa có task. Tạo task bằng Lập kế hoạch AI (mục Công việc → AI) hoặc gắn use case cho một task có sẵn.</p>
+          <p v-else class="muted small">Sẽ tự có task trong WorkHub sau lần đồng bộ kế tiếp.</p>
           <ul><li v-for="i in waiting" :key="i.key">{{ i.name }}</li></ul>
         </div>
         <div v-if="deleted.length" class="card">
           <h2>Task đã bị xoá ở WorkHub ({{ deleted.length }})</h2>
           <ul>
-            <li v-for="i in deleted" :key="i.key">{{ i.name }} <button class="ghost small" type="button" @click="recreate(i)">Tạo lại task</button></li>
+            <li v-for="i in deleted" :key="i.key">{{ i.name }} <button v-if="!workhub.core" class="ghost small" type="button" @click="recreate(i)">Tạo lại task</button></li>
           </ul>
         </div>
       </section>
