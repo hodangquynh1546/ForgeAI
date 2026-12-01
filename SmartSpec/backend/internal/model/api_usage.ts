@@ -4,7 +4,7 @@ const apiUsageSchema = new Schema({
     api_key_id: {
         type: Schema.Types.ObjectId,
         ref: 'api_keys',
-        required: true,
+        default: null, // null: lệnh gọi bị chặn trước khi chọn key (quota) hoặc chế độ giả lập
     },
     provider: {
         type: String,
@@ -25,6 +25,15 @@ const apiUsageSchema = new Schema({
         ref: 'projects',
         default: null,
     },
+    // Cổng AI: ai gọi, cho việc gì, qua nhóm nào, tốn bao nhiêu (USD theo bảng giá model)
+    group_id: { type: Schema.Types.ObjectId, ref: 'ai_resource_groups', default: null },
+    task_id: { type: String, default: null },
+    run_id: { type: String, default: null },
+    device_id: { type: String, default: null },
+    feature: { type: String, default: null },
+    cache_read_tokens: { type: Number, default: 0 },
+    cache_write_tokens: { type: Number, default: 0 },
+    cost_usd: { type: Number, default: 0 },
     // Thông tin request
     request_type: {
         type: String,
@@ -93,6 +102,10 @@ const apiUsageSchema = new Schema({
         { user_id: 1, created_at: -1 },
     ],
 });
+
+apiUsageSchema.index({ user_id: 1, created_at: -1 });
+apiUsageSchema.index({ group_id: 1, created_at: -1 });
+apiUsageSchema.index({ project_id: 1, created_at: -1 });
 
 type ApiUsageSchemaInferType = InferSchemaType<typeof apiUsageSchema>;
 export default model<ApiUsageSchemaInferType>('api_usages', apiUsageSchema);

@@ -16,6 +16,7 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
     "@faker-js/faker": "^9.5.0",
     "@google/genai": "^1.21.0",
     "@google/generative-ai": "^0.24.1",

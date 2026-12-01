@@ -3,6 +3,7 @@ import initAccessTokenRoute from "./features/access_token/adapter/route";
 import initAdminRoute from "./features/admin/adapter/route";
 import initWorkRoute from "./features/work/adapter/route";
 import initMcpRoute from "./features/mcp/adapter/route";
+import initAiGatewayRoute from "./features/ai_gateway/adapter/route";
 import initWorkhubRoute, { initWorkhubCallbackRoute } from "./features/workhub/adapter/route";
 import appLogger from "../../lib/logger";
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -236,7 +237,8 @@ const createHttpServer = (redisClient: any) => {
   app.use('/api/import', initImportRoute());
   app.use('/api/workhub', initWorkhubRoute());
   app.use('/api/work', initWorkRoute());
-  app.use('/mcp', initMcpRoute()); // Claude Code (MCP) đọc/ghi đặc tả — chuyển từ ForgeBridge về Lõi
+  app.use('/mcp', initMcpRoute());
+  app.use('/api/ai', initAiGatewayRoute()); // Cổng AI: nhóm tài nguyên, quota, báo cáo mức dùng // Claude Code (MCP) đọc/ghi đặc tả — chuyển từ ForgeBridge về Lõi
   app.use('/api/integrations/workhub', initWorkhubCallbackRoute());
   app.use('/api/input', initInputHandleRoute(inputHandleController));
   app.use('/api/usecaseManagement', initUsecaseRoute(usecaseController));
