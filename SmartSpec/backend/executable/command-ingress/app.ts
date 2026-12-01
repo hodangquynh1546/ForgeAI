@@ -8,6 +8,8 @@ import initAiPlanningRoute from "./features/ai_planning/adapter/route";
 import initDevicesRoute from "./features/devices/adapter/route";
 import initGithubRoute from "./features/github/adapter/route";
 import initAiRunsRoute from "./features/ai_runs/adapter/route";
+import initAiProxyRoute from "./features/ai_gateway/adapter/proxy.route";
+import initAgentRoute from "./features/agent/adapter/route";
 import initWorkhubRoute, { initWorkhubCallbackRoute } from "./features/workhub/adapter/route";
 import appLogger from "../../lib/logger";
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -243,11 +245,13 @@ const createHttpServer = (redisClient: any) => {
   app.use('/api/workhub', initWorkhubRoute());
   app.use('/api/work', initWorkRoute());
   app.use('/mcp', initMcpRoute()); // Claude Code (MCP) đọc/ghi đặc tả — chuyển từ ForgeBridge về Lõi
+  app.use('/api/ai/proxy', initAiProxyRoute()); // agent trên máy dev gọi Claude qua đây (token thiết bị)
   app.use('/api/ai/plan', initAiPlanningRoute()); // AI chia task, AI lập sprint
   app.use('/api/ai', initAiGatewayRoute()); // Cổng AI: nhóm tài nguyên, quota, báo cáo mức dùng
   app.use('/api/devices', initDevicesRoute()); // đăng nhập thiết bị (VS Code agent), token ngắn hạn
   app.use('/api/github', initGithubRoute()); // GitHub App: cài, chọn kho, webhook PR/CI
   app.use('/api/ai-runs', initAiRunsRoute()); // lượt chạy AI coding agent
+  app.use('/api/agent', initAgentRoute()); // thiết bị nhận việc, báo tiến độ/kết quả
   app.use('/api/integrations/workhub', initWorkhubCallbackRoute());
   app.use('/api/input', initInputHandleRoute(inputHandleController));
   app.use('/api/usecaseManagement', initUsecaseRoute(usecaseController));

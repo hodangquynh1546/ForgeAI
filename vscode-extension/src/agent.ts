@@ -18,6 +18,9 @@ export interface AgentRunOptions {
   abort?: AbortController;
   onLog?: (line: string) => void;
   onDenied?: (tool: string, reason: string) => void;
+  /** phiên Agent SDK để chạy tiếp (sau khi người dùng trả lời câu hỏi) */
+  resume?: string;
+  onSession?: (sessionId: string) => void;
 }
 
 export interface AgentRunResult {
@@ -59,6 +62,7 @@ export async function runAgent(o: AgentRunOptions): Promise<AgentRunResult> {
       maxTurns: o.maxTurns ?? 40,
       maxBudgetUsd: o.maxBudgetUsd ?? 3,
       abortController: o.abort,
+      resume: o.resume,
       env: agentEnv(process.env, o.gateway ?? null),
       permissionMode: "default",
       // không nạp cấu hình/hook Claude Code cá nhân của máy: hành vi agent giống nhau trên mọi máy
@@ -79,6 +83,7 @@ export async function runAgent(o: AgentRunOptions): Promise<AgentRunResult> {
   for await (const m of q) {
     if (m.type === "system" && (m as any).subtype === "init") {
       result.sessionId = (m as any).session_id ?? null;
+      if (result.sessionId) o.onSession?.(result.sessionId);
       log(`▶ phiên ${result.sessionId} · model ${(m as any).model ?? o.model ?? "?"}`);
     } else if (m.type === "assistant") {
       for (const block of (m as any).message?.content ?? []) {

@@ -34,6 +34,9 @@ const aiRunSchema = new Schema({
     type: { type: String, default: null },
     usecase_id: { type: String, default: null },
     spec_version: { type: String, default: null },
+    description: { type: String, default: "" },
+    acceptance_criteria: { type: String, default: "" },
+    subtasks: { type: [String], default: [] }, // tiêu đề việc con (ngữ cảnh cho agent)
   },
   requested_by: { type: Schema.Types.ObjectId, ref: "users", required: true, index: true },
   // người chạy (thiết bị của họ nhận việc); mặc định = người yêu cầu

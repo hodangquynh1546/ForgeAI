@@ -10,6 +10,7 @@ import mongoose from "mongoose";
 import env from "./utils/env";
 import { connectRedis } from "../../lib/redis";
 import { startCoreEvents } from "./features/core/events";
+import { startRunWatchdog } from "./features/agent/domain/service";
 
 async function start() {
   await mongoose.connect(env.MONGO_URI);
@@ -37,6 +38,7 @@ async function start() {
 
   initSocket(server);
   startCoreEvents(); // Lõi → Công việc (CORE_EVENTS_ENABLED)
+  startRunWatchdog(); // lượt chạy AI mất liên lạc với thiết bị → ERROR
 
   server.listen(env.PORT, () => {
     logger.info(`Server running on port http://localhost:${env.PORT}`);

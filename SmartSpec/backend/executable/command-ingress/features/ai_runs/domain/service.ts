@@ -56,7 +56,9 @@ export async function createRun(opts: {
   const attempt = (await AiRun.countDocuments({ project_id: opts.projectId, "task.work_issue_id": String(issue.id) })) + 1;
   const run = await AiRun.create({
     project_id: opts.projectId,
-    task: { work_issue_id: String(issue.id), key: issue.key ?? null, title: issue.title ?? "", type: issue.type ?? null, usecase_id: issue.spec?.usecaseId ?? null, spec_version: issue.spec?.specVersion ?? null },
+    task: { work_issue_id: String(issue.id), key: issue.key ?? null, title: issue.title ?? "", type: issue.type ?? null, usecase_id: issue.spec?.usecaseId ?? null, spec_version: issue.spec?.specVersion ?? null,
+      description: String(issue.description ?? "").slice(0, 20000), acceptance_criteria: String(issue.acceptanceCriteria ?? "").slice(0, 20000),
+      subtasks: (r.body?.children ?? []).map((c: any) => `${c.key ?? ""} ${c.title ?? ""}`.trim()).slice(0, 50) },
     requested_by: opts.userId, runner_id: opts.userId,
     instructions: String(opts.instructions ?? "").slice(0, 20000),
     parent_run_id: parent?._id ?? null, attempt,

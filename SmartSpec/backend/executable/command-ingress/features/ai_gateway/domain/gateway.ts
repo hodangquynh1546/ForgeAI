@@ -120,7 +120,7 @@ const activeTransport = (): Transport => transport ?? (process.env.AI_GATEWAY_FA
 // ---------------------------------------------------------------- gọi
 
 /** Lỗi do key (xác thực, quyền, hạn mức, quá tải, mạng) → thử key khác; lỗi do yêu cầu (400) → dừng. */
-function classify(e: any): "disable" | "next" | "fatal" {
+export function classify(e: any): "disable" | "next" | "fatal" {
   if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) return "disable";
   // 402: tài khoản của key hết credit; 408: quá thời gian — key khác có thể vẫn chạy
   if (e instanceof Anthropic.RateLimitError || e instanceof Anthropic.InternalServerError || e instanceof Anthropic.APIConnectionError
@@ -130,7 +130,7 @@ function classify(e: any): "disable" | "next" | "fatal" {
   return e?.retryable === false ? "fatal" : "next";
 }
 
-async function record(call: AiCall, a: { keyId: string | null; groupId: string | null; model: string; usage: TokenUsage; cost: number; status: "success" | "failed"; error?: string; ms: number; code?: number }) {
+export async function record(call: AiCall, a: { keyId: string | null; groupId: string | null; model: string; usage: TokenUsage; cost: number; status: "success" | "failed"; error?: string; ms: number; code?: number }) {
   try {
     await ApiUsage.create({
       api_key_id: a.keyId, provider: "claude", model_name: a.model, user_id: call.userId || null, project_id: call.projectId || null,
@@ -200,7 +200,7 @@ export async function complete(call: AiCall): Promise<AiResult> {
 
 /** Xoay vòng key trong nhóm để chia tải. */
 const counters = new Map<string, number>();
-function rotate(a: Allocation) {
+export function rotate(a: Allocation) {
   const id = a.groupId ?? "all";
   const n = counters.get(id) ?? 0;
   counters.set(id, n + 1);
