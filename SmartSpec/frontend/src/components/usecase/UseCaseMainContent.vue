@@ -54,7 +54,7 @@
         >
           <span v-if="isFindingConflicts" class="button-spinner-small"></span>
           <span v-else class="material-symbols-outlined">rule</span>
-          {{ isFindingConflicts ? 'Scanning...' : 'Quét trùng lặp' }}
+          {{ isFindingConflicts ? 'Đang quét…' : 'Quét trùng lặp' }}
         </button>
         <button class="btn-secondary" @click="showExportModal">
           <span class="material-symbols-outlined">download</span>
@@ -984,7 +984,7 @@
           <button class="btn-secondary" @click="closeDeleteModal">Huỷ</button>
           <button class="btn-danger" @click="confirmDelete" :disabled="deleting">
             <span v-if="deleting" class="button-spinner"></span>
-            {{ deleting ? 'Deleting...' : 'Xoá use case' }}
+            {{ deleting ? 'Đang xoá…' : 'Xoá use case' }}
           </button>
         </div>
       </div>
@@ -1045,7 +1045,7 @@
             "
           >
             <span v-if="loading" class="button-spinner"></span>
-            {{ loading ? 'Updating...' : 'Cập nhật vai trò' }}
+            {{ loading ? 'Đang cập nhật…' : 'Cập nhật vai trò' }}
           </button>
         </div>
       </div>
@@ -1074,7 +1074,7 @@
           <button class="btn-secondary" @click="showBulkPriorityModal = false">Huỷ</button>
           <button class="btn-primary" @click="bulkUpdatePriority" :disabled="loading">
             <span v-if="loading" class="button-spinner"></span>
-            {{ loading ? 'Updating...' : 'Cập nhật độ ưu tiên' }}
+            {{ loading ? 'Đang cập nhật…' : 'Cập nhật độ ưu tiên' }}
           </button>
         </div>
       </div>
@@ -1785,7 +1785,7 @@ export default {
         }
         this.closeUsecaseModal()
       } catch (error) {
-        this.toast.error(formatErrorForDisplay(error, 'Failed to save use case. Please try again.'))
+        this.toast.error(formatErrorForDisplay(error, 'Không lưu được use case. Vui lòng thử lại.'))
       } finally {
         this.submitting = false
       }
@@ -2107,8 +2107,8 @@ export default {
 
         if (successCount > 0) {
           this.toast.success(
-            `Updated role for ${successCount} use case(s)${
-              failCount > 0 ? `, ${failCount} failed` : ''
+            `Đã đổi vai trò cho ${successCount} use case${
+              failCount > 0 ? `, ${failCount} thất bại` : ''
             }`
           )
         } else {
@@ -2126,7 +2126,7 @@ export default {
         this.$emit('refresh')
       } catch (error) {
         console.error('Error bulk updating role:', error)
-        const errorMessage = formatErrorForDisplay(error, 'Failed to update use cases')
+        const errorMessage = formatErrorForDisplay(error, 'Không cập nhật được use case')
         this.toast.error(errorMessage)
       } finally {
         this.loading = false
@@ -2175,8 +2175,8 @@ export default {
 
         if (successCount > 0) {
           this.toast.success(
-            `Updated priority for ${successCount} use case(s)${
-              failCount > 0 ? `, ${failCount} failed` : ''
+            `Đã đổi độ ưu tiên cho ${successCount} use case${
+              failCount > 0 ? `, ${failCount} thất bại` : ''
             }`
           )
         } else {
@@ -2192,7 +2192,7 @@ export default {
         this.$emit('refresh')
       } catch (error) {
         console.error('Error bulk updating priority:', error)
-        const errorMessage = formatErrorForDisplay(error, 'Failed to update use cases')
+        const errorMessage = formatErrorForDisplay(error, 'Không cập nhật được use case')
         this.toast.error(errorMessage)
       } finally {
         this.loading = false
@@ -2231,7 +2231,7 @@ export default {
 
         if (successCount > 0) {
           this.toast.success(
-            `Deleted ${successCount} use case(s)${failCount > 0 ? `, ${failCount} failed` : ''}`
+            `Đã xoá ${successCount} use case${failCount > 0 ? `, ${failCount} thất bại` : ''}`
           )
         } else {
           this.toast.error(`Không xoá được ${total} use case`)
@@ -2244,7 +2244,7 @@ export default {
         this.$emit('refresh')
       } catch (error) {
         console.error('Error bulk deleting:', error)
-        const errorMessage = formatErrorForDisplay(error, 'Failed to delete use cases')
+        const errorMessage = formatErrorForDisplay(error, 'Không xoá được use case')
         this.toast.error(errorMessage)
       } finally {
         this.loading = false

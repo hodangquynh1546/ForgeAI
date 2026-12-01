@@ -265,7 +265,7 @@
               </button>
               <button type="submit" class="btn btn-primary" :disabled="isInviteLoading">
                 <span v-if="isInviteLoading" class="loading-spinner"></span>
-                {{ isInviteLoading ? 'Sending...' : 'Send' }}
+                {{ isInviteLoading ? 'Đang gửi…' : 'Send' }}
               </button>
             </div>
           </form>

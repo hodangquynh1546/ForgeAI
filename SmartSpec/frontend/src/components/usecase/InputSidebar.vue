@@ -85,7 +85,7 @@
             >
               <span v-if="isAddingInput" class="button-spinner-small"></span>
               <span v-else class="material-symbols-outlined">check</span>
-              {{ isAddingInput ? 'Adding...' : isVersionProcessing ? 'Đang xử lý...' : 'Thêm đầu vào' }}
+              {{ isAddingInput ? 'Đang thêm…' : isVersionProcessing ? 'Đang xử lý...' : 'Thêm đầu vào' }}
             </button>
             <div v-if="isVersionProcessing" class="processing-warning">
               <span class="material-symbols-outlined">info</span>
@@ -149,7 +149,7 @@
             >
               <span v-if="isProcessingIncremental" class="button-spinner-small"></span>
               <span v-else class="material-symbols-outlined">play_arrow</span>
-              {{ isProcessingIncremental ? 'Analyzing...' : 'Analyze' }}
+              {{ isProcessingIncremental ? 'Đang phân tích…' : 'Analyze' }}
             </button>
           </div>
         </div>
@@ -334,6 +334,7 @@
 </template>
 
 <script>
+import { socket } from '@/utils/socket'
 export default {
   name: 'InputSidebar',
   emits: ['add-input-click', 'delete-input', 'input-added', 'input-deleted', 'inputs-reloaded', 'start-incremental-analysis', 'retry-incremental'],

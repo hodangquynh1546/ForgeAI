@@ -1972,10 +1972,10 @@ export default {
         }
 
         emit('save', finalData)
-        toast.success(`Test case ${isEdit.value ? 'updated' : 'created'} successfully`)
+        toast.success(`Đã ${isEdit.value ? 'cập nhật' : 'tạo'} test case`)
       } catch (error) {
         console.error('Error saving test case:', error)
-        toast.error(`Failed to ${isEdit.value ? 'update' : 'create'} test case`)
+        toast.error(`Không ${isEdit.value ? 'cập nhật' : 'tạo'} được test case`)
       } finally {
         saving.value = false
       }

@@ -1,17 +1,18 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { wh } from './client'
 import { errorMessage } from './errors'
 import { useResource } from './useResource'
 import { onRealtime, startRealtime } from './realtime'
 import { timeAgo } from './chat/typing'
-import { smartspecProjectOf } from './projectMap'
+import { loadInbox, markAllRead, markRead, SOURCE_LABELS, targetOf } from './inbox'
+import { socket } from '@/utils/socket'
 import './work.css'
 
 /**
- * Thông báo của phân hệ Công việc (được giao việc, nhắc tên, họp, cảnh báo tiến độ) + cách nhận từng loại.
- * Trang cấp ứng dụng (không thuộc một dự án). Gộp với thông báo của Đặc tả là việc của sprint 6.
+ * Mọi thông báo của ứng dụng: Đặc tả (lời mời, thành viên dự án) + Công việc (được giao việc, nhắc tên, họp, cảnh báo
+ * tiến độ), lọc theo nguồn; kèm cách nhận từng loại thông báo Công việc. Chuông ở header: `components/NotificationBell.vue`.
  */
 const router = useRouter()
 const NOTIFICATION_LABELS = {
@@ -37,36 +38,39 @@ const NOTIFICATION_LABELS = {
 }
 
 const unreadOnly = ref(false)
+const source = ref('all')
 const size = ref(30)
-const { data, error, reload } = useResource(computed(() => `/api/notifications?size=${size.value}${unreadOnly.value ? '&unread=true' : ''}`))
+const data = ref(null)
+async function reload() {
+  data.value = await loadInbox({ size: size.value, unreadOnly: unreadOnly.value })
+}
+watch([unreadOnly, size], reload, { immediate: true })
+const items = computed(() => (data.value?.items ?? []).filter((n) => source.value === 'all' || n.source === source.value))
+const unreadOf = (src) => (src === 'all' ? data.value?.unread : data.value?.unreadBySource[src]) ?? 0
+
 const prefs = useResource('/api/notification-preferences')
 const prefsError = ref(null)
 let off = null
+const onSpec = () => setTimeout(reload, 600)
 onMounted(() => {
   startRealtime()
   off = onRealtime('notification', reload)
+  socket.on('notification', onSpec)
 })
-onBeforeUnmount(() => off?.())
+onBeforeUnmount(() => {
+  off?.()
+  socket.off('notification', onSpec)
+})
 
 const readAll = async () => {
-  await wh('/api/notifications/read-all', { method: 'POST' }).catch(() => {})
+  await markAllRead(data.value?.items ?? [])
   reload()
 }
 
-/**
- * Liên kết trong thông báo là đường dẫn của WorkHub (/issues/<id>, /projects/<idWorkHub>/…). Đổi sang trang trong
- * ứng dụng chung: cần id dự án SmartSpec tương ứng, tra qua liên kết ForgeBridge của các dự án của người dùng (một lần).
- */
 async function open(n) {
-  wh(`/api/notifications/${n.id}/read`, { method: 'POST' }).then(reload).catch(() => {})
-  if (!n.link) return
-  const ss = n.projectId ? await smartspecProjectOf(n.projectId) : null
-  if (!ss) return
-  const issue = /^\/issues\/([^/?#]+)/.exec(n.link)
-  const inProject = /^\/projects\/[^/]+(\/.*)?$/.exec(n.link)
-  if (issue) router.push(`/project/${ss}/work/issues/${issue[1]}`)
-  else if (inProject) router.push(`/project/${ss}/work${inProject[1] ?? ''}`)
-  else router.push(`/project/${ss}/work`)
+  markRead(n).then(reload).catch(() => {})
+  const to = await targetOf(n)
+  if (to) router.push(to)
 }
 
 async function changePref(type, inApp, email) {
@@ -84,48 +88,54 @@ const group = (alert) => (prefs.data.value ?? []).filter((p) => p.alert === aler
 <template>
   <div class="wk" style="padding: 20px var(--gutter); max-width: 1200px; margin: 0 auto">
     <div class="wk-between">
-      <h2 style="font-size: 20px">Thông báo công việc</h2>
+      <h2 style="font-size: 20px">Thông báo</h2>
       <router-link to="/dashboard" class="wk-muted wk-small">← Danh sách dự án</router-link>
     </div>
     <div class="wk-two">
       <section class="wk-col">
         <div class="wk-filters">
+          <span class="wk-segmented" role="group" aria-label="Nguồn">
+            <button v-for="s in ['all', 'spec', 'work']" :key="s" type="button" :class="{ on: source === s }" @click="source = s">
+              {{ s === 'all' ? 'Tất cả nguồn' : SOURCE_LABELS[s] }}{{ unreadOf(s) > 0 ? ` (${unreadOf(s)})` : '' }}
+            </button>
+          </span>
           <span class="wk-segmented" role="group" aria-label="Lọc">
             <button type="button" :class="{ on: !unreadOnly }" @click="unreadOnly = false">Tất cả</button>
-            <button type="button" :class="{ on: unreadOnly }" @click="unreadOnly = true">Chưa đọc{{ data && data.unread > 0 ? ` (${data.unread})` : '' }}</button>
+            <button type="button" :class="{ on: unreadOnly }" @click="unreadOnly = true">Chưa đọc</button>
           </span>
           <button v-if="data && data.unread > 0" type="button" class="wk-btn wk-btn-secondary wk-btn-small" @click="readAll">Đánh dấu đã đọc tất cả</button>
         </div>
-        <p v-if="error" class="wk-error-line">{{ error }}</p>
-        <p v-if="!data && !error" class="wk-muted">Đang tải…</p>
-        <section v-if="data?.items.length === 0" class="wk-card wk-stack">
+        <p v-for="(msg, src) in data?.errors ?? {}" :key="src" class="wk-error-line">{{ msg }}</p>
+        <p v-if="!data" class="wk-muted">Đang tải…</p>
+        <section v-else-if="items.length === 0" class="wk-card wk-stack">
           <h2>{{ unreadOnly ? 'Bạn đã đọc hết' : 'Chưa có thông báo nào' }}</h2>
-          <p class="wk-muted wk-prewrap">Thông báo xuất hiện khi bạn được giao việc, được nhắc đến, có cuộc họp sắp tới hoặc cảnh báo tiến độ.</p>
+          <p class="wk-muted wk-prewrap">Thông báo xuất hiện khi bạn được mời vào dự án, được giao việc, được nhắc đến, có cuộc họp sắp tới hoặc cảnh báo tiến độ.</p>
         </section>
         <button
-          v-for="n in data?.items ?? []"
-          :key="n.id"
+          v-for="n in items"
+          :key="n.key"
           type="button"
           class="wk-card wk-stack"
-          :style="{ textAlign: 'left', cursor: n.link ? 'pointer' : 'default', gap: '3px', borderLeft: n.read ? '' : '3px solid var(--ink)', font: 'inherit', color: 'var(--text)' }"
+          :style="{ textAlign: 'left', cursor: 'pointer', gap: '3px', borderLeft: n.read ? '' : '3px solid var(--ink)', font: 'inherit', color: 'var(--text)' }"
           @click="open(n)"
         >
           <span class="wk-row">
             <strong>{{ n.title }}</strong>
+            <span class="wk-badge">{{ SOURCE_LABELS[n.source] }}</span>
             <span v-if="n.alert" class="wk-badge">Cảnh báo</span>
             <span v-if="!n.read" class="wk-badge">Mới</span>
           </span>
           <span v-if="n.body" class="wk-muted">{{ n.body }}</span>
           <span class="wk-muted wk-small">{{ timeAgo(n.createdAt) }}</span>
         </button>
-        <div v-if="data && data.total > data.items.length">
-          <button type="button" class="wk-btn wk-btn-secondary" @click="size += 30">Xem thêm ({{ data.items.length }}/{{ data.total }})</button>
+        <div v-if="data && source !== 'spec' && data.workTotal > data.workShown">
+          <button type="button" class="wk-btn wk-btn-secondary" @click="size += 30">Xem thêm thông báo Công việc ({{ data.workShown }}/{{ data.workTotal }})</button>
         </div>
       </section>
 
       <section class="wk-card wk-stack">
         <h2>Cách nhận thông báo</h2>
-        <p class="wk-muted wk-small">Chọn từng loại có hiện trong ứng dụng, gửi email, cả hai hoặc không nhận.</p>
+        <p class="wk-muted wk-small">Thông báo Công việc: chọn từng loại có hiện trong ứng dụng, gửi email, cả hai hoặc không nhận. Thông báo Đặc tả (lời mời, thành viên dự án) luôn hiện trong ứng dụng.</p>
         <p v-if="prefs.error.value || prefsError" class="wk-error-line">{{ prefs.error.value || prefsError }}</p>
         <div v-for="alert in [false, true]" :key="String(alert)" class="wk-stack" style="gap: 4px">
           <h3>{{ alert ? 'Cảnh báo tiến độ' : 'Hoạt động' }}</h3>

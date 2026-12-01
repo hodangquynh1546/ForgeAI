@@ -150,8 +150,8 @@
             <p>
               {{
                 searchQuery
-                  ? 'No sent invitations found matching your search'
-                  : 'No sent invitations'
+                  ? 'Không có lời mời đã gửi nào khớp tìm kiếm'
+                  : 'Chưa gửi lời mời nào'
               }}
             </p>
             <button v-if="searchQuery" class="btn btn-secondary" @click="clearSearch">

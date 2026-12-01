@@ -169,6 +169,7 @@
           </div>
         </button>
 
+        <NotificationBell />
         <AccountMenu />
       </div>
     </div>
@@ -185,10 +186,11 @@ import {
 import { rollbackVersion, setCurrentVersion } from '@/api/version'
 import WorkhubChip from '@/components/workhub/WorkhubChip.vue'
 import AccountMenu from '@/components/AccountMenu.vue'
+import NotificationBell from '@/components/NotificationBell.vue'
 export default {
   name: 'ProjectHeaderModern',
   components: {
-    AccountMenu, WorkhubChip },
+    AccountMenu, NotificationBell, WorkhubChip },
   props: {
     project: {
       type: Object,

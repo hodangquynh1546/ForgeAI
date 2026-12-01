@@ -138,7 +138,7 @@
           <button class="btn-primary export-action" @click="handleExport" :disabled="loading">
             <span class="material-symbols-outlined" v-if="!loading">download</span>
             <span class="spinner-small" v-else></span>
-            {{ loading ? 'Exporting...' : 'Xuất test case' }}
+            {{ loading ? 'Đang xuất…' : 'Xuất test case' }}
           </button>
         </div>
       </div>

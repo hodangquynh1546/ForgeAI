@@ -1,5 +1,8 @@
 const vscode = require('vscode');
-const { STATUS_LABEL, branchName, specMarkdown, keysIn } = require('./lib');
+const fs = require('fs');
+const path = require('path');
+const { execFile } = require('child_process');
+const { STATUS_LABEL, branchName, specMarkdown, keysIn, taskBrief, aiPrompt, shellQuote, submitComment } = require('./lib');
 
 const TOKEN_KEY = 'forge.workhubToken';
 let secrets;
@@ -25,6 +28,38 @@ async function ide(method, path, body) {
     headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
+}
+
+
+function repoRoot() {
+  const f = vscode.workspace.workspaceFolders && vscode.workspace.workspaceFolders[0];
+  if (!f) throw new Error('Hãy mở thư mục repo của dự án trong VS Code trước');
+  return f.uri.fsPath;
+}
+
+/** Chạy git trong repo, trả stdout (đã trim). */
+function git(args, cwd = repoRoot()) {
+  return new Promise((resolve, reject) => execFile('git', args, { cwd, maxBuffer: 4 * 1024 * 1024 }, (err, out, errOut) =>
+    err ? reject(new Error((errOut || err.message).trim())) : resolve(String(out).trim())));
+}
+
+/** Không để thư mục .forge/ (brief cho AI) lọt vào commit: thêm vào .git/info/exclude của repo. */
+function excludeForgeDir(root) {
+  const file = path.join(root, '.git', 'info', 'exclude');
+  try {
+    const cur = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
+    if (!/^\.forge\/$/m.test(cur)) fs.appendFileSync(file, (cur && !cur.endsWith('\n') ? '\n' : '') + '.forge/\n');
+  } catch { /* không phải repo git: bỏ qua */ }
+}
+
+/** Sang branch của task: tạo mới nếu chưa có, nếu đang ở branch có mã task thì giữ nguyên. */
+async function ensureTaskBranch(detail) {
+  const current = await git(['rev-parse', '--abbrev-ref', 'HEAD']).catch(() => '');
+  if (keysIn(current).includes(detail.key)) return current;
+  const name = branchName(detail);
+  const exists = await git(['rev-parse', '--verify', '--quiet', 'refs/heads/' + name]).then(() => true, () => false);
+  await git(exists ? ['checkout', name] : ['checkout', '-b', name]);
+  return name;
 }
 
 class TaskProvider {
@@ -137,6 +172,59 @@ function activate(context) {
     if (detail.status === 'TO_DO') await ide('PUT', `/issues/${encodeURIComponent(t.key)}/status`, { status: 'IN_PROGRESS' });
     provider.refresh();
     updateStatus();
+  });
+
+  reg('forge.aiTask', async (arg) => {
+    const t = await pickTask(arg);
+    if (!t) return;
+    const root = repoRoot();
+    const key = encodeURIComponent(t.key);
+    const [detail, design] = await vscode.window.withProgress(
+      { location: vscode.ProgressLocation.Notification, title: `Forge: chuẩn bị ${t.key} cho AI…` },
+      () => Promise.all([ide('GET', '/issues/' + key), ide('GET', '/issues/' + key + '/design').catch(() => ({ documents: [] }))]),
+    );
+    if (detail.specRemoved) {
+      const go = await vscode.window.showWarningMessage(`${t.key}: use case đã bị xoá khỏi đặc tả. Vẫn giao cho AI?`, { modal: true }, 'Vẫn giao');
+      if (go !== 'Vẫn giao') return;
+    }
+    const branch = await ensureTaskBranch(detail);
+    excludeForgeDir(root);
+    const rel = path.posix.join('.forge', 'tasks', `${detail.key}.md`);
+    fs.mkdirSync(path.join(root, '.forge', 'tasks'), { recursive: true });
+    fs.writeFileSync(path.join(root, rel), taskBrief(detail, design.documents || [], branch, Number(cfg().get('aiDesignMaxChars')) || 12000));
+    if (detail.status === 'TO_DO') await ide('PUT', `/issues/${key}/status`, { status: 'IN_PROGRESS' });
+    await ide('POST', `/issues/${key}/comments`, { body: `Đã giao cho AI (Claude Code) trên máy người làm, branch \`${branch}\`.` }).catch(() => {});
+
+    const term = vscode.window.createTerminal({ name: `Forge AI · ${detail.key}`, cwd: root });
+    term.show();
+    term.sendText(`${cfg().get('aiCommand') || 'claude'} ${shellQuote(aiPrompt(detail, rel))}`);
+    vscode.window.showInformationMessage(`Forge: Claude Code đang làm ${detail.key} trên branch ${branch}. Xong thì chạy "Forge: Nộp kết quả".`, 'Xem brief')
+      .then((c) => { if (c) vscode.window.showTextDocument(vscode.Uri.file(path.join(root, rel)), { preview: true }); });
+    provider.refresh();
+    updateStatus();
+  });
+
+  reg('forge.submitTask', async (arg) => {
+    const t = arg && arg.key ? arg : await pickTask();
+    if (!t) return;
+    const branch = await git(['rev-parse', '--abbrev-ref', 'HEAD']);
+    if (!keysIn(branch).includes(t.key)) throw new Error(`Branch hiện tại (${branch}) không phải branch của ${t.key}`);
+    if (await git(['status', '--porcelain', '--untracked-files=no'])) {
+      throw new Error('Còn thay đổi chưa commit. Hãy commit (hoặc bỏ) trước khi nộp.');
+    }
+    const base = String(cfg().get('baseBranch') || 'main');
+    const range = await git(['rev-parse', '--verify', '--quiet', base]).then(() => `${base}..HEAD`, () => 'HEAD~20..HEAD');
+    const commits = (await git(['log', '--format=%h %s', range]).catch(() => '')).split('\n').filter(Boolean);
+    if (!commits.length) throw new Error(`Branch ${branch} chưa có commit nào so với ${base}`);
+    const note = await vscode.window.showInputBox({ prompt: `Ghi chú khi nộp ${t.key} (không bắt buộc): cách kiểm thử, việc còn lại…` });
+    if (note === undefined) return;
+    await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Forge: đẩy ${branch}…` },
+      () => git(['push', '-u', 'origin', branch]));
+    const key = encodeURIComponent(t.key);
+    await ide('POST', `/issues/${key}/comments`, { body: submitComment(branch, commits, note) });
+    await ide('PUT', `/issues/${key}/status`, { status: 'CODE_REVIEW' });
+    vscode.window.showInformationMessage(`Forge: đã nộp ${t.key} (${commits.length} commit), task chuyển sang Review. Hãy mở pull request cho branch ${branch}.`);
+    provider.refresh();
   });
 
   reg('forge.openInWorkHub', async (arg) => {

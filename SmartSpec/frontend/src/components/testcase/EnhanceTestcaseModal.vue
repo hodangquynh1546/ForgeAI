@@ -183,7 +183,7 @@
                 :disabled="generating"
               >
                 <span v-if="generating" class="spinner small"></span>
-                {{ generating ? 'Generating...' : 'Sinh test case nâng cấp' }}
+                {{ generating ? 'Đang sinh…' : 'Sinh test case nâng cấp' }}
               </button>
             </div>
           </div>

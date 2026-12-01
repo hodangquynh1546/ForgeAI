@@ -2796,7 +2796,7 @@ export default {
                 
                 // Cập nhật diagram với đầy đủ data - không giữ preview image để force regenerate
                 // Sử dụng Vue.set hoặc spread operator để đảm bảo reactivity
-                this.$set(this.activityDiagrams, index, {
+                this.activityDiagrams[index] = ({
                   ...processedDiagram,
                   // Không giữ preview image cũ - sẽ regenerate với data mới
                 })

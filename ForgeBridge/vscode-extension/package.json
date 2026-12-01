@@ -1,8 +1,8 @@
 {
   "name": "forge-vscode",
   "displayName": "Forge: SmartSpec + WorkHub",
-  "description": "Task của bạn từ WorkHub cùng đặc tả SmartSpec gốc, ngay trong VS Code.",
-  "version": "0.1.0",
+  "description": "Task của bạn từ ForgeAI cùng đặc tả SmartSpec gốc, ngay trong VS Code; giao task cho Claude Code và nộp kết quả.",
+  "version": "0.2.0",
   "publisher": "forgeai",
   "engines": {
     "vscode": "^1.85.0"
@@ -75,6 +75,16 @@
       {
         "command": "forge.openDesign",
         "title": "Forge: Xem thiết kế (sơ đồ, CSDL, SRS)"
+      },
+      {
+        "command": "forge.aiTask",
+        "title": "Forge: Giao cho AI (Claude Code)",
+        "icon": "$(sparkle)"
+      },
+      {
+        "command": "forge.submitTask",
+        "title": "Forge: Nộp kết quả (push + chuyển Review)",
+        "icon": "$(cloud-upload)"
       }
     ],
     "menus": {
@@ -86,6 +96,11 @@
         }
       ],
       "view/item/context": [
+        {
+          "command": "forge.aiTask",
+          "when": "view == forge.tasks && viewItem == task",
+          "group": "inline"
+        },
         {
           "command": "forge.openDesign",
           "when": "view == forge.tasks && viewItem == task",
@@ -107,6 +122,10 @@
         {
           "command": "forge.comment",
           "when": "view == forge.tasks && viewItem == task"
+        },
+        {
+          "command": "forge.submitTask",
+          "when": "view == forge.tasks && viewItem == task"
         }
       ]
     },
@@ -127,6 +146,21 @@
           "type": "number",
           "default": 30,
           "description": "Tự làm mới danh sách task sau mỗi N giây (0 = tắt)"
+        },
+        "forge.aiCommand": {
+          "type": "string",
+          "default": "claude",
+          "description": "Lệnh mở AI trên máy (mặc định Claude Code CLI). Đề bài được truyền làm tham số đầu tiên."
+        },
+        "forge.baseBranch": {
+          "type": "string",
+          "default": "main",
+          "description": "Branch gốc để liệt kê commit khi nộp kết quả"
+        },
+        "forge.aiDesignMaxChars": {
+          "type": "number",
+          "default": 12000,
+          "description": "Giới hạn ký tự mỗi tài liệu thiết kế đưa vào brief cho AI"
         }
       }
     }

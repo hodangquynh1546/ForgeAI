@@ -13,6 +13,7 @@ export default function initStatsRoute(controller: StatsController): Router {
   router.get('/settings', requireAuthorizedUser, requireRole('ADMIN'), controller.getSettings.bind(controller));
   router.put('/settings', requireAuthorizedUser, requireRole('ADMIN'), controller.updateSettings.bind(controller));
   router.get('/usage/filtered', requireAuthorizedUser, requireRole('ADMIN'), controller.filteredUsage.bind(controller));
+  router.get('/usage/breakdown', requireAuthorizedUser, requireRole('ADMIN'), controller.usageBreakdown.bind(controller));
   router.get('/usage/charts', requireAuthorizedUser, requireRole('ADMIN'), controller.chartData.bind(controller));
   router.get('/users/analytics', requireAuthorizedUser, requireRole('ADMIN'), controller.userAnalytics.bind(controller));
   return router;

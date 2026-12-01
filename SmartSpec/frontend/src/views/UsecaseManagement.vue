@@ -95,6 +95,7 @@
 </template>
 
 <script>
+import { formatErrorForDisplay } from '@/utils/errorMessages'
 import {
   getProjectDetail,
   retryProjectAnalysis,
@@ -1137,8 +1138,7 @@ export default {
           console.error('🔍 BE Error details:', error.response.data)
         }
 
-        const { formatErrorForDisplay } = require('@/utils/errorMessages')
-        const errorMessage = formatErrorForDisplay(error, 'Failed to create use case. Please try again.')
+        const errorMessage = formatErrorForDisplay(error, 'Không tạo được use case. Vui lòng thử lại.')
         this.toast.error(errorMessage)
       } finally {
         this.isManagingUsecase = false
@@ -1543,8 +1543,7 @@ export default {
         this.selectedResolutions = restoredResolutions
       } catch (error) {
         console.error('Error skipping conflict:', error)
-        const { formatErrorForDisplay } = require('@/utils/errorMessages')
-        this.toast.error(formatErrorForDisplay(error, 'Failed to skip conflict. Please try again.'))
+        this.toast.error(formatErrorForDisplay(error, 'Không bỏ qua được xung đột. Vui lòng thử lại.'))
       } finally {
         this.isSkippingConflict = false
       }
@@ -1825,13 +1824,6 @@ export default {
       }
     },
 
-    stopPolling() {
-      this.cleanupPolling()
-      this.isRetrying = false
-      this.isProcessingIncremental = false
-      this.currentPollingVersionId = null
-    },
-
     async handleProcessingSuccess(mode) {
       this.stopPolling()
       this.isProcessingFailed = false // Reset failed state
@@ -2016,7 +2008,6 @@ export default {
               this.inputs[index]._isError = true
             }
           })
-          const { formatErrorForDisplay } = require('@/utils/errorMessages')
           this.toast.error(formatErrorForDisplay({ response: { data: response.data } }, 'Failed to add input. Please try again.'))
           
           // Xóa inputs lỗi sau 5 giây
@@ -2051,7 +2042,6 @@ export default {
         
         // Sử dụng formatErrorForDisplay nếu có
         try {
-          const { formatErrorForDisplay } = require('@/utils/errorMessages')
           errorMessage = formatErrorForDisplay(error, errorMessage)
         } catch (e) {
           // Nếu không load được formatErrorForDisplay, dùng message đã xử lý
@@ -2108,7 +2098,6 @@ export default {
           this.toast.success('Đã xoá đầu vào!')
           await this.fetchProjectData(this.project._id)
         } else {
-          const { formatErrorForDisplay } = require('@/utils/errorMessages')
           this.toast.error(formatErrorForDisplay({ response: { data: response.data } }, 'Failed to delete input. Please try again.'))
         }
       } catch (err) {
@@ -2334,8 +2323,7 @@ export default {
         console.error('Error retrying incremental analysis:', error)
         this.isProcessingFailed = true
         this.isProcessingIncremental = false
-        const { formatErrorForDisplay } = require('@/utils/errorMessages')
-        this.toast.error(formatErrorForDisplay(error, 'Failed to retry incremental analysis. Please try again.'))
+        this.toast.error(formatErrorForDisplay(error, 'Không chạy lại được phân tích bổ sung. Vui lòng thử lại.'))
       }
     },
     // Handle remove highlight when user hovers

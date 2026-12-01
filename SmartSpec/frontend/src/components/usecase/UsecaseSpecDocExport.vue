@@ -129,7 +129,7 @@
           <span class="material-symbols-outlined" v-else>
             {{ selectedFormat === 'pdf' ? 'picture_as_pdf' : 'description' }}
           </span>
-          {{ exporting ? 'Exporting...' : `Export as ${selectedFormat.toUpperCase()}` }}
+          {{ exporting ? 'Đang xuất…' : `Export as ${selectedFormat.toUpperCase()}` }}
         </button>
       </div>
     </div>
