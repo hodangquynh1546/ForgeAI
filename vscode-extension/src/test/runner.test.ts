@@ -22,7 +22,8 @@ const ctx = (over: Partial<RunContext> = {}): RunContext => ({
 });
 
 test("prompt carries task, criteria, spec, instructions, review and answers", () => {
-  const p = buildPrompt(ctx({ review: [{ author: "lan", body: "Thiếu test khoá tài khoản", url: null }], answers: ["Khoá sau 5 lần"] }));
+  const p = buildPrompt(ctx({ review: [{ author: "lan", body: "Thiếu test khoá tài khoản", url: null }], answers: ["Khoá sau 5 lần"], testcases: [{ code: "TC-3F2A9C", title: "Sai mật khẩu bị từ chối" }] }));
+  assert.ok(p.includes("- TC-3F2A9C: Sai mật khẩu bị từ chối"));
   for (const s of ["# Task WP-12: Đăng nhập", "Given … When … Then …", "- WP-13 API", "phiên bản 2.0", "Bước 1: Người dùng", "Dùng bcrypt", "lan: Thiếu test khoá tài khoản", "Khoá sau 5 lần", "`ai/WP-12-dang-nhap`"]) {
     assert.ok(p.includes(s), s);
   }

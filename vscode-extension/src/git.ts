@@ -6,9 +6,10 @@ import * as path from "path";
  * Git cho lượt chạy: agent làm trong một **worktree riêng** (không đụng thư mục làm việc của lập trình viên), tạo từ
  * `origin/<nhánh gốc>` hoặc từ nhánh của lượt trước (chạy tiếp từ review).
  */
+/** Không bao giờ để git hỏi mật khẩu/tài khoản (treo lượt chạy): thiếu quyền thì lỗi ngay. */
 export function git(cwd: string, args: string[], timeoutMs = 120_000): Promise<string> {
   return new Promise((resolve, reject) => {
-    execFile("git", args, { cwd, timeout: timeoutMs, maxBuffer: 20 * 1024 * 1024, windowsHide: true }, (err, stdout, stderr) => {
+    execFile("git", args, { cwd, timeout: timeoutMs, maxBuffer: 20 * 1024 * 1024, windowsHide: true, env: { ...process.env, GIT_TERMINAL_PROMPT: "0", GCM_INTERACTIVE: "never" } }, (err, stdout, stderr) => {
       if (err) reject(new Error(`git ${args[0]}: ${(stderr || err.message).trim()}`));
       else resolve(stdout.trim());
     });

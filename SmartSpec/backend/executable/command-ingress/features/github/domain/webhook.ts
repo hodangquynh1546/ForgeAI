@@ -105,6 +105,13 @@ async function installationEvent(event: string, p: any): Promise<void> {
   }
 }
 
+type WorkflowHandler = (payload: any) => Promise<void>;
+let workflowHandler: WorkflowHandler | null = null;
+/** Sprint 13: mọi workflow_run hoàn tất của kho đã liên kết (mọi nhánh, không chỉ nhánh của agent) → đọc báo cáo test. */
+export function onWorkflowCompleted(fn: WorkflowHandler): void {
+  workflowHandler = fn;
+}
+
 /** Trả `true` khi đã xử lý, `false` khi là delivery trùng. */
 export async function handleWebhook(event: string, deliveryId: string, payload: any): Promise<{ duplicate: boolean; runs: number }> {
   if (deliveryId) {
@@ -118,5 +125,10 @@ export async function handleWebhook(event: string, deliveryId: string, payload: 
     return { duplicate: false, runs: 0 };
   }
   const patch = runPatchFromEvent(event, payload);
-  return { duplicate: false, runs: patch ? await applyPatch(patch, payload) : 0 };
+  const runs = patch ? await applyPatch(patch, payload) : 0;
+  if (event === "workflow_run" && payload?.action === "completed" && workflowHandler) {
+    // tải artifact có thể lâu: không giữ webhook (GitHub chờ tối đa 10 giây)
+    void workflowHandler(payload).catch((e) => logger.warn(`[github] workflow report: ${e.message}`));
+  }
+  return { duplicate: false, runs };
 }

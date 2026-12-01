@@ -28,6 +28,9 @@ export function buildPrompt(ctx: RunContext): string {
     section("Tiêu chí chấp nhận", t.acceptance_criteria),
     section("Việc con", t.subtasks?.length ? t.subtasks.map((s) => `- ${s}`).join("\n") : ""),
     ctx.usecase ? section(`Đặc tả use case "${ctx.usecase.name}" (phiên bản ${ctx.usecase.version ?? "?"})`, ctx.usecase.text) : "",
+    ctx.testcases?.length
+      ? section("Test case trong đặc tả (viết test tự động cho các test case này; ĐẶT MÃ vào tên test, ví dụ it(\"TC-3F2A9C …\"), để CI nối kết quả về đặc tả)", ctx.testcases.map((t) => `- ${t.code}: ${t.title}`).join("\n"))
+      : "",
     section("Yêu cầu thêm của người giao", ctx.run.instructions),
     ctx.review.length
       ? section(`Góp ý review trên PR${ctx.run.pr?.number ? ` #${ctx.run.pr.number}` : ""} (sửa theo các góp ý này, trên cùng nhánh)`, ctx.review.map((r) => `- ${r.author}: ${r.body}`).join("\n"))

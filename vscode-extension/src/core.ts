@@ -10,6 +10,8 @@ export interface RunContext {
   };
   usecase: { name: string; version: string | null; text: string } | null;
   review: Array<{ author: string; body: string; url: string | null }>;
+  /** test case của use case, mã TC-XXXXXX để đặt vào tên test (sprint 13) */
+  testcases?: Array<{ code: string; title: string }>;
   answers: string[];
   limits: { maxTurns: number; timeoutMin: number; maxBudgetUsd: number; testTimeoutMin: number };
   resumeSessionId: string | null;

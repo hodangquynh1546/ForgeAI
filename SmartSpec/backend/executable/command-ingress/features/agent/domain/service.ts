@@ -3,6 +3,7 @@ import AiRun from "../../../../../internal/model/ai_run";
 import Usecase from "../../../../../internal/model/usecase";
 import logger from "../../../../../lib/logger";
 import { addEvent, RunError, transition, view } from "../../ai_runs/domain/service";
+import { testcasesWithCodes } from "../../ci/domain/service";
 import { latestSpecVersion, lineageOf, usecaseLines } from "../../work/domain/requirements";
 
 /**
@@ -54,11 +55,21 @@ export async function context(run: any) {
       .filter((e: any) => e.type === "review" && e.data?.body && /yêu cầu sửa/.test(e.message))
       .map((e: any) => ({ author: e.message.split(":")[0], body: e.data.body, url: e.data.url ?? null }));
   }
+  // test case của use case kèm mã TC-XXXXXX: agent đặt mã vào tên test để CI nối kết quả về đặc tả (sprint 13)
+  let testcases: Array<{ code: string; title: string }> = [];
+  if (run.task?.usecase_id) {
+    // test case trỏ tới use case bằng _id của phiên bản nào đó hoặc bằng lineage: gom mọi _id cùng lineage
+    const lineage = String(run.task.usecase_id);
+    const same: any[] = await Usecase.find({ project_id: run.project_id, $or: [{ lineage_id: lineage }, ...(/^[a-f0-9]{24}$/i.test(lineage) ? [{ _id: lineage }] : [])] }).select("_id").lean();
+    const ids = new Set([lineage, ...same.map((u) => String(u._id))]);
+    testcases = (await testcasesWithCodes(String(run.project_id)).catch(() => [])).filter((t) => t.usecaseIds.some((x) => ids.has(x))).slice(0, 50);
+  }
   const answers = (run.events ?? []).filter((e: any) => e.type === "answer").map((e: any) => e.message);
   return {
     run: view(run),
     usecase,
     review,
+    testcases: testcases.map((t) => ({ code: t.code, title: t.title })),
     answers,
     limits: { ...RUN_LIMITS, maxBudgetUsd: run.budget_usd ?? RUN_LIMITS.maxBudgetUsd },
     resumeSessionId: run.session_id ?? null,

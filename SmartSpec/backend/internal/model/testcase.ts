@@ -199,7 +199,8 @@ const testcaseSchema = new Schema({
         last_run_duration: { type: Number },
         last_run_status: { type: String, enum: ["passed", "failed", "error", "skipped"], default: "skipped" },
         ci_pipeline_id: { type: String },
-        ci_job_url: { type: String }
+        ci_job_url: { type: String },
+        last_run_at: { type: Date } // lần CI gần nhất báo kết quả cho test case này (khớp mã TC-XXXXXX)
     },
 
     // === PHÂN TÍCH MỞ RỘNG (ANALYTICS / AI FEEDBACK) ===

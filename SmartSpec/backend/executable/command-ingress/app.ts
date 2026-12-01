@@ -10,6 +10,7 @@ import initGithubRoute from "./features/github/adapter/route";
 import initAiRunsRoute from "./features/ai_runs/adapter/route";
 import initAiProxyRoute from "./features/ai_gateway/adapter/proxy.route";
 import initAgentRoute from "./features/agent/adapter/route";
+import initCiRoute from "./features/ci/adapter/route";
 import initWorkhubRoute, { initWorkhubCallbackRoute } from "./features/workhub/adapter/route";
 import appLogger from "../../lib/logger";
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -252,6 +253,7 @@ const createHttpServer = (redisClient: any) => {
   app.use('/api/github', initGithubRoute()); // GitHub App: cài, chọn kho, webhook PR/CI
   app.use('/api/ai-runs', initAiRunsRoute()); // lượt chạy AI coding agent
   app.use('/api/agent', initAgentRoute()); // thiết bị nhận việc, báo tiến độ/kết quả
+  app.use('/api/ci', initCiRoute()); // báo cáo test CI, mã test case, độ phủ use case
   app.use('/api/integrations/workhub', initWorkhubCallbackRoute());
   app.use('/api/input', initInputHandleRoute(inputHandleController));
   app.use('/api/usecaseManagement', initUsecaseRoute(usecaseController));
