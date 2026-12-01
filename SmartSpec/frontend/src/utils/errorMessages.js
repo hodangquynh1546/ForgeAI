@@ -203,7 +203,7 @@ export function getApiKeyErrorMessage(errorCode) {
  * @param {string} defaultMessage - Default message if error cannot be extracted
  * @returns {string} - Formatted error message
  */
-export function formatErrorForDisplay(error, defaultMessage = 'An error occurred') {
+export function formatErrorForDisplay(error, defaultMessage = 'Đã có lỗi xảy ra') {
   if (!error) {
     return defaultMessage
   }

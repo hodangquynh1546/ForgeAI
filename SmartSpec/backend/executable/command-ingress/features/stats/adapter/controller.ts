@@ -171,6 +171,25 @@ export class StatsController {
         }
     }
 
+    // Lượng dùng AI theo người dùng / dự án / model
+    async usageBreakdown(req: Request, res: Response, next: NextFunction) {
+        try {
+            const { by, dateFrom, dateTo, limit } = req.query;
+            if (!['user', 'project', 'model'].includes(String(by))) {
+                return res.status(400).json({ error: 'Invalid by. Must be user, project or model' });
+            }
+            const data = await this.statsService.fetchUsageBreakdown({
+                by: by as 'user' | 'project' | 'model',
+                dateFrom: dateFrom as string,
+                dateTo: dateTo as string,
+                limit: Number(limit) || undefined,
+            });
+            res.json(data);
+        } catch (err) {
+            next(err);
+        }
+    }
+
     // Lấy dữ liệu cho biểu đồ
     async chartData(req: Request, res: Response, next: NextFunction) {
         try {

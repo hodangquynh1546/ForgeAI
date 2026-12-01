@@ -37,13 +37,13 @@
     </div>
 
     <!-- Context Items -->
-    <div v-if="contextItems.length > 0" class="context-section">
+    <div v-if="chatContext.length > 0" class="context-section">
       <div class="context-header">
-        <span>Ngữ cảnh ({{ contextItems.length }})</span>
+        <span>Ngữ cảnh ({{ chatContext.length }})</span>
       </div>
       <div class="context-items">
         <div
-          v-for="ctx in contextItems"
+          v-for="ctx in chatContext"
           :key="ctx.id"
           class="context-item"
         >
@@ -231,7 +231,7 @@ watch(() => props.contextItems, (newItems) => {
   }
 }, { deep: true })
 
-const contextItems = computed(() => {
+const chatContext = computed(() => {
   return activeChat.value?.contextItems || []
 })
 

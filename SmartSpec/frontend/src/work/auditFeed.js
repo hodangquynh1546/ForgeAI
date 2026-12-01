@@ -1,0 +1,41 @@
+import axiosClient from '@/utils/axiosClient'
+import { wh } from './client'
+import { auditActionLabel, auditDetail } from './auditLabels'
+
+/**
+ * Nhật ký phần Công việc (WorkHub audit log) của một dự án SmartSpec, đổi sang dạng bản ghi log của SmartSpec để tab
+ * "Nhật ký" của dự án hiện chung một dòng thời gian. Trả `{ items, note }`: `note` giải thích khi không đọc được
+ * (dự án chưa liên kết, hoặc người dùng không có quyền UPDATE_PROJECT bên Công việc).
+ */
+export async function loadWorkAudit(ssProjectId, size = 200) {
+  let whId = null
+  try {
+    const { data } = await axiosClient.get(`/api/workhub/projects/${ssProjectId}`)
+    whId = data?.data?.linked ? data.data.workhub?.projectId : null
+  } catch {
+    whId = null
+  }
+  if (!whId) return { items: [], note: null }
+  try {
+    const page = await wh(`/api/projects/${whId}/audit-log?size=${size}`)
+    return { items: (page.items ?? []).map(toActivity), note: null }
+  } catch (e) {
+    const forbidden = e?.status === 403
+    return { items: [], note: forbidden ? 'Nhật ký phần Công việc chỉ hiện với quản lý dự án.' : 'Không tải được nhật ký phần Công việc.' }
+  }
+}
+
+function toActivity(e) {
+  const actor = e.actorName ?? 'Hệ thống'
+  const detail = e.detail ? auditDetail(e.detail) : ''
+  const message = `${actor}: ${auditActionLabel(e.action)}${e.targetLabel ? ` · ${e.targetLabel}` : ''}${detail ? ` (${detail})` : ''}${e.outcome === 'FAILED' ? ' · thất bại' : ''}`
+  return {
+    _id: `work:${e.id}`,
+    source: 'work',
+    created_at: e.createdAt,
+    action: String(e.action ?? '').toLowerCase(),
+    target_type: 'work',
+    user_id: { name: e.actorName ?? 'Hệ thống' },
+    details: { message },
+  }
+}

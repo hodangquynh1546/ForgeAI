@@ -706,7 +706,7 @@ export default {
         console.error('❌ Error releasing changes:', error)
         
         // Thông báo thất bại
-        this.toast.error(formatErrorForDisplay(error, 'Failed to release changes. Please try again.'))
+        this.toast.error(formatErrorForDisplay(error, 'Không áp dụng được thay đổi. Vui lòng thử lại.'))
       } finally {
         this.isApproving = false
       }
@@ -929,7 +929,7 @@ export default {
         this.toast.success(`Đã hoàn tác ${count} thay đổi`)
       } catch (error) {
         console.error('Error undoing changes:', error)
-        this.toast.error(formatErrorForDisplay(error, 'Failed to undo some changes. Please try again.'))
+        this.toast.error(formatErrorForDisplay(error, 'Không hoàn tác được một số thay đổi. Vui lòng thử lại.'))
         // Still refresh and clear selection
         await this.refreshPreviewData()
         this.selectedChanges = []

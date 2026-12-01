@@ -713,7 +713,7 @@ export default {
     handleDrag(event) {
       if (this.dragData) {
         if (!this.dragData.table.position) {
-          this.$set(this.dragData.table, 'position', { x: 0, y: 0 })
+          this.dragData.table.position = ({ x: 0, y: 0 })
         }
 
         const scale = this.zoomLevel
@@ -774,7 +774,7 @@ export default {
           }
 
           if (!table.position) {
-            this.$set(table, 'position', { x: 0, y: 0 })
+            table.position = ({ x: 0, y: 0 })
           }
 
           table.position.x = currentX
@@ -1713,7 +1713,7 @@ export default {
         }
 
         if (!table.position) {
-          this.$set(table, 'position', { x: 0, y: 0 })
+          table.position = ({ x: 0, y: 0 })
         }
 
         table.position.x = currentX
@@ -1792,7 +1792,7 @@ export default {
 
     this.localTables.forEach((table, index) => {
       if (!table.position) {
-        this.$set(table, 'position', {
+        table.position = ({
           x: (index % 5) * 300 + 100,
           y: Math.floor(index / 5) * 250 + 100,
         })
@@ -1810,7 +1810,7 @@ export default {
       this.saveToHistory('Initial state')
     }
   },
-  beforeDestroy() {
+  beforeUnmount() {
     document.removeEventListener('keydown', this.handleKeydown)
     document.removeEventListener('mousemove', this.handleDrag)
     document.removeEventListener('mouseup', this.stopDrag)

@@ -77,6 +77,14 @@
                         <span class="material-symbols-outlined">folder</span>
                         Dự án
                       </button>
+                      <button 
+                        class="filter-option" 
+                        :class="{ active: filters.type === 'work' }"
+                        @click="setTypeFilter('work')"
+                      >
+                        <span class="material-symbols-outlined">view_kanban</span>
+                        Công việc
+                      </button>
                     </div>
                   </div>
                   <div class="filter-icon-wrapper">
@@ -210,6 +218,7 @@
             </div>
           </div>
 
+          <p v-if="workAuditNote" class="work-audit-note">{{ workAuditNote }}</p>
           <!-- Logs Container with Loading State -->
           <div class="logs-container-wrapper">
             <!-- Loading State for Logs Only -->
@@ -328,6 +337,7 @@ import { actionLabel, targetLabel } from '@/utils/logLabels'
 import { getTestStatistics } from '@/api/testcase'
 import { getDatabasesByVersion } from '@/api/project'
 import { getProjectLogs } from '@/api/output'
+import { loadWorkAudit } from '@/work/auditFeed'
 import { useToast } from 'vue-toastification'
 import { useActiveMembers } from '@/utils/useActiveMembers'
 import {
@@ -353,6 +363,7 @@ export default {
   },
   data() {
     return {
+      workAuditNote: null,
       project: {},
       versions: [],
       selectedVersionId: null,
@@ -691,6 +702,7 @@ export default {
 
         const projectId = this.$route.params.id
 
+        const workAudit = loadWorkAudit(projectId)
         const response = await getProjectLogs(projectId, {
           limit: 200,
           sort: '-created_at',
@@ -702,7 +714,13 @@ export default {
         })
 
         const logsData = response.data?.data || response.data
-        this.recentActivities = logsData?.items || logsData || []
+        const specLogs = logsData?.items || logsData || []
+        // Gộp nhật ký phần Công việc (WorkHub) vào cùng dòng thời gian
+        const work = await workAudit
+        this.workAuditNote = work.note
+        this.recentActivities = [...specLogs, ...work.items].sort(
+          (a, b) => new Date(b.created_at) - new Date(a.created_at)
+        )
 
         console.log('Loaded activities:', this.recentActivities.length)
       } catch (err) {
@@ -721,6 +739,7 @@ export default {
 
     // Enhanced activity methods
     getActivityType(activity) {
+      if (activity.source === 'work') return 'work'
       if (activity.target_type === 'testcases' || activity.action.includes('testcase')) {
         return 'testcase'
       } else if (
@@ -809,6 +828,7 @@ export default {
     },
 
     formatActivityText(activity) {
+      if (activity.source === 'work') return activity.details.message
       // Use details.message if available (preferred)
       // Câu đã lưu chỉ dùng khi là tiếng Việt và không chứa mã nội bộ; còn lại dựng lại từ hành động/đối tượng
       const stored = activity.details?.message
@@ -1007,7 +1027,8 @@ export default {
         database: 'Cơ sở dữ liệu',
         uml: 'Sơ đồ UML',
         version: 'Phiên bản',
-        project: 'Projects',
+        project: 'Dự án',
+        work: 'Công việc',
       }
       return labels[this.filters.type] || this.filters.type
     },
@@ -1233,6 +1254,12 @@ export default {
 </script>
 
 <style scoped>
+.work-audit-note {
+  margin: 0 0 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
 .output-management-view {
   padding: 30px;
   background: var(--sunken);

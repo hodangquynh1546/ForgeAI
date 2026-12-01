@@ -160,7 +160,7 @@
           >
             <span v-if="isResolvingConflicts" class="button-spinner-small"></span>
             <span v-else class="material-symbols-outlined">checklist</span>
-            {{ isResolvingConflicts ? 'Resolving...' : `Resolve All (${resolvedConflictsCount})` }}
+            {{ isResolvingConflicts ? 'Đang xử lý…' : `Resolve All (${resolvedConflictsCount})` }}
           </button>
         </div>
         </div>

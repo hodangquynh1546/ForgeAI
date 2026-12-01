@@ -558,6 +558,71 @@ export class StatsService {
     return await this._fetchFilteredUsageFromDB(filters);
   }
 
+  /**
+   * Lượng dùng AI theo người dùng, dự án hoặc model trong khoảng thời gian: số lượt gọi, thành công/thất bại, token
+   * (vào/ra/tổng) và thời gian phản hồi trung bình, sắp theo tổng token giảm dần. Nền cho hạn mức AI (Lõi) sau này.
+   */
+  async fetchUsageBreakdown(filters: { by: 'user' | 'project' | 'model'; dateFrom?: string; dateTo?: string; limit?: number }) {
+    const match: any = {};
+    if (filters.dateFrom || filters.dateTo) {
+      match.created_at = {};
+      if (filters.dateFrom) {
+        const d = new Date(filters.dateFrom);
+        d.setHours(0, 0, 0, 0);
+        match.created_at.$gte = d;
+      }
+      if (filters.dateTo) {
+        const d = new Date(filters.dateTo);
+        d.setHours(23, 59, 59, 999);
+        match.created_at.$lte = d;
+      }
+    }
+    const key = filters.by === 'user' ? '$user_id' : filters.by === 'project' ? '$project_id' : '$model_name';
+    const limit = Math.min(Math.max(Number(filters.limit) || 50, 1), 200);
+    const rows: any[] = await ApiUsage.aggregate([
+      { $match: match },
+      {
+        $group: {
+          _id: key,
+          requests: { $sum: 1 },
+          success: { $sum: { $cond: [{ $eq: ['$status', 'success'] }, 1, 0] } },
+          failed: { $sum: { $cond: [{ $ne: ['$status', 'success'] }, 1, 0] } },
+          promptTokens: { $sum: { $ifNull: ['$prompt_tokens', 0] } },
+          completionTokens: { $sum: { $ifNull: ['$completion_tokens', 0] } },
+          totalTokens: { $sum: { $ifNull: ['$total_tokens', 0] } },
+          avgResponseTime: { $avg: '$response_time' },
+          lastUsedAt: { $max: '$created_at' },
+        },
+      },
+      { $sort: { totalTokens: -1, requests: -1 } },
+      { $limit: limit },
+    ]);
+
+    // Tên hiển thị cho người dùng/dự án (id null = lời gọi hệ thống, không gắn người/dự án)
+    const ids = rows.map((r) => r._id).filter(Boolean);
+    let names = new Map<string, { name: string; email?: string }>();
+    if (filters.by === 'user' && ids.length) {
+      const users = await User.find({ _id: { $in: ids } }, { name: 1, email: 1 }).lean();
+      names = new Map(users.map((u: any) => [String(u._id), { name: u.name || u.email, email: u.email }]));
+    } else if (filters.by === 'project' && ids.length) {
+      const projects = await Project.find({ _id: { $in: ids } }, { name: 1 }).lean();
+      names = new Map(projects.map((p: any) => [String(p._id), { name: p.name }]));
+    }
+    return rows.map((r) => ({
+      id: r._id ? String(r._id) : null,
+      name: filters.by === 'model' ? r._id || 'Không rõ' : r._id ? names.get(String(r._id))?.name ?? 'Đã xoá' : 'Hệ thống',
+      email: filters.by === 'user' && r._id ? names.get(String(r._id))?.email ?? null : null,
+      requests: r.requests,
+      success: r.success,
+      failed: r.failed,
+      promptTokens: r.promptTokens,
+      completionTokens: r.completionTokens,
+      totalTokens: r.totalTokens,
+      avgResponseTime: r.avgResponseTime ? Math.round(r.avgResponseTime) : null,
+      lastUsedAt: r.lastUsedAt,
+    }));
+  }
+
   private async _fetchFilteredUsageFromDB(filters: {
     dateFrom?: string;
     dateTo?: string;

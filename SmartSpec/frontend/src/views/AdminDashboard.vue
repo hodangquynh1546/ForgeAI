@@ -11,7 +11,7 @@
       <div class="header-left">
         <div class="logo">
           <span class="material-symbols-outlined">admin_panel_settings</span>
-          <h1>Quản trị SmartSpec</h1>
+          <h1>Quản trị ForgeAI</h1>
         </div>
       </div>
       <div class="header-right">
@@ -118,6 +118,9 @@
       </section>
 
       <!-- Charts and Analytics -->
+      <AdminPlatformPanel />
+      <AdminAiUsagePanel />
+
       <section class="analytics-section">
         <div class="analytics-grid">
           <!-- User Distribution & User Analytics (full-width) -->
@@ -1027,6 +1030,8 @@
 </template>
 
 <script setup>
+import AdminPlatformPanel from '@/components/admin/AdminPlatformPanel.vue'
+import AdminAiUsagePanel from '@/components/admin/AdminAiUsagePanel.vue'
 import { ref, onMounted, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { actionLabel } from '@/utils/logLabels'
@@ -1170,7 +1175,7 @@ const fetchCurrentUser = async () => {
     const res = await axiosClient.get('/api/auth/me')
     if (res.data?.status === 'Success' && res.data.data) {
       const user = res.data.data
-      const BASE_URL = 'http://localhost:8000'
+      const BASE_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:8000'
 
       currentUser.value = {
         id: user.id,
@@ -1374,7 +1379,7 @@ const pieBackground = computed(() => {
 })
 const refreshProjectStats = async () => {
   try {
-    const res = await axiosClient.get('http://localhost:8000/api/projects/admin/all')
+    const res = await axiosClient.get('/api/projects/admin/all')
 
     if (res.data?.status === 'Success' && Array.isArray(res.data.data)) {
       const projects = res.data.data
@@ -1418,7 +1423,7 @@ const refreshUserStats = async () => {
 
     if (res.data && res.data.status === 'Success') {
       const rawUsers = res.data.data
-      const BASE_URL = 'http://localhost:8000'
+      const BASE_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:8000'
       // ✅ Chuẩn hóa dữ liệu người dùng
       const users = rawUsers.map(u => ({
         id: u.id,
@@ -2178,7 +2183,7 @@ const exportApiStats = () => {
 
 const exportLogs = async (format) => {
   try {
-    const baseURL = 'http://localhost:8000';
+    const baseURL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:8000';
     
     // ✅ Lấy giá trị của bộ lọc
     const levelFilter = logFilter.value.level !== 'all' ? logFilter.value.level : '';

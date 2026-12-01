@@ -26,7 +26,7 @@
         <p>Sinh lược đồ cơ sở dữ liệu từ use case để bắt đầu</p>
         <button class="btn-primary" @click="generateDatabaseSchema" :disabled="generatingSchema">
           <span class="material-symbols-outlined">auto_awesome</span>
-          {{ generatingSchema ? 'Generating...' : 'Sinh lược đồ cơ sở dữ liệu' }}
+          {{ generatingSchema ? 'Đang sinh…' : 'Sinh lược đồ cơ sở dữ liệu' }}
         </button>
       </div>
 
@@ -1104,17 +1104,6 @@ export default {
       }
 
       return ` DEFAULT ${defaultValue}`
-    },
-
-    getDialectName(dialect) {
-      const names = {
-        mysql: 'MySQL',
-        sqlserver: 'SQL Server',
-        postgresql: 'PostgreSQL',
-        oracle: 'Oracle',
-        sqlite: 'SQLite',
-      }
-      return names[dialect] || 'MySQL'
     },
 
     async copySQL() {
