@@ -41,8 +41,8 @@ frontend/
 │   │   ├── UmlManagement.vue        # Màn hình quản lý Use Case Diagram & Sequence Diagram
 │   │   ├── DatabaseManagement.vue   # Màn hình quản lý ERD & Database Design
 │   │   ├── TestcaseManagement.vue   # Màn hình quản lý Test Cases & Test Run
-│   │   ├── OutputManagement.vue     # Màn hình xuất tài liệu đặc tả tổng hợp
-│   │   └── AdminDashboard.vue       # Bảng điều khiển quản trị hệ thống
+│   │   └── OutputManagement.vue     # Màn hình xuất tài liệu đặc tả tổng hợp
+│   ├── admin/                       # Trang quản trị /admin (khung thanh bên + từng mục)
 │   ├── pages/                       # Các trang xác thực tài khoản (Auth Pages)
 │   │   ├── Login.vue, Register.vue, ForgotPassword.vue, ResetPassword.vue
 │   │   └── VerifyEmail.vue, VerifyOtp.vue, OauthRedirect.vue
@@ -112,12 +112,13 @@ Frontend dùng Vue Router 4, Pinia và Axios. Tailwind CSS không được cài 
 - `TestcaseExecutionModal.vue`: Chế độ thực thi kiểm thử (Test Run mode) tương tác.
 - `ExportOptionsPanel.vue` & `ExportProgressModal.vue`: Tùy chỉnh format xuất file báo cáo (Excel, CSV, PDF, JSON).
 
-### 3.5. Phân hệ Quản trị Admin (`components/admin/`)
-- `AdminUserManagementModal.vue`, `AdminUserDetailsModal.vue`, `AdminEditUserModal.vue`: Quản lý tài khoản người dùng, đổi quyền, kích hoạt/vô hiệu hóa.
-- `AdminApiKeyManagementModal.vue`, `AdminAddApiKeyModal.vue`, `AdminEditApiKeyModal.vue`: Quản lý pool API keys, kiểm tra quota.
-- `AdminProjectManagementModal.vue`, `AdminProjectDetailsModal.vue`: Quản lý toàn bộ dự án trong hệ thống.
-- `AdminLogManagementModal.vue`: Xem log hệ thống và log sự kiện realtime.
-- `AdminSystemSettingsModal.vue`: Cấu hình thông số hệ thống.
+### 3.5. Trang quản trị (`src/admin/`, route `/admin/*`)
+- `AdminLayout.vue`: thanh bên (Tổng quan, Người dùng, Dự án, AI và API key, Nhật ký), tài khoản (dùng `PersonalInfor.vue`), về trang dự án, đăng xuất.
+- `OverviewView.vue`: số liệu (`/api/admin/dashboard/stats`, `/api/stats/trends`), tình trạng hệ thống (`components/admin/AdminPlatformPanel.vue`), hoạt động gần đây.
+- `UsersView.vue`: cấp tài khoản (mật khẩu tạm hiện một lần), đổi vai trò (`PATCH /api/users/:id` `system_role`), khoá/mở, đặt lại mật khẩu, xoá, thao tác hàng loạt. Máy chủ chặn tự khoá/xoá/hạ quyền mình, bỏ quản trị viên cuối cùng, xoá người còn sở hữu dự án.
+- `ProjectsView.vue`: mọi dự án + thành viên; đưa vào thùng rác / khôi phục / xoá vĩnh viễn (`/api/admin/projects/:id/...`, xoá vĩnh viễn chỉ khi đã ở thùng rác).
+- `AiView.vue`: API key Claude (thêm, bật/tắt, đổi tên, xoá, **Kiểm tra** = `POST /api/keys/:id/test` gọi thử 1 token: hợp lệ / hết credit / bị giới hạn), mức dùng (`AdminAiUsagePanel`) và nhóm hạn mức (`AdminAiGroupsPanel`).
+- `LogsView.vue`: `/api/logs` có phân trang (`page`, `limit` ≤ 200), lọc `q`/`level`/`target_type`/`from`/`to`, chi tiết trước/sau, xuất CSV/JSON (`/api/logs/export`).
 
 ---
 

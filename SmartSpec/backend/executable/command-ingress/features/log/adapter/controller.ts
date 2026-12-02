@@ -32,7 +32,9 @@ export class LogController extends BaseController {
       if (filters.at) {
         filters.at = new Date(filters.at);
       }
-      const result = await this.service.queryLogs(filters);
+      const page = Math.max(1, parseInt(String(req.query.page ?? "1"), 10) || 1);
+      const limit = Math.min(200, Math.max(1, parseInt(String(req.query.limit ?? "50"), 10) || 50));
+      const result = await this.service.queryLogs(filters, { page, limit });
       handleServiceResponse(result, res);
     });
   };

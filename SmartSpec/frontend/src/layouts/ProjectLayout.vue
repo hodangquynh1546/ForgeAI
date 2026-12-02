@@ -464,17 +464,8 @@
 
     <!-- Router View với keep-alive để giữ state -->
     <div class="router-view-container">
-      <keep-alive
-        :include="[
-          'UsecaseManagement',
-          'OutputManagement',
-          'TestcaseManagement',
-          'DatabaseManagement',
-          'UmlManagement',
-        ]"
-      >
-        <router-view :key="`${projectId}-${selectedVersionId}`" />
-      </keep-alive>
+      <!-- keep-alive bọc trực tiếp router-view không có tác dụng ở vue-router 4 (chỉ cảnh báo): mỗi tab tải lại dữ liệu khi mở -->
+      <router-view :key="`${projectId}-${selectedVersionId}`" />
     </div>
 
     <!-- Sharing Modal -->

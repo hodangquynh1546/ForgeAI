@@ -81,11 +81,6 @@ export const authGuard = (to, from, next) => {
     next(to.fullPath && to.fullPath !== '/' ? { path: '/login', query: { next: to.fullPath } } : '/login')
     return
   }
-  if (isAdmin()) {
-    console.log('⚠ Admin trying to access user route → redirect to admin dashboard')
-    next('/admin')
-    return
-  }
   console.log('✅ Authentication granted')
   next()
 }

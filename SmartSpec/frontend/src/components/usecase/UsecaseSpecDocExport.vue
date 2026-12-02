@@ -276,7 +276,7 @@ export default {
     <html>
       <head>
         <title>Đặc tả use case</title>
-        <link rel="icon" href="../../public/slack-brands-solid-full.svg">
+        <link rel="icon" href="/logo-mark.svg">
         <style>
           body { 
             font-family: 'Times New Roman', Times, serif; 

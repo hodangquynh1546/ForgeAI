@@ -8,7 +8,7 @@ import EmailVerifyBanner from '@/components/auth/EmailVerifyBanner.vue'
 import { promptLinkIfNeeded } from '@/composables/useWorkhub'
 import { initSocketConnection } from '@/utils/socket'
 const route = useRoute()
-const AUTH_PATH = /^\/(login|register|forgot-password|reset-password|change-password|verify|oauth)/
+const AUTH_PATH = /^\/(login|register|forgot-password|reset-password|change-password|verify|oauth|admin)/
 // Sau khi đăng nhập SmartSpec: nếu chưa liên kết WorkHub thì yêu cầu đăng nhập/đăng ký WorkHub
 watch(
   () => route.fullPath,

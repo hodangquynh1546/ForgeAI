@@ -243,7 +243,10 @@ class UserController extends BaseController {
           return;
         }
 
-        const { name, dob, gender, avatar_url, status } = req.body;
+        const { name, dob, gender, avatar_url, status, system_role } = req.body;
+        // khoá/mở và đổi vai trò đi qua đường có kiểm tra (không tự khoá, còn quản trị viên, thu hồi phiên)
+        if (status === "ACTIVE" || status === "INACTIVE") await this.service.setUserStatus(req.getSubject(), id, status === "ACTIVE");
+        if (system_role) await this.service.setUserRole(req.getSubject(), id, String(system_role));
 
         // dob is optional (accounts created with e-mail + password only have none)
         const newDob = dob && dob.year ? new Date(Date.UTC(dob.year, dob.month - 1, dob.day)) : undefined;
@@ -260,7 +263,6 @@ class UserController extends BaseController {
           newDob,
           gender,
           avatar_url,
-          status,
         } as any, true);
 
         res.status(StatusCodes.OK).json({
@@ -321,7 +323,7 @@ class UserController extends BaseController {
           return;
         }
 
-        const serviceResponse = await this.service.deleteUserById(id);
+        const serviceResponse = await this.service.deleteUserById(id, req.getSubject());
         res.status(StatusCodes.OK).json({
           status: "Success",
           message: "Delete user successfully",
