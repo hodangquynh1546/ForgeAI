@@ -14,8 +14,8 @@
       <div class="brand-section">
         <div class="brand">
           <h2>
-            <router-link class="logo-link">
-              <i class="fa-brands fa-slack"></i>
+            <router-link class="logo-link" to="/dashboard" aria-label="Trang dự án">
+              <img src="/logo-mark.svg" alt="" width="28" height="28" />
             </router-link>
             SMART SPEC
           </h2>
@@ -296,9 +296,8 @@ export default {
 </script>
 
 <style scoped>
-.fa-slack {
-  font-size: 28px;
-  color: var(--ink);
+.logo-link img {
+  display: block;
 }
 
 .sidebar {

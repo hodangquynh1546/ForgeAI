@@ -1,40 +1,21 @@
 import { adminGuard } from '../utils/authGuard'
 
-// Admin routes với authentication guard
+// Trang quản trị: khung chung (thanh bên) + từng mục. Chỉ ADMIN vào được; trang "không có quyền" nằm ngoài guard để
+// người không phải quản trị viên không bị chuyển hướng vòng lặp.
 const adminRoutes = [
+  { path: '/admin/access-denied', name: 'AdminAccessDenied', component: () => import('../components/AdminAccessDenied.vue') },
   {
     path: '/admin',
-    name: 'AdminDashboard',
-    component: () => import('../views/AdminDashboard.vue'),
-    beforeEnter: adminGuard, // Chỉ cho phép ADMIN vào
+    component: () => import('../admin/AdminLayout.vue'),
+    beforeEnter: adminGuard,
     children: [
-      // {
-      //   path: '',
-      //   name: 'AdminHome',
-      //   component: () => import('../components/admin/Dashboard.vue')
-      // },
-      // {
-      //   path: 'users',
-      //   name: 'AdminUsers',
-      //   component: () => import('../components/admin/UserManagement.vue')
-      // },
-      // {
-      //   path: 'api-keys',
-      //   name: 'AdminApiKeys',
-      //   component: () => import('../components/admin/ApiKeysManagement.vue')
-      // },
-      // {
-      //   path: 'projects',
-      //   name: 'AdminProjects',
-      //   component: () => import('../components/admin/ProjectManagement.vue')
-      // },
-      {
-        path: 'access-denied',
-        name: 'AdminAccessDenied',
-        component: () => import('../components/AdminAccessDenied.vue')
-      }
-    ]
-  }
+      { path: '', name: 'AdminDashboard', component: () => import('../admin/OverviewView.vue') },
+      { path: 'users', name: 'AdminUsers', component: () => import('../admin/UsersView.vue') },
+      { path: 'projects', name: 'AdminProjects', component: () => import('../admin/ProjectsView.vue') },
+      { path: 'ai', name: 'AdminAi', component: () => import('../admin/AiView.vue') },
+      { path: 'logs', name: 'AdminLogs', component: () => import('../admin/LogsView.vue') },
+    ],
+  },
 ]
 
 export default adminRoutes

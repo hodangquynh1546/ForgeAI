@@ -126,8 +126,8 @@ export class ProjectService {
         }
       }
     })
-      .populate('owner_id', 'full_name email avatar_url')
-      .populate('members.user_id', 'full_name email avatar_url')
+      .populate('owner_id', 'name email avatar_url')
+      .populate('members.user_id', 'name email avatar_url')
       .sort({ last_accessed_at: -1, updated_at: -1 })
       .lean();
 
@@ -311,8 +311,8 @@ export class ProjectService {
         }
       }
     })
-      .populate('owner_id', 'full_name email avatar_url')
-      .populate('members.user_id', 'full_name email avatar_url')
+      .populate('owner_id', 'name email avatar_url')
+      .populate('members.user_id', 'name email avatar_url')
       .sort({ last_accessed_at: -1 })
       .lean();
 
@@ -556,8 +556,8 @@ export class ProjectService {
           }
         }
       })
-        .populate('owner_id', 'full_name email avatar_url')
-        .populate('members.user_id', 'full_name email avatar_url')
+        .populate('owner_id', 'name email avatar_url')
+        .populate('members.user_id', 'name email avatar_url')
         .sort({ 'status.trashed_at': -1 })
         .lean();
 
@@ -570,8 +570,8 @@ export class ProjectService {
   async getAllProjectsForAdmin(): Promise<ServiceResponse<any>> {
     try {
       const projects = await Project.find()
-        .populate('owner_id', 'full_name email avatar_url')
-        .populate('members.user_id', 'full_name email avatar_url')
+        .populate('owner_id', 'name email avatar_url')
+        .populate('members.user_id', 'name email avatar_url')
         .sort({ updated_at: -1 })
         .lean();
 
@@ -582,10 +582,14 @@ export class ProjectService {
         language: project.language,
         owner: project.owner_id ? {
           id: project.owner_id._id,
-          name: project.owner_id.full_name,
+          name: project.owner_id.name,
           email: project.owner_id.email,
           avatar: project.owner_id.avatar_url
         } : null,
+        members: (project.members ?? []).map((m: any) => ({
+          id: m.user_id?._id ?? m.user_id, name: m.user_id?.name, email: m.user_id?.email, role: m.role, status: m.status,
+        })),
+        trashedAt: project.status?.trashed_at ?? null,
         memberCount: project.members?.length || 0,
         acceptedMembers: project.members?.filter((m: any) => m.status === 'accepted').length || 0,
         pendingMembers: project.members?.filter((m: any) => m.status === 'pending').length || 0,

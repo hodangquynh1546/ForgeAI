@@ -1,6 +1,6 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { ProjectController } from './controller'; // đường dẫn tới controller của bạn
-import {requireAuthorizedUser} from '../../../middlewares/auth';
+import { requireAuthorizedUser, requireRole } from '../../../middlewares/auth';
 import multer from 'multer';
 
 export default function initProjectRoute(controller: ProjectController) {
@@ -50,6 +50,7 @@ export default function initProjectRoute(controller: ProjectController) {
   router.get(
     '/admin/all',
     requireAuthorizedUser,
+    requireRole('ADMIN'),
     (req: Request, res: Response, next: NextFunction) =>
       controller.getAllProjectsForAdmin(req as any, res, next)
   );
@@ -63,14 +64,6 @@ export default function initProjectRoute(controller: ProjectController) {
     requireAuthorizedUser,
     controller.getVersionStatus // Thêm phương thức này vào controller
   )
-
-  // GET /admin/all -> Lấy tất cả dự án (dành cho admin)
-  router.get(
-    '/admin/all',
-    requireAuthorizedUser,
-    (req: Request, res: Response, next: NextFunction) =>
-      controller.getAllProjectsForAdmin(req as any, res, next)
-  );
 
   // router.post('/:versionId/suggest-relations',
   //   requireAuthorizedUser, (req: Request, res: Response, next: NextFunction) => controller.suggestRelations(req as any, res, next));

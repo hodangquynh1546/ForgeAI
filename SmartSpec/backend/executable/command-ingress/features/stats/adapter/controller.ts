@@ -51,15 +51,6 @@ export class StatsController {
     }
 
     // System metrics
-    async systemStats(req: Request, res: Response, next: NextFunction) {
-        try {
-            const data = await this.statsService.fetchSystemStats();
-            res.json(data);
-        } catch (err) {
-            next(err);
-        }
-    }
-
     // User analytics (new registrations, online users, timeline)
     async userAnalytics(req: Request, res: Response, next: NextFunction) {
         try {
@@ -118,36 +109,6 @@ export class StatsController {
             });
             res.json({
                 dailyActive: dailyActive || 0
-            });
-        } catch (err) {
-            next(err);
-        }
-    }
-
-    // System Settings
-    async getSettings(req: Request, res: Response, next: NextFunction) {
-        try {
-            res.json({
-                systemName: 'SmartSpec',
-                adminEmail: 'admin@smartspec.com',
-                maxProjectsPerUser: 10,
-                dailyApiLimit: 1000,
-                sessionTimeout: 30,
-                backupInterval: 24,
-                logRetention: 30,
-                maintenanceMode: false,
-            });
-        } catch (err) {
-            next(err);
-        }
-    }
-
-    async updateSettings(req: Request, res: Response, next: NextFunction) {
-        try {
-            // TODO: Lưu vào database
-            res.json({
-                message: 'Settings updated successfully',
-                data: req.body
             });
         } catch (err) {
             next(err);

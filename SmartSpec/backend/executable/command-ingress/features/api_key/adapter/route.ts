@@ -1,6 +1,7 @@
 import express from "express";
 import { ApiKeyController } from "./controller";
 import { requireAuthorizedUser, requireRole } from "../../../middlewares/auth";
+import { checkApiKey } from "../domain/check";
 
 const initApiKeyRoute: (controller: ApiKeyController) => express.Router = (
   controller
@@ -47,6 +48,14 @@ const initApiKeyRoute: (controller: ApiKeyController) => express.Router = (
       controller.getAllAPIKey.bind(controller)
     );
 
+  // Gọi thử Claude bằng key: còn hợp lệ, còn credit, có bị giới hạn không
+  router.post("/:id/test", requireAuthorizedUser, requireRole("ADMIN"), async (req, res, next) => {
+    try {
+      const r = await checkApiKey(String(req.params.id));
+      if (!r) return void res.status(404).json({ status: "Error", message: "Không tìm thấy API key" });
+      res.json({ status: "Success", data: r });
+    } catch (e) { next(e); }
+  });
   router
     .route("/:id")
     .get(

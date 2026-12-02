@@ -28,7 +28,12 @@ function escapeHtml(v: string): string {
 
 export class UserServiceImpl implements UserService {
   async getAllUsers(): Promise<UserResponse[]> {
-    const users = await User.find();
+    const users = await User.find().sort({ created_at: -1 });
+    const Project = (await import("../../../../../internal/model/project")).default;
+    const owned = new Map<string, number>(
+      (await Project.aggregate([{ $match: { "status.is_trashed": { $ne: true } } }, { $group: { _id: "$owner_id", n: { $sum: 1 } } }]))
+        .map((r: any) => [String(r._id), r.n]),
+    );
     return users.map((user) => ({
       id: user.id,
       email: user.email,
@@ -39,7 +44,12 @@ export class UserServiceImpl implements UserService {
       status: user.status,
       gender: user.gender,
       isTwoFactorEnabled: user.isTwoFactorEnabled,
-    }));
+      email_verified: user.email_verified,
+      must_change_password: user.must_change_password,
+      provider: user.provider,
+      created_at: user.created_at,
+      owned_projects: owned.get(String(user._id)) ?? 0,
+    })) as UserResponse[];
   }
 
   async getUserById(id: string): Promise<UserResponse> {
@@ -206,9 +216,10 @@ export class UserServiceImpl implements UserService {
   }
 
   async setUserStatus(actorId: string, id: string, active: boolean): Promise<string> {
-    if (!active && actorId === id) throw new Error("You cannot deactivate your own account");
+    if (!active && actorId === id) throw { status: 409, message: "Không thể tự khoá tài khoản của mình" };
     const user = await User.findOne({ _id: id });
-    if (!user) throw new Error("User not found");
+    if (!user) throw { status: 404, message: "Không tìm thấy người dùng" };
+    if (!active && user.system_role === "ADMIN" && (await this.otherActiveAdmins(id)) === 0) throw { status: 409, message: "Phải còn ít nhất một quản trị viên đang hoạt động" };
     user.status = active ? "ACTIVE" : "INACTIVE";
     await user.save();
     // khoá: xoá mọi phiên, ngắt socket, module Công việc thu hồi token/tích hợp; mở khoá: module Công việc mở lại
@@ -221,7 +232,7 @@ export class UserServiceImpl implements UserService {
     for (const id of ids) {
       if (id === actorId && action !== "activate") { skipped++; continue; } // never lock out or delete yourself
       try {
-        if (action === "delete") await this.deleteUserById(id);
+        if (action === "delete") await this.deleteUserById(id, actorId);
         else await this.setUserStatus(actorId, id, action === "activate");
         done++;
       } catch { skipped++; }
@@ -229,13 +240,38 @@ export class UserServiceImpl implements UserService {
     return { done, skipped };
   }
 
-  async deleteUserById(id: string): Promise<string> {
+  /** Còn ít nhất một quản trị viên đang hoạt động ngoài `exceptId`? */
+  private async otherActiveAdmins(exceptId: string): Promise<number> {
+    return User.countDocuments({ system_role: "ADMIN", status: "ACTIVE", _id: { $ne: exceptId } });
+  }
+
+  /** Admin đổi vai trò hệ thống. Không tự hạ quyền mình, không bỏ quản trị viên cuối cùng; người đó đăng nhập lại để nhận vai trò mới. */
+  async setUserRole(actorId: string, id: string, role: string): Promise<string> {
+    if (role !== "ADMIN" && role !== "PARTICIPANT") throw { status: 400, message: "Vai trò không hợp lệ" };
+    const user = await User.findOne({ _id: id });
+    if (!user) throw { status: 404, message: "Không tìm thấy người dùng" };
+    if (user.system_role === role) return "Không đổi";
+    if (role !== "ADMIN" && actorId === id) throw { status: 409, message: "Không thể tự bỏ quyền quản trị của mình" };
+    if (role !== "ADMIN" && (await this.otherActiveAdmins(id)) === 0) throw { status: 409, message: "Phải còn ít nhất một quản trị viên" };
+    user.system_role = role as any;
+    await user.save();
+    await revokeEverywhere(String(user._id), "sessions");
+    return role === "ADMIN" ? "Đã cấp quyền quản trị" : "Đã bỏ quyền quản trị";
+  }
+
+  async deleteUserById(id: string, actorId?: string): Promise<string> {
     const user = await User.findOne({ _id: id });
     if (!user) {
-      throw new Error("User not found");
+      throw { status: 404, message: "Không tìm thấy người dùng" };
     }
+    if (actorId && actorId === id) throw { status: 409, message: "Không thể tự xoá tài khoản của mình ở trang quản trị" };
+    if (user.system_role === "ADMIN" && (await this.otherActiveAdmins(id)) === 0) throw { status: 409, message: "Phải còn ít nhất một quản trị viên" };
+    const Project = (await import("../../../../../internal/model/project")).default;
+    const owned = await Project.countDocuments({ owner_id: user._id, "status.is_trashed": { $ne: true } });
+    if (owned > 0) throw { status: 409, message: `Người này còn là chủ ${owned} dự án. Hãy xoá hoặc chuyển quyền sở hữu dự án trước.` };
 
     await revokeEverywhere(id, "lock"); // trước khi xoá: cần email để module Công việc khoá tài khoản tương ứng
+    await Project.updateMany({ "members.user_id": user._id }, { $pull: { members: { user_id: user._id } } });
     await User.deleteOne({ _id: id });
 
     return "User deleted successfully";

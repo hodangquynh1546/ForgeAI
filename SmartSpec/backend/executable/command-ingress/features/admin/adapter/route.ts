@@ -11,6 +11,8 @@ import CoreOutbox from "../../../../../internal/model/core_outbox";
 import { enqueueEverything, eventsEnabled } from "../../core/events";
 import { requireAuthorizedUser, requireRole } from "../../../middlewares/auth";
 import env from "../../../utils/env";
+import { workhubSyncService } from "../../workhub/domain/service";
+import { purgeProject } from "../../project/domain/purge";
 
 const wrap = (fn: (req: Request, res: Response) => Promise<unknown>) => (req: Request, res: Response, next: NextFunction) => fn(req, res).catch(next);
 
@@ -71,6 +73,44 @@ export default function initAdminRoute(): express.Router {
       LogModel.find(filter).sort({ created_at: -1 }).skip((page - 1) * limit).limit(limit).lean(), LogModel.countDocuments(filter),
     ]);
     res.json({ success: true, data: { logs: rows, total, page, limit } });
+  }));
+
+  // Dự án: quản trị viên đưa vào thùng rác / khôi phục / xoá vĩnh viễn (chỉ dự án đã ở thùng rác). Ghi nhật ký thay mặt admin.
+  const projectLog = async (req: any, project: any, action: "delete_project" | "restore_project", message: string) => {
+    await LogModel.create({ user_id: req.getSubject?.() ?? null, project_id: project._id, action, target_id: project._id, target_type: "project", level: "warning", details: { message } } as any).catch(() => undefined);
+  };
+  const findProject = async (id: string) => (mongoose.Types.ObjectId.isValid(id) ? Project.findById(id) : null);
+
+  router.post("/projects/:id/trash", wrap(async (req, res) => {
+    const project: any = await findProject(req.params.id);
+    if (!project) return void res.status(404).json({ success: false, message: "Không tìm thấy dự án" });
+    if (project.status?.is_trashed) return void res.json({ success: true });
+    project.status = { ...(project.status?.toObject?.() ?? project.status ?? {}), is_trashed: true, trashed_at: new Date(), delete_after_days: project.status?.delete_after_days ?? 30 };
+    await project.save();
+    workhubSyncService.projectTrashed(String(project._id));
+    await projectLog(req, project, "delete_project", `Quản trị viên đưa dự án ${project.name} vào thùng rác`);
+    res.json({ success: true });
+  }));
+
+  router.post("/projects/:id/restore", wrap(async (req, res) => {
+    const project: any = await findProject(req.params.id);
+    if (!project) return void res.status(404).json({ success: false, message: "Không tìm thấy dự án" });
+    if (!project.status?.is_trashed) return void res.json({ success: true });
+    project.status.is_trashed = false;
+    project.status.trashed_at = null;
+    await project.save();
+    workhubSyncService.projectRestored(String(project._id));
+    await projectLog(req, project, "restore_project", `Quản trị viên khôi phục dự án ${project.name}`);
+    res.json({ success: true });
+  }));
+
+  router.delete("/projects/:id", wrap(async (req, res) => {
+    const project: any = await findProject(req.params.id);
+    if (!project) return void res.status(404).json({ success: false, message: "Không tìm thấy dự án" });
+    if (!project.status?.is_trashed) return void res.status(409).json({ success: false, message: "Chỉ xoá vĩnh viễn được dự án đã ở thùng rác" });
+    const purged = await purgeProject(project._id);
+    await projectLog(req, project, "delete_project", `Quản trị viên xoá vĩnh viễn dự án ${project.name}`);
+    res.json({ success: true, data: purged });
   }));
 
   return router;

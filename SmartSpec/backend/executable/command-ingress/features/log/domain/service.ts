@@ -77,7 +77,7 @@ export class LogService {
       return new ServiceResponse(ResponseStatus.Success, "Fetched logs", result, 200);
     } catch (err: any) {
       logger.error("❌ [queryLogs] Error:", err);
-      return new ServiceResponse(ResponseStatus.Failed, err.message, null, 500);
+      return new ServiceResponse(ResponseStatus.Failed, err.message, null, err.status ?? 500);
     }
   }
 
@@ -86,7 +86,7 @@ export class LogService {
       logger.info("🟡 [exportLogs] Input filters:", filters, "format:", format);
       const mongoFilters: any = { ...filters };
       delete mongoFilters.format;
-      const { items } = await this._query(mongoFilters, { page: 1, limit: 100000 });
+      const { items } = await this._query(mongoFilters, { page: 1, limit: 5000 });
       if (!items.length) {
         return new ServiceResponse(ResponseStatus.Success, "No logs found to export", "", 204);
       }
@@ -377,13 +377,29 @@ export class LogService {
   // Hàm lọc chính
   private async _query(filters: any, options: any) {
     const page = options.page && options.page > 0 ? options.page : 1;
-    const limit = options.limit && options.limit > 0 ? Math.min(1000, options.limit) : 50;
+    const limit = options.limit && options.limit > 0 ? Math.min(5000, options.limit) : 50;
     const skip = (page - 1) * limit;
     logger.info("🟡 [LogService._query] RAW filters:", filters);
-    const mongoFilter: any = { ...filters };
-    if (filters.project_id) mongoFilter.project_id = new Types.ObjectId(filters.project_id);
-    if (filters.user_id) mongoFilter.user_id = new Types.ObjectId(filters.user_id);
-    if (filters.target_id) mongoFilter.target_id = new Types.ObjectId(filters.target_id);
+    // Chỉ nhận các trường lọc đã biết, giá trị dạng chuỗi (tham số page/limit/format… không lọt vào truy vấn, không nhận toán tử $…).
+    // Bộ lọc nội bộ (vd. $or của getSystemLogs) đi qua `filters.$or`.
+    const str = (v: any) => (typeof v === "string" && v.trim() ? v.trim() : undefined);
+    const oid = (v: any) => { const x = str(v); if (x === undefined) return undefined; if (!Types.ObjectId.isValid(x)) throw Object.assign(new Error(`Mã không hợp lệ: ${x}`), { status: 400 }); return new Types.ObjectId(x); };
+    const mongoFilter: any = {};
+    if (Array.isArray(filters.$or)) mongoFilter.$or = filters.$or;
+    for (const k of ["target_type", "action", "level"]) {
+      const v = filters[k];
+      if (v && typeof v === "object" && Array.isArray(v.$in)) mongoFilter[k] = { $in: v.$in.filter((x: any) => typeof x === "string") };
+      else if (str(v)) mongoFilter[k] = str(v);
+    }
+    for (const k of ["project_id", "user_id", "target_id"]) { const v = oid(filters[k]); if (v) mongoFilter[k] = v; }
+    if (filters.performed_by_ai === "true" || filters.performed_by_ai === true) mongoFilter.performed_by_ai = true;
+    const q = str(filters.q);
+    if (q) {
+      const re = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").slice(0, 100), "i");
+      const users = await UserModel.find({ $or: [{ email: re }, { name: re }] }).select("_id").limit(200).lean();
+      const or = [{ action: re }, { "details.message": re }, { user_id: { $in: users.map((u: any) => u._id) } }];
+      if (mongoFilter.$or) { mongoFilter.$and = [{ $or: mongoFilter.$or }, { $or: or }]; delete mongoFilter.$or; } else mongoFilter.$or = or;
+    }
     if (filters.at) {
       const atStr = String(filters.at);
       const date = atStr.length === 10 ? new Date(`${atStr}T00:00:00.000Z`) : new Date(atStr);
@@ -393,7 +409,6 @@ export class LogService {
         $gte: date,
         $lt: nextDay,
       };
-      delete mongoFilter.at;
       logger.info("🟢 [UTC Filter - at]", mongoFilter.created_at);
     } else if (filters.from || filters.to) {
       mongoFilter.created_at = {};
@@ -411,8 +426,6 @@ export class LogService {
           : new Date(toStr);
         mongoFilter.created_at.$lte = toDate;
       }
-      delete mongoFilter.from;
-      delete mongoFilter.to;
       logger.info("🟢 [UTC Filter - from/to]", mongoFilter.created_at);
     }
     logger.info("🔵 [LogService._query] Final mongoFilter:", mongoFilter);

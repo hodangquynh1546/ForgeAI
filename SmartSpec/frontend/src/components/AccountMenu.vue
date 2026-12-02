@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import axiosClient from '@/utils/axiosClient'
 import { socket } from '@/utils/socket'
-import { logout as authLogout } from '@/utils/authGuard'
+import { isAdmin, logout as authLogout } from '@/utils/authGuard'
 import { workhub, fetchUserStatus, unlinkAccount } from '@/composables/useWorkhub'
 import PersonalInfor from '@/components/PersonalInfor.vue'
 import ModelSelectionModal from '@/components/ModelSelectionModal.vue'
@@ -39,6 +39,8 @@ const openModels = pick(() => { showModels.value = true })
 const openClaude = pick(() => router.push('/connect-claude'))
 const openNotifications = pick(() => router.push('/notifications'))
 const openOrg = pick(() => router.push('/org'))
+const admin = isAdmin()
+const openAdmin = pick(() => router.push('/admin'))
 async function signOut() {
   open.value = false
   if (socket?.connected) socket.disconnect()
@@ -64,6 +66,7 @@ async function unlinkWorkhub() {
         <span>{{ user.email }}</span>
         <small v-if="workhub.linked">WorkHub: {{ workhub.email }}</small>
       </div>
+      <button v-if="admin" role="menuitem" @click="openAdmin"><span class="material-symbols-outlined">admin_panel_settings</span> Trang quản trị</button>
       <button role="menuitem" @click="openProfile"><span class="material-symbols-outlined">person</span> Thông tin cá nhân</button>
       <button role="menuitem" @click="openModels"><span class="material-symbols-outlined">smart_toy</span> Chọn mô hình AI</button>
       <button role="menuitem" @click="openOrg"><span class="material-symbols-outlined">corporate_fare</span> Workspace và team</button>
