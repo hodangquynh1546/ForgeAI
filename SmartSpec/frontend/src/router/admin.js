@@ -11,6 +11,7 @@ const adminRoutes = [
     children: [
       { path: '', name: 'AdminDashboard', component: () => import('../admin/OverviewView.vue') },
       { path: 'users', name: 'AdminUsers', component: () => import('../admin/UsersView.vue') },
+      { path: 'users/:id', name: 'AdminUser', component: () => import('../admin/UserDetailView.vue') },
       { path: 'projects', name: 'AdminProjects', component: () => import('../admin/ProjectsView.vue') },
       { path: 'ai', name: 'AdminAi', component: () => import('../admin/AiView.vue') },
       { path: 'logs', name: 'AdminLogs', component: () => import('../admin/LogsView.vue') },

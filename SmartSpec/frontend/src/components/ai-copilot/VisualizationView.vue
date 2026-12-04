@@ -11,7 +11,7 @@
         <div class="viz-header">
           <h3>{{ item.name }}</h3>
           <div class="header-actions">
-            <span class="badge">{{ item.priority || 'medium' }}</span>
+            <span class="badge">{{ priorityLabel(item.priority) }}</span>
             <button @click="editMode = !editMode" class="edit-btn">
               <span class="material-symbols-outlined">{{ editMode ? 'close' : 'edit' }}</span>
             </button>
@@ -34,7 +34,29 @@
                 <button @click="editingField = null" class="cancel-btn small">Huỷ</button>
               </div>
             </div>
-            <p v-else>{{ item.goal }}</p>
+            <p v-else>{{ item.goal || 'Chưa có mục tiêu' }}</p>
+          </div>
+          <div class="viz-section" v-if="item.description">
+            <h4><span class="material-symbols-outlined">notes</span>Mô tả</h4>
+            <p>{{ item.description }}</p>
+          </div>
+          <div class="viz-section" v-if="item.actor?.name">
+            <h4><span class="material-symbols-outlined">person</span>Tác nhân</h4>
+            <p>{{ item.actor.name }}</p>
+          </div>
+          <div class="viz-section" v-if="item.preconditions?.length">
+            <h4><span class="material-symbols-outlined">rule</span>Tiền điều kiện</h4>
+            <ul class="plain-list"><li v-for="(c, i) in item.preconditions" :key="i">{{ c }}</li></ul>
+          </div>
+          <div class="viz-section" v-if="item.main_flow?.length">
+            <h4><span class="material-symbols-outlined">format_list_numbered</span>Luồng chính</h4>
+            <ol class="flow-list">
+              <li v-for="(st, i) in item.main_flow" :key="i">
+                <strong v-if="st.actor">{{ st.actor }}:</strong> {{ st.action }}
+                <span v-if="st.expected_result" class="flow-result">→ {{ st.expected_result }}</span>
+              </li>
+            </ol>
+            <p class="viz-hint">Sửa luồng chính ở tab Use case.</p>
           </div>
           <div class="viz-section" v-if="item.role">
             <h4>
@@ -100,9 +122,9 @@
               </div>
             </div>
             <div v-else class="tag-list">
-              <span v-if="!item.inputs || item.inputs.length === 0" class="empty-list">Không có đầu vào</span>
-              <span v-for="(input, idx) in (item.inputs || [])" :key="idx" class="tag">
-                <span v-if="editingListItem !== `inputs-${idx}`">{{ input }}</span>
+              <span v-if="!editedItem.inputs?.length" class="empty-list">Không có đầu vào</span>
+              <span v-for="(input, idx) in (editedItem.inputs || [])" :key="idx" class="tag">
+                <span v-if="editingListItem !== `inputs-${idx}`">{{ ioName(input) }}</span>
                 <input 
                   v-else
                   v-model="editedListItemValue"
@@ -114,7 +136,7 @@
                 />
                 <button 
                   v-if="editingListItem !== `inputs-${idx}`"
-                  @click.stop="editListItem('inputs', idx, input)" 
+                  @click.stop="editListItem('inputs', idx, ioName(input))" 
                   class="tag-edit"
                   title="Sửa"
                 >
@@ -141,9 +163,9 @@
               </div>
             </div>
             <div v-else class="tag-list">
-              <span v-if="!item.outputs || item.outputs.length === 0" class="empty-list">Không có đầu ra</span>
-              <span v-for="(output, idx) in (item.outputs || [])" :key="idx" class="tag">
-                <span v-if="editingListItem !== `outputs-${idx}`">{{ output }}</span>
+              <span v-if="!editedItem.outputs?.length" class="empty-list">Không có đầu ra</span>
+              <span v-for="(output, idx) in (editedItem.outputs || [])" :key="idx" class="tag">
+                <span v-if="editingListItem !== `outputs-${idx}`">{{ ioName(output) }}</span>
                 <input 
                   v-else
                   v-model="editedListItemValue"
@@ -155,7 +177,7 @@
                 />
                 <button 
                   v-if="editingListItem !== `outputs-${idx}`"
-                  @click.stop="editListItem('outputs', idx, output)" 
+                  @click.stop="editListItem('outputs', idx, ioName(output))" 
                   class="tag-edit"
                   title="Sửa"
                 >
@@ -219,7 +241,7 @@
         <div class="viz-header">
           <h3>{{ item.title }}</h3>
           <div class="header-actions">
-            <span class="badge" :class="item.test_type">{{ item.test_type }}</span>
+            <span class="badge" :class="item.test_type">{{ $testType(item.test_type) }}</span>
             <button @click="editMode = !editMode" class="edit-btn">
               <span class="material-symbols-outlined">{{ editMode ? 'close' : 'edit' }}</span>
             </button>
@@ -260,8 +282,8 @@
               </div>
             </div>
             <ol v-else class="step-list">
-              <li v-if="!item.steps || item.steps.length === 0" class="empty-list">Không có bước</li>
-              <li v-for="(step, idx) in (item.steps || [])" :key="idx" class="step-item">
+              <li v-if="!editedItem.steps?.length" class="empty-list">Không có bước</li>
+              <li v-for="(step, idx) in (editedItem.steps || [])" :key="idx" class="step-item">
                 <strong>{{ step.step_number || idx + 1 }}.</strong> 
                 <span v-if="editingListItem !== `steps-${idx}`">{{ step.action || step }}</span>
                 <input 
@@ -604,6 +626,7 @@
 </template>
 
 <script setup>
+import { priorityLabel } from '@/utils/fieldLabels'
 import { ref, watch, computed } from 'vue'
 import { updateTableInDatabase, getDatabaseById, usecaseApi } from '@/api/project'
 import { updateTestCase } from '@/api/testcase'
@@ -637,6 +660,14 @@ const editingColumn = ref({})
 const editingListItem = ref(null) // Track which list item is being edited (e.g., 'inputs-0', 'outputs-1')
 const editedListItemValue = ref('') // Value being edited for list item
 
+// inputs/outputs của use case là { name, type, required }; bản cũ có thể là chuỗi.
+const ioName = (x) => (typeof x === 'string' ? x : x?.name ?? '')
+const toIo = (list, prev = []) => (list || [])
+  .map((x) => (typeof x === 'string' ? x.trim() : x))
+  .filter((x) => (typeof x === 'string' ? x : x?.name))
+  .map((x) => (typeof x === 'string' ? (prev.find((p) => ioName(p) === x && typeof p === 'object') ?? { name: x, type: 'string', required: true }) : x))
+const clone = (v) => JSON.parse(JSON.stringify(v ?? {}))
+
 // Computed properties for usecase/testcase editing
 const tasksText = computed({
   get: () => editedItem.value.tasks ? editedItem.value.tasks.join('\n') : '',
@@ -646,16 +677,16 @@ const tasksText = computed({
 })
 
 const inputsText = computed({
-  get: () => editedItem.value.inputs ? editedItem.value.inputs.join(', ') : '',
+  get: () => (editedItem.value.inputs || []).map(ioName).join(', '),
   set: (val) => {
-    editedItem.value.inputs = val.split(',').map(i => i.trim()).filter(i => i)
+    editedItem.value.inputs = toIo(val.split(','), editedItem.value.inputs)
   }
 })
 
 const outputsText = computed({
-  get: () => editedItem.value.outputs ? editedItem.value.outputs.join(', ') : '',
+  get: () => (editedItem.value.outputs || []).map(ioName).join(', '),
   set: (val) => {
-    editedItem.value.outputs = val.split(',').map(o => o.trim()).filter(o => o)
+    editedItem.value.outputs = toIo(val.split(','), editedItem.value.outputs)
   }
 })
 
@@ -686,7 +717,8 @@ const stepsText = computed({
 // Watch for item changes
 watch(() => props.item, (newItem) => {
   if (newItem) {
-    editedItem.value = { ...newItem }
+    // Bản sao sâu: sửa tại chỗ không được đụng vào mảng của dữ liệu gốc khi chưa lưu
+    editedItem.value = clone(newItem)
     // Ensure role is an object
     if (props.itemType === 'usecase' && typeof editedItem.value.role === 'string') {
       editedItem.value.role = { name: editedItem.value.role }
@@ -732,20 +764,9 @@ const deleteColumn = (idx) => {
 const saveChanges = async () => {
   try {
     if (props.itemType === 'usecase' && props.versionId) {
-      // Backend tìm usecase bằng field 'id' trong requirement_model, không phải '_id'
-      // Usecase từ API trả về requirement_model array, mỗi item có field 'id'
-      const usecaseId = props.item.id
-      if (!usecaseId) {
-        console.error('Usecase ID not found. Item:', props.item)
-        throw new Error('Usecase ID not found. Usecase must have an "id" field.')
-      }
-      console.log('Updating usecase:', { 
-        versionId: props.versionId, 
-        usecaseId, 
-        itemId: props.item.id,
-        item_id: props.item._id,
-        data: editedItem.value 
-      })
+      // Backend tìm use case theo _id trong phiên bản (Usecase.findOne({ _id, version_id }))
+      const usecaseId = props.item._id || props.item.id
+      if (!usecaseId) throw new Error('Không tìm thấy mã use case')
       await usecaseApi.updateUsecase(props.versionId, usecaseId, editedItem.value)
       emit('item-updated', editedItem.value, props.itemType)
       emit('refresh-requested')
@@ -825,7 +846,7 @@ const saveChanges = async () => {
 }
 
 const cancelEdit = () => {
-  editedItem.value = { ...props.item }
+  editedItem.value = clone(props.item)
   editMode.value = false
   editingField.value = null
   editingColumnIdx.value = -1
@@ -836,46 +857,38 @@ const startEditField = (fieldName) => {
   if (fieldName === 'tasks') {
     // Initialize tasksText
     tasksText.value = editedItem.value.tasks ? editedItem.value.tasks.join('\n') : ''
-  } else if (fieldName === 'inputs') {
-    inputsText.value = editedItem.value.inputs ? editedItem.value.inputs.join(', ') : ''
-  } else if (fieldName === 'outputs') {
-    outputsText.value = editedItem.value.outputs ? editedItem.value.outputs.join(', ') : ''
   }
 }
 
-const saveField = async () => {
-  if (!editingField.value) return
-  
+// Lưu mục đang xem (sửa một trường hoặc một phần tử danh sách). Trả về false nếu lỗi.
+const persist = async () => {
   try {
     if (props.itemType === 'usecase' && props.versionId) {
-      // Backend tìm usecase bằng field 'id' trong requirement_model, không phải '_id'
-      // Usecase từ API trả về requirement_model array, mỗi item có field 'id'
-      const usecaseId = props.item.id
-      if (!usecaseId) {
-        console.error('Usecase ID not found. Item:', props.item)
-        throw new Error('Usecase ID not found. Usecase must have an "id" field.')
-      }
-      console.log('Updating usecase:', { 
-        versionId: props.versionId, 
-        usecaseId, 
-        itemId: props.item.id,
-        item_id: props.item._id,
-        data: editedItem.value 
-      })
-      await usecaseApi.updateUsecase(props.versionId, usecaseId, editedItem.value)
-      emit('item-updated', editedItem.value, props.itemType)
+      // Backend tìm use case theo _id trong phiên bản (Usecase.findOne({ _id, version_id }))
+      const usecaseId = props.item._id || props.item.id
+      if (!usecaseId) throw new Error('Không tìm thấy mã use case')
+      const data = { ...editedItem.value, inputs: toIo(editedItem.value.inputs), outputs: toIo(editedItem.value.outputs) }
+      await usecaseApi.updateUsecase(props.versionId, usecaseId, data)
+      emit('item-updated', data, props.itemType)
       emit('refresh-requested')
     } else if (props.itemType === 'testcase' && props.item._id) {
       await updateTestCase(props.item._id, editedItem.value)
       emit('item-updated', editedItem.value, props.itemType)
       emit('refresh-requested')
     }
-    editingField.value = null
+    return true
   } catch (error) {
     console.error('Error saving field:', error)
     const errorMsg = error.response?.data?.message || error.response?.data?.error || error.message
-    alert('Lưu thay đổi thất bại:' + errorMsg)
+    alert('Lưu thay đổi thất bại: ' + errorMsg)
+    editedItem.value = clone(props.item)
+    return false
   }
+}
+
+const saveField = async () => {
+  if (!editingField.value) return
+  if (await persist()) editingField.value = null
 }
 
 const addListItem = (fieldName) => {
@@ -894,8 +907,13 @@ const saveListItem = async (fieldName, index) => {
     if (!editedItem.value[fieldName]) {
       editedItem.value[fieldName] = []
     }
-    editedItem.value[fieldName][index] = editedListItemValue.value.trim()
-    await saveField()
+    const v = editedListItemValue.value.trim()
+    const cur = editedItem.value[fieldName][index]
+    editedItem.value[fieldName][index] = cur && typeof cur === 'object' ? { ...cur, name: v } : v
+    await persist()
+  } else if (editedItem.value[fieldName]?.[index] === '') {
+    // Bỏ phần tử rỗng vừa thêm mà không nhập gì
+    editedItem.value[fieldName].splice(index, 1)
   }
   cancelEditListItem()
 }
@@ -918,7 +936,7 @@ const cancelEditListItem = () => {
 const removeListItem = async (fieldName, index) => {
   if (editedItem.value[fieldName]) {
     editedItem.value[fieldName].splice(index, 1)
-    await saveField()
+    await persist()
   }
 }
 
@@ -946,7 +964,7 @@ const saveStepItem = async (index) => {
         action: editedListItemValue.value.trim()
       }
     }
-    await saveField()
+    await persist()
   }
   cancelEditListItem()
 }
@@ -960,7 +978,7 @@ const removeStepItem = async (index) => {
         step.step_number = idx + 1
       }
     })
-    await saveField()
+    await persist()
   }
 }
 
@@ -1009,7 +1027,7 @@ const addStepItem = () => {
   justify-content: space-between;
   margin-bottom: 24px;
   padding-bottom: 16px;
-  border-bottom: 2px solid var(--ink);
+  border-bottom: 2px solid var(--border);
 }
 
 .viz-header h3 {
@@ -1023,7 +1041,7 @@ const addStepItem = () => {
   border-radius: var(--radius-field);
   font-size: 12px;
   font-weight: 500;
-  background: var(--ink);
+  background: var(--surface);
   color: var(--muted);
 }
 
@@ -1081,8 +1099,8 @@ const addStepItem = () => {
 
 .tag {
   padding: 4px 12px;
-  background: var(--ink);
-  border: 1px solid var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   font-size: 13px;
   color: var(--muted);
@@ -1091,13 +1109,13 @@ const addStepItem = () => {
 .columns-table {
   width: 100%;
   border-collapse: collapse;
-  background: var(--ink);
+  background: var(--surface);
   border-radius: var(--radius-sm);
   overflow: hidden;
 }
 
 .columns-table thead {
-  background: var(--ink);
+  background: var(--surface);
 }
 
 .columns-table th {
@@ -1106,25 +1124,25 @@ const addStepItem = () => {
   font-size: 13px;
   font-weight: 600;
   color: var(--muted);
-  border-bottom: 2px solid var(--ink);
+  border-bottom: 2px solid var(--border);
 }
 
 .columns-table td {
   padding: 12px;
   font-size: 13px;
   color: var(--muted);
-  border-bottom: 1px solid var(--ink);
+  border-bottom: 1px solid var(--border);
 }
 
 .columns-table code {
-  background: var(--ink);
+  background: var(--surface);
   padding: 2px 6px;
   border-radius: var(--radius-sm);
   font-family: 'Consolas', 'Monaco', monospace;
 }
 
 .json-preview {
-  background: var(--ink);
+  background: var(--surface);
   padding: 16px;
   border-radius: var(--radius-sm);
   overflow-x: auto;
@@ -1156,13 +1174,13 @@ const addStepItem = () => {
 
 .edit-btn:hover,
 .add-btn:hover {
-  background: var(--ink);
+  background: var(--sunken);
 }
 
 .edit-section {
   margin-bottom: 24px;
   padding: 16px;
-  background: var(--ink);
+  background: var(--surface);
   border-radius: var(--radius-sm);
 }
 
@@ -1182,8 +1200,8 @@ const addStepItem = () => {
 .form-textarea {
   width: 100%;
   padding: 8px 12px;
-  background: var(--ink);
-  border: 1px solid var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   color: var(--muted);
   font-size: 13px;
@@ -1192,7 +1210,7 @@ const addStepItem = () => {
 .form-input:focus,
 .form-textarea:focus {
   outline: none;
-  border-color: var(--ink);
+  border-color: var(--border);
 }
 
 .section-header {
@@ -1204,7 +1222,7 @@ const addStepItem = () => {
 
 .icon-btn {
   background: transparent;
-  border: 1px solid var(--ink);
+  border: 1px solid var(--border);
   color: var(--muted);
   padding: 4px 8px;
   border-radius: 999px;
@@ -1215,7 +1233,7 @@ const addStepItem = () => {
 }
 
 .icon-btn:hover {
-  background: var(--ink);
+  background: var(--sunken);
 }
 
 .icon-btn.small {
@@ -1231,13 +1249,13 @@ const addStepItem = () => {
 }
 
 .columns-table tr.editable:hover {
-  background: var(--ink);
+  background: var(--sunken);
 }
 
 .inline-input,
 .inline-select {
-  background: var(--ink);
-  border: 1px solid var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   padding: 4px 8px;
   color: var(--muted);
@@ -1282,7 +1300,7 @@ const addStepItem = () => {
 }
 
 .save-btn:hover {
-  background: var(--ink);
+  background: var(--sunken);
 }
 
 .cancel-btn {
@@ -1312,7 +1330,7 @@ const addStepItem = () => {
 }
 
 .info-item code {
-  background: var(--ink);
+  background: var(--surface);
   padding: 4px 8px;
   border-radius: var(--radius-sm);
   font-family: 'Consolas', 'Monaco', monospace;
@@ -1346,7 +1364,7 @@ const addStepItem = () => {
 }
 
 .inline-edit-btn:hover {
-  background: var(--ink);
+  background: var(--sunken);
   color: var(--muted);
 }
 
@@ -1383,9 +1401,9 @@ const addStepItem = () => {
 }
 
 .tag-add {
-  background: var(--ink);
-  border: none;
-  color: white;
+  background: var(--surface);
+  border: 1px dashed var(--border-strong);
+  color: var(--muted);
   cursor: pointer;
   padding: 4px 12px;
   border-radius: var(--radius-sm);
@@ -1394,7 +1412,7 @@ const addStepItem = () => {
 }
 
 .tag-add:hover {
-  background: var(--ink);
+  background: var(--sunken);
 }
 
 .tag-edit {
@@ -1423,8 +1441,8 @@ const addStepItem = () => {
 }
 
 .tag-input {
-  background: var(--ink);
-  border: 1px solid var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   padding: 2px 6px;
   color: var(--muted);
@@ -1483,7 +1501,7 @@ const addStepItem = () => {
 
 .task-remove:hover,
 .step-remove:hover {
-  background: var(--danger);
+  background: var(--danger-soft);
   color: var(--danger);
 }
 
@@ -1504,7 +1522,7 @@ const addStepItem = () => {
 
 .task-add:hover,
 .step-add:hover {
-  background: var(--ink);
+  background: var(--sunken);
 }
 
 .step-item {
@@ -1537,8 +1555,8 @@ const addStepItem = () => {
 }
 
 .step-input {
-  background: var(--ink);
-  border: 1px solid var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   padding: 4px 8px;
   color: var(--muted);
@@ -1558,7 +1576,7 @@ const addStepItem = () => {
 }
 
 .column-row:hover {
-  background: var(--ink);
+  background: var(--sunken);
 }
 
 .text-success {
@@ -1589,4 +1607,8 @@ const addStepItem = () => {
   background: var(--ink);
   color: white;
 }
+
+.plain-list, .flow-list { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 13px; color: var(--text); }
+.flow-result { color: var(--muted); }
+.viz-hint { font-size: 12px; color: var(--muted); margin-top: 6px; }
 </style>

@@ -48,7 +48,6 @@
                     placeholder="Nhập tiêu đề test case"
                     required
                     :class="{ error: !formData.title && submitted }"
-                    @blur="autoFormatTitle"
                   />
                   <div class="title-format-hint">Định dạng: UC{số} - {Tính năng} - {Kịch bản}</div>
                   <div v-if="!formData.title && submitted" class="error-message">
@@ -215,13 +214,14 @@
 
                       <div class="step-content">
                         <div class="form-group full-width">
-                          <label class="form-label">Hành động</label>
+                          <label class="form-label required">Hành động</label>
                           <div class="action-input-group">
                             <textarea
                               v-model="step.action"
                               class="form-textarea"
                               rows="3"
                               placeholder="Mô tả hành động cần thực hiện..."
+                              :class="{ error: submitted && index === 0 && !hasStepAction }"
                             ></textarea>
                             <button
                               type="button"
@@ -1050,9 +1050,6 @@
             </button>
 
             <div class="nav-right">
-              <button type="button" class="btn btn-outline" @click="saveDraft" :disabled="saving">
-                Lưu nháp
-              </button>
 
               <button
                 v-if="currentStep < steps.length - 1"
@@ -1257,6 +1254,7 @@ export default {
     })
 
     const isEdit = computed(() => !!props.testcase)
+    const hasStepAction = computed(() => formData.value.steps.some((st) => (st.action || '').trim()))
 
     // Step Navigation
     const nextStep = () => {
@@ -1277,71 +1275,6 @@ export default {
       }
     }
 
-    // Auto-format title to UC{number} - {Feature} - {Scenario} format
-    const autoFormatTitle = () => {
-      if (!formData.value.title.trim() || isEdit.value) return
-
-      const title = formData.value.title.trim()
-
-      // Check if title already matches the format
-      const ucFormatRegex = /^UC\d+\s*-\s*.+\s*-\s*.+$/
-      if (ucFormatRegex.test(title)) return
-
-      // Extract UC number, feature, and scenario from the title
-      let ucNumber = 1
-      let feature = ''
-      let scenario = ''
-
-      // Try to extract UC number if present
-      const ucMatch = title.match(/UC\s*(\d+)/i)
-      if (ucMatch) {
-        ucNumber = parseInt(ucMatch[1])
-        // Remove the UC part from title for further processing
-        const remaining = title.replace(ucMatch[0], '').trim()
-
-        // Split by common separators to get feature and scenario
-        const parts = remaining
-          .split(/[-–—]/)
-          .map((part) => part.trim())
-          .filter((part) => part)
-
-        if (parts.length >= 2) {
-          feature = parts[0]
-          scenario = parts.slice(1).join(' - ')
-        } else if (parts.length === 1) {
-          feature = parts[0]
-          scenario = 'Thành công với thông tin hợp lệ' // Default scenario
-        }
-      } else {
-        // No UC number found, split the title to extract feature and scenario
-        const parts = title
-          .split(/[-–—]/)
-          .map((part) => part.trim())
-          .filter((part) => part)
-
-        if (parts.length >= 2) {
-          feature = parts[0]
-          scenario = parts.slice(1).join(' - ')
-        } else if (parts.length === 1) {
-          feature = parts[0]
-          scenario = 'Thành công với thông tin hợp lệ'
-        }
-
-        // Get next UC number (in real app, this would come from API)
-        ucNumber = getNextUcNumber()
-      }
-
-      // Format the title
-      if (feature && scenario) {
-        formData.value.title = `UC${ucNumber} - ${feature} - ${scenario}`
-      }
-    }
-
-    const getNextUcNumber = () => {
-      // In real app, this would fetch the next available UC number from API
-      // For now, return a mock number
-      return Math.floor(Math.random() * 100) + 1
-    }
 
     // Initialize form data
     const initializeForm = () => {
@@ -1908,7 +1841,15 @@ export default {
     const validateForm = () => {
       submitted.value = true
 
-      if (!formData.value.title || !formData.value.test_type || !formData.value.priority) {
+      if (!formData.value.title?.trim() || !formData.value.test_type || !formData.value.priority) {
+        currentStep.value = 0
+        toast.error('Nhập tiêu đề, loại kiểm thử và độ ưu tiên')
+        return false
+      }
+      if (!hasStepAction.value) {
+        // Máy chủ bắt buộc ít nhất một bước có hành động: đưa người dùng về đúng bước
+        currentStep.value = steps.value.findIndex((s) => s.id === 'conditions')
+        toast.error('Cần ít nhất một bước có mô tả hành động')
         return false
       }
 
@@ -1932,10 +1873,7 @@ export default {
     }
 
     const handleSubmit = async () => {
-      if (!validateForm()) {
-        toast.error('Vui lòng sửa lỗi trong biểu mẫu trước khi gửi')
-        return
-      }
+      if (!validateForm()) return
 
       saving.value = true
 
@@ -1944,9 +1882,10 @@ export default {
           ...formData.value,
           project_id: props.projectId,
           version_id: props.versionId,
-          steps: formData.value.steps.map((step) => ({
-            step_number: step.step_number,
-            action: step.action,
+          // Bỏ bước trống, đánh số lại liên tục
+          steps: formData.value.steps.filter((step) => (step.action || '').trim()).map((step, i) => ({
+            step_number: i + 1,
+            action: step.action.trim(),
             input_data: step.input_data,
             expected_immediate_result: step.expected_immediate_result,
           })),
@@ -1971,8 +1910,8 @@ export default {
           },
         }
 
+        // Trang cha gọi API rồi mới báo thành công/thất bại theo kết quả thật
         emit('save', finalData)
-        toast.success(`Đã ${isEdit.value ? 'cập nhật' : 'tạo'} test case`)
       } catch (error) {
         console.error('Error saving test case:', error)
         toast.error(`Không ${isEdit.value ? 'cập nhật' : 'tạo'} được test case`)
@@ -1981,9 +1920,6 @@ export default {
       }
     }
 
-    const saveDraft = () => {
-      toast.success('Đã lưu nháp')
-    }
 
     onMounted(() => {
       initializeForm()
@@ -2003,6 +1939,7 @@ export default {
       newAutomationTag,
       databaseOperations,
       isEdit,
+      hasStepAction,
 
       // Modal states
       showStepTemplates,
@@ -2024,7 +1961,6 @@ export default {
       nextStep,
       prevStep,
       goToStep,
-      autoFormatTitle,
       showActionSuggestions,
       addStep,
       removeStep,
@@ -2071,7 +2007,6 @@ export default {
       validateTestDataJson,
       validateApiResponseSchema,
       handleSubmit,
-      saveDraft,
     }
   },
 }

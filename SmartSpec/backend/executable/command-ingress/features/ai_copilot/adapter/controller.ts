@@ -1,6 +1,19 @@
 import logger from "../../../../../lib/logger";
 import { Request, Response } from "express";
 import { AICopilotService } from "../domain/service";
+import { AiGatewayError } from "../../ai_gateway/domain/gateway";
+
+/** Người gọi (middleware `requireAuthorizedUser` gắn `req.getSubject`; trước đây đọc `req.user` vốn không bao giờ có). */
+const userOf = (req: Request): string | null => {
+  const fn = (req as any).getSubject;
+  return typeof fn === "function" ? String(fn.call(req)) : null;
+};
+/** Lỗi của Cổng AI (tắt AI, ngoài dự án được phép, chạm giới hạn, hết hạn mức…) giữ mã trạng thái và code riêng. */
+const sendError = (res: Response, error: any, fallback: string) => {
+  if (error instanceof AiGatewayError) return res.status(error.status).json({ error: error.message, code: error.code });
+  logger.error(fallback, error);
+  return res.status(500).json({ error: error?.message || fallback });
+};
 
 export class AICopilotController {
   private service: AICopilotService;
@@ -13,7 +26,7 @@ export class AICopilotController {
   getChatSessions = async (req: Request, res: Response) => {
     try {
       const { projectId } = req.params;
-      const userId = (req as any).user?.userId || (req as any).user?._id;
+      const userId = userOf(req);
       
       if (!userId) {
         return res.status(401).json({ error: "User not authenticated" });
@@ -31,7 +44,7 @@ export class AICopilotController {
     try {
       const { projectId } = req.params;
       const { versionId, title, messages, contextItems } = req.body;
-      const userId = (req as any).user?.userId || (req as any).user?._id;
+      const userId = userOf(req);
       
       if (!userId) {
         return res.status(401).json({ error: "User not authenticated" });
@@ -55,7 +68,7 @@ export class AICopilotController {
   getChatSession = async (req: Request, res: Response) => {
     try {
       const { projectId, chatId } = req.params;
-      const userId = (req as any).user?.userId || (req as any).user?._id;
+      const userId = userOf(req);
       
       if (!userId) {
         return res.status(401).json({ error: "User not authenticated" });
@@ -76,7 +89,7 @@ export class AICopilotController {
     try {
       const { projectId, chatId } = req.params;
       const { title, messages, contextItems, is_archived, is_pinned } = req.body;
-      const userId = (req as any).user?.userId || (req as any).user?._id;
+      const userId = userOf(req);
       
       if (!userId) {
         return res.status(401).json({ error: "User not authenticated" });
@@ -101,7 +114,7 @@ export class AICopilotController {
   deleteChatSession = async (req: Request, res: Response) => {
     try {
       const { projectId, chatId } = req.params;
-      const userId = (req as any).user?.userId || (req as any).user?._id;
+      const userId = userOf(req);
       
       if (!userId) {
         return res.status(401).json({ error: "User not authenticated" });
@@ -118,87 +131,39 @@ export class AICopilotController {
   chat = async (req: Request, res: Response) => {
     try {
       const { projectId } = req.params;
-      
-      // Debug: Log raw request body
-      logger.info('Raw request body:', JSON.stringify(req.body, null, 2));
-      logger.info('Request headers:', req.headers);
-      logger.info('Content-Type:', req.headers['content-type']);
-      
-      // Try to get message from different possible locations
-      let message = req.body?.message;
-      let versionId = req.body?.versionId;
-      let context = req.body?.context || [];
-      let conversationHistory = req.body?.conversationHistory || [];
-      let stream = req.body?.stream || false;
+      const userId = userOf(req);
+      const message = req.body?.message;
+      const versionId = req.body?.versionId;
+      const context = req.body?.context || [];
+      const conversationHistory = req.body?.conversationHistory || [];
+      const stream = !!req.body?.stream;
 
-      // Debug log
-      logger.info('Chat request received:', {
-        projectId,
-        versionId,
-        message: message ? `${message.substring(0, 50)}...` : 'null/undefined',
-        messageLength: message?.length || 0,
-        messageType: typeof message,
-        hasContext: !!context,
-        contextLength: context?.length || 0,
-        conversationHistoryLength: conversationHistory?.length || 0,
-        stream,
-        bodyKeys: Object.keys(req.body || {})
-      });
-
-      if (!message || typeof message !== 'string' || !message.trim()) {
-        logger.error('Invalid message:', { 
-          message, 
-          type: typeof message,
-          body: req.body,
-          bodyKeys: Object.keys(req.body || {})
-        });
+      if (!message || typeof message !== "string" || !message.trim()) {
         return res.status(400).json({ error: "Message is required" });
       }
 
-      // If streaming is requested, use SSE
+      // Stream (SSE). CORS do middleware chung đặt, không ghi đè ở đây.
       if (stream) {
-        res.setHeader('Content-Type', 'text/event-stream');
-        res.setHeader('Cache-Control', 'no-cache');
-        res.setHeader('Connection', 'keep-alive');
-        res.setHeader('Access-Control-Allow-Origin', '*');
-        res.setHeader('Access-Control-Allow-Credentials', 'true');
-
+        res.setHeader("Content-Type", "text/event-stream");
+        res.setHeader("Cache-Control", "no-cache");
+        res.setHeader("Connection", "keep-alive");
         try {
-          await this.service.chatStream(
-            projectId,
-            versionId || null,
-            message,
-            context,
-            conversationHistory,
-            (chunk: string) => {
-              if (chunk) {
-                res.write(`data: ${JSON.stringify({ content: chunk })}\n\n`);
-              }
-            }
-          );
+          await this.service.chatStream(projectId, versionId || null, message, context, conversationHistory, (chunk: string) => {
+            if (chunk) res.write(`data: ${JSON.stringify({ content: chunk })}\n\n`);
+          }, userId);
           res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
-          res.end();
         } catch (error: any) {
-          logger.error("Streaming error:", error);
-          res.write(`data: ${JSON.stringify({ error: error.message || "Internal server error" })}\n\n`);
-          res.end();
+          if (!(error instanceof AiGatewayError)) logger.error("Streaming error:", error);
+          res.write(`data: ${JSON.stringify({ error: error.message || "Internal server error", code: error.code })}\n\n`);
         }
+        res.end();
         return;
       }
 
-      // Non-streaming response
-      const result = await this.service.chat(
-        projectId,
-        versionId || null,
-        message,
-        context,
-        conversationHistory
-      );
-
+      const result = await this.service.chat(projectId, versionId || null, message, context, conversationHistory, userId);
       res.json(result);
     } catch (error: any) {
-      logger.error("AI Copilot chat error:", error);
-      res.status(500).json({ error: error.message || "Internal server error" });
+      sendError(res, error, "AI Copilot chat error");
     }
   };
 
@@ -246,16 +211,10 @@ export class AICopilotController {
       const { projectId } = req.params;
       const { versionId, ...options } = req.body;
 
-      const analysis = await this.service.analyzeProject(
-        projectId,
-        versionId || null,
-        options
-      );
-
+      const analysis = await this.service.analyzeProject(projectId, versionId || null, options, userOf(req));
       res.json(analysis);
     } catch (error: any) {
-      logger.error("AI Copilot analysis error:", error);
-      res.status(500).json({ error: error.message || "Internal server error" });
+      sendError(res, error, "AI Copilot analysis error");
     }
   };
 }

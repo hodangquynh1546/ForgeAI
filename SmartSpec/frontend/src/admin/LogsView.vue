@@ -1,13 +1,20 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useToast } from 'vue-toastification'
 import axiosClient from '@/utils/axiosClient'
 import { ACTION_LABELS, LEVEL_LABELS, TARGET_LABELS, apiError, fmtDateTime } from './shared'
+import { displayIp } from '@/work/auditLabels'
 
 /** Nhật ký toàn hệ thống: tìm, lọc theo mức/loại/khoảng ngày, phân trang, xem chi tiết thay đổi, xuất CSV/JSON. */
 const toast = useToast()
+const route = useRoute()
+const router = useRouter()
 const PAGE = 50
 const filters = ref({ q: '', level: '', target_type: '', from: '', to: '' })
+// lọc theo một tài khoản (mở từ trang chi tiết người dùng: ?user_id=)
+const userId = ref(typeof route.query.user_id === 'string' ? route.query.user_id : '')
+const clearUser = () => { userId.value = ''; router.replace({ query: {} }); page.value = 1; load() }
 const page = ref(1)
 const result = ref(null)
 const failure = ref(null)
@@ -15,6 +22,7 @@ const openId = ref(null)
 
 const params = computed(() => {
   const p = { page: page.value, limit: PAGE }
+  if (userId.value) p.user_id = userId.value
   for (const [k, v] of Object.entries(filters.value)) if (v) p[k] = v
   return p
 })
@@ -74,6 +82,12 @@ async function exportAs(format) {
 
   <p v-if="failure" class="wk-card wk-alert">{{ failure }}</p>
 
+  <div v-if="userId" class="wk-row">
+    <span class="ad-pill ink">Chỉ của một tài khoản<template v-if="result?.items?.[0]?.user_id?.email">: {{ result.items[0].user_id.email }}</template></span>
+    <router-link class="ad-sub" :to="`/admin/users/${userId}`">Mở tài khoản</router-link>
+    <button class="wk-btn wk-btn-small wk-btn-secondary" type="button" @click="clearUser">Bỏ lọc</button>
+  </div>
+
   <div class="ad-toolbar">
     <input v-model="filters.q" type="search" placeholder="Tìm theo người, hành động, nội dung…" aria-label="Tìm trong nhật ký" />
     <select v-model="filters.level" aria-label="Mức"><option value="">Mọi mức</option><option v-for="(l, k) in LEVEL_LABELS" :key="k" :value="k">{{ l }}</option></select>
@@ -103,7 +117,7 @@ async function exportAs(format) {
               <dl class="wk-facts wk-small">
                 <dt>Mã nhật ký</dt><dd><code>{{ l._id }}</code></dd>
                 <template v-if="l.project_id"><dt>Dự án</dt><dd><code>{{ l.project_id }}</code></dd></template>
-                <template v-if="l.ip"><dt>IP</dt><dd>{{ l.ip }}</dd></template>
+                <template v-if="l.ip"><dt>IP</dt><dd>{{ displayIp(l.ip) }}</dd></template>
                 <template v-if="l.user_agent"><dt>Trình duyệt</dt><dd>{{ l.user_agent }}</dd></template>
                 <template v-if="l.performed_by_ai"><dt>Thực hiện</dt><dd>Bởi AI</dd></template>
               </dl>

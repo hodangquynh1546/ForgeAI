@@ -25,10 +25,10 @@
             <h1>{{ testcase.title || 'Test case chưa đặt tên' }}<WorkhubBugBadge :testcase="testcase" editable /></h1>
             <div class="meta-tags">
               <span class="badge type" :class="testcase.test_type">
-                {{ testcase.test_type }}
+                {{ $testType(testcase.test_type) }}
               </span>
               <span class="badge priority" :class="testcase.priority">
-                {{ testcase.priority }}
+                {{ $priority(testcase.priority) }}
               </span>
               <span class="badge status" :class="testcase.status">
                 {{ testcase.status }}

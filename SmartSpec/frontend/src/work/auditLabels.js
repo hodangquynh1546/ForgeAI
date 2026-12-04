@@ -110,3 +110,12 @@ export function auditDetail(detail) {
 }
 
 export const auditActionLabel = (action) => AUDIT_ACTIONS[action] ?? action
+
+/** IP dễ đọc: máy chính mình (IPv6 loopback viết đầy đủ, ::1, 127.0.0.1) → "máy cục bộ"; IPv4 bọc trong IPv6 → IPv4. */
+export function displayIp(ip) {
+  if (!ip) return ''
+  const s = String(ip).trim()
+  if (/^(0:){7}1$|^::1$|^127\.0\.0\.1$|^::ffff:127\.0\.0\.1$/.test(s)) return 'máy cục bộ'
+  const m = s.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/)
+  return m ? m[1] : s
+}

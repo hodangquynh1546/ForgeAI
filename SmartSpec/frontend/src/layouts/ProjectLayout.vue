@@ -454,6 +454,14 @@
       </button>
       <button
         class="tab-button"
+        :class="{ active: isActiveTab('copilot') }"
+        @click="navigateToTab('copilot')"
+      >
+        <span class="material-symbols-outlined">smart_toy</span>
+        Trợ lý AI
+      </button>
+      <button
+        class="tab-button"
         :class="{ active: isActiveTab('output') }"
         @click="navigateToTab('output')"
       >
@@ -664,6 +672,7 @@ export default {
         database: `/project/${projectId.value}/database`,
         uml: `/project/${projectId.value}/uml`,
         tasks: `/project/${projectId.value}/work`,
+        copilot: `/project/${projectId.value}/ai-copilot`,
       }
 
       if (tab === 'tasks' && route.path.includes('/work')) return
@@ -683,6 +692,7 @@ export default {
       if (path.includes('/uml')) return 'uml'
       if (path.includes('/tasks') || path.includes('/work')) return 'tasks'
       if (path.includes('/output')) return 'output'
+      if (path.includes('/ai-copilot')) return 'copilot'
       if (path.includes('/editor')) return 'usecase'
       return 'usecase' // default
     })

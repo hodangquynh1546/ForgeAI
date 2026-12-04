@@ -1,13 +1,5 @@
 <template>
   <div class="project-data-tree">
-    <!-- Back Button -->
-    <div class="back-button-container">
-      <button @click="goBackToProjects" class="back-btn">
-        <span class="material-symbols-outlined">arrow_back</span>
-        <span>Danh sách dự án</span>
-      </button>
-    </div>
-
     <!-- Project Selector -->
     <div class="project-selector">
       <div class="selector-header">
@@ -24,16 +16,16 @@
     <!-- Statistics -->
     <div class="statistics">
       <div class="stat-item">
-        <span class="stat-label">Use case:</span>
         <span class="stat-value">{{ usecasesCount }}</span>
+        <span class="stat-label">Use case</span>
       </div>
       <div class="stat-item">
-        <span class="stat-label">Test case:</span>
         <span class="stat-value">{{ testcasesCount }}</span>
+        <span class="stat-label">Test case</span>
       </div>
       <div class="stat-item">
-        <span class="stat-label">Bảng:</span>
         <span class="stat-value">{{ tablesCount }}</span>
+        <span class="stat-label">Bảng</span>
       </div>
     </div>
 
@@ -43,7 +35,8 @@
       <input
         v-model="searchQuery"
         type="text"
-        placeholder="Tìm kiếm..."
+        placeholder="Tìm use case, test case, bảng…"
+        aria-label="Tìm trong dữ liệu dự án"
         class="search-input"
       />
     </div>
@@ -94,7 +87,6 @@
 
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
-import { useRouter } from 'vue-router'
 import TreeNode from './TreeNode.vue'
 import { 
   usecaseApi,
@@ -115,12 +107,6 @@ const props = defineProps({
 
 const emit = defineEmits(['item-selected', 'item-dragged', 'project-changed', 'go-back'])
 
-const router = useRouter()
-
-const goBackToProjects = () => {
-  emit('go-back')
-  router.push({ name: 'Dashboard' })
-}
 
 // State
 const loading = ref(true)
@@ -158,21 +144,21 @@ const filteredTree = computed(() => {
   const tree = [
     {
       id: 'usecases',
-      label: `Use Cases (${usecasesCount.value})`,
+      label: `Use case (${usecasesCount.value})`,
       type: 'folder',
       children: filterItems(treeData.value.usecases, 'usecase'),
       icon: 'description'
     },
     {
       id: 'testcases',
-      label: `Test Cases (${testcasesCount.value})`,
+      label: `Test case (${testcasesCount.value})`,
       type: 'folder',
       children: filterItems(treeData.value.testcases, 'testcase'),
       icon: 'checklist'
     },
     {
       id: 'database',
-      label: `Database Schema (${tablesCount.value} tables)`,
+      label: `Cơ sở dữ liệu (${tablesCount.value} bảng)`,
       type: 'folder',
       children: treeData.value.database ? [treeData.value.database] : [],
       icon: 'storage'
@@ -199,15 +185,7 @@ const filterItems = (items, type) => {
   if (!items || !Array.isArray(items)) return []
   if (!searchQuery.value) {
     // Ensure usecase items have 'id' field preserved
-    return items.map(item => {
-      const mapped = { ...item, type }
-      // For usecases, ensure 'id' field is preserved (not _id)
-      if (type === 'usecase' && !mapped.id && mapped._id) {
-        // If only _id exists, try to use it as id (but this shouldn't happen)
-        console.warn('Usecase missing id field, using _id:', mapped)
-      }
-      return mapped
-    })
+    return items.map(item => ({ ...item, type }))
   }
   
   const query = searchQuery.value.toLowerCase()
@@ -216,14 +194,7 @@ const filterItems = (items, type) => {
       (item.name || item.title || '').toLowerCase().includes(query) ||
       (item.description || '').toLowerCase().includes(query)
     )
-    .map(item => {
-      const mapped = { ...item, type }
-      // For usecases, ensure 'id' field is preserved
-      if (type === 'usecase' && !mapped.id && mapped._id) {
-        console.warn('Usecase missing id field, using _id:', mapped)
-      }
-      return mapped
-    })
+    .map(item => ({ ...item, type }))
 }
 
 // Load data
@@ -327,8 +298,8 @@ const handleItemDeleted = async (item, type) => {
   try {
     // Delete based on type
     if (type === 'usecase' && props.versionId) {
-      // Backend tìm usecase bằng field 'id' trong requirement_model, không phải '_id'
-      const usecaseId = item.id || item._id
+      // Backend xoá use case theo _id (Usecase.findOne({ _id, version_id }))
+      const usecaseId = item._id || item.id
       if (!usecaseId) {
         alert('Không tìm thấy mã use case')
         return
@@ -420,49 +391,21 @@ onMounted(async () => {
   overflow: hidden;
 }
 
-.back-button-container {
-  padding: 12px;
-  border-bottom: 1px solid var(--ink);
-}
-
-.back-btn {
-  width: 100%;
-  padding: 8px 12px;
-  background: var(--ink);
-  border: 1px solid var(--ink);
-  border-radius: 999px;
-  color: var(--muted);
-  cursor: pointer;
-  font-size: 13px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  transition: all 0.2s;
-}
-
-.back-btn:hover {
-  background: var(--ink);
-  border-color: var(--ink);
-}
-
-.back-btn .material-symbols-outlined {
-  font-size: 18px;
-}
-
 .statistics {
   padding: 12px;
-  border-bottom: 1px solid var(--ink);
-  display: flex;
-  flex-direction: column;
+  border-bottom: 1px solid var(--border);
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
   gap: 8px;
 }
 
 .stat-item {
   display: flex;
-  justify-content: space-between;
+  flex-direction: column;
   align-items: center;
-  padding: 6px 8px;
-  background: var(--ink);
+  gap: 2px;
+  padding: 8px 4px;
+  background: var(--sunken);
   border-radius: var(--radius-sm);
 }
 
@@ -479,8 +422,8 @@ onMounted(async () => {
 
 .project-selector {
   padding: 12px;
-  border-bottom: 1px solid var(--ink);
-  background: var(--ink);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
 }
 
 .selector-header {
@@ -500,8 +443,8 @@ onMounted(async () => {
 .project-select {
   width: 100%;
   padding: 8px 12px;
-  background: var(--ink);
-  border: 1px solid var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   color: var(--muted);
   font-size: 13px;
@@ -510,12 +453,12 @@ onMounted(async () => {
 
 .project-select:focus {
   outline: none;
-  border-color: var(--ink);
+  border-color: var(--border);
 }
 
 .tree-search {
   padding: 12px;
-  border-bottom: 1px solid var(--ink);
+  border-bottom: 1px solid var(--border);
   position: relative;
   display: flex;
   align-items: center;
@@ -530,22 +473,18 @@ onMounted(async () => {
 }
 
 .search-input {
-  padding-left: 40px;
-}
-
-.search-input {
   width: 100%;
-  padding: 8px 12px;
-  background: var(--ink);
-  border: 1px solid var(--ink);
+  padding: 8px 12px 8px 36px;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  color: var(--muted);
+  color: var(--text);
   font-size: 13px;
 }
 
 .search-input:focus {
   outline: none;
-  border-color: var(--ink);
+  border-color: var(--border-strong);
 }
 
 .tree-container {
@@ -562,7 +501,7 @@ onMounted(async () => {
 
 .tree-actions {
   padding: 12px;
-  border-top: 1px solid var(--ink);
+  border-top: 1px solid var(--border);
   position: relative;
 }
 
@@ -586,7 +525,7 @@ onMounted(async () => {
 }
 
 .add-btn:hover {
-  background: var(--ink);
+  background: var(--sunken);
 }
 
 .add-menu {
@@ -595,8 +534,8 @@ onMounted(async () => {
   left: 12px;
   right: 12px;
   margin-bottom: 8px;
-  background: var(--ink);
-  border: 1px solid var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   padding: 4px;
   display: flex;
@@ -624,6 +563,6 @@ onMounted(async () => {
 }
 
 .add-menu button:hover {
-  background: var(--ink);
+  background: var(--sunken);
 }
 </style>

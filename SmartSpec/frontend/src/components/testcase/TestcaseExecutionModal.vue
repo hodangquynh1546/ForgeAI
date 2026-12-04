@@ -14,10 +14,10 @@
           <h3>{{ testcase.title || 'Test case chưa đặt tên' }}</h3>
           <div class="testcase-meta">
             <span class="badge type" :class="testcase.test_type">
-              {{ testcase.test_type }}
+              {{ $testType(testcase.test_type) }}
             </span>
             <span class="badge priority" :class="testcase.priority">
-              {{ testcase.priority }}
+              {{ $priority(testcase.priority) }}
             </span>
             <span class="current-status"
               >Trạng thái hiện tại: {{ formatStatus(testcase.status) || 'Chưa chạy' }}</span

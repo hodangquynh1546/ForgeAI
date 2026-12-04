@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useResource } from './useResource'
-import { AUDIT_FAMILIES, auditActionLabel, auditDetail } from './auditLabels'
+import { AUDIT_FAMILIES, auditActionLabel, auditDetail, displayIp } from './auditLabels'
 import ExportMenu from './ExportMenu.vue'
 
 /**
@@ -61,7 +61,7 @@ watch(() => props.tick, reload)
         <tbody>
           <tr v-for="e in data.items" :key="e.id">
             <td class="wk-muted" style="white-space: nowrap">{{ when(e.createdAt) }}</td>
-            <td>{{ e.actorName ?? '—' }}<div v-if="e.ip" class="wk-muted wk-small">{{ e.ip }}</div></td>
+            <td>{{ e.actorName ?? '—' }}<div v-if="e.ip" class="wk-muted wk-small">{{ displayIp(e.ip) }}</div></td>
             <td>
               <strong>{{ auditActionLabel(e.action) }}</strong>
               <span v-if="e.outcome === 'FAILED'" class="wk-chip wk-blocked" style="margin-left: 6px">Thất bại</span>

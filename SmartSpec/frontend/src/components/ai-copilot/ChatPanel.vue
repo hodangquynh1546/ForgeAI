@@ -57,6 +57,14 @@
 
     <!-- Messages -->
     <div class="messages-container" ref="messagesContainer">
+      <div v-if="!messages.length" class="chat-empty">
+        <span class="material-symbols-outlined">smart_toy</span>
+        <p class="chat-empty-title">Hỏi trợ lý AI về dự án này</p>
+        <p>Chọn use case, test case hoặc bảng ở cột trái để đưa vào ngữ cảnh, rồi nhờ AI giải thích, bổ sung hay rà lỗi.</p>
+        <div class="chat-suggest">
+          <button v-for="q in SUGGESTIONS" :key="q" type="button" @click="inputMessage = q">{{ q }}</button>
+        </div>
+      </div>
       <div
         v-for="(message, index) in messages"
         :key="index"
@@ -148,6 +156,13 @@ import { ref, computed, watch, nextTick } from 'vue'
 import { escapeHtml, sanitizeHtml } from '@/utils/sanitize'
 import { chatWithAIStream, applyAIAction } from '@/api/ai-copilot'
 
+// Lỗi Cổng AI → câu tiếng Việt (giới hạn riêng của tài khoản, hạn mức nhóm đã là tiếng Việt từ máy chủ)
+const copilotError = (msg) => {
+  if (/credit balance is too low/i.test(msg)) return '⚠️ Key Claude đã hết credit. Quản trị viên cần nạp thêm hoặc thay key.'
+  if (/^(HTTP error|Failed to fetch|NetworkError)/i.test(msg)) return '⚠️ Không kết nối được máy chủ. Thử lại sau ít phút.'
+  return `⚠️ ${msg}`
+}
+
 const props = defineProps({
   projectId: {
     type: String,
@@ -207,6 +222,7 @@ const saveChatSessions = () => {
 const chatSessions = ref(loadChatSessions())
 const activeChatId = ref(chatSessions.value[0]?.id || `chat-${Date.now()}`)
 const inputMessage = ref('')
+const SUGGESTIONS = ['Tóm tắt các use case của dự án', 'Use case nào còn thiếu luồng ngoại lệ?', 'Gợi ý test case cho use case đang chọn']
 const loading = ref(false)
 const pendingAction = ref(null)
 const messagesContainer = ref(null)
@@ -406,7 +422,7 @@ const sendMessage = async () => {
         // Error occurred
         console.error('Chat error:', error)
         const errorMsg = error.message || error.toString()
-        assistantMessage.content = `Sorry, I encountered an error: ${errorMsg}. Please try again.`
+        assistantMessage.content = copilotError(errorMsg)
         loading.value = false
         saveChatSessions()
         scrollToBottom()
@@ -415,7 +431,7 @@ const sendMessage = async () => {
   } catch (error) {
     console.error('Chat error:', error)
     const errorMsg = error.message || error.toString()
-    assistantMessage.content = `Sorry, I encountered an error: ${errorMsg}. Please check the console for details.`
+    assistantMessage.content = copilotError(errorMsg)
     loading.value = false
     saveChatSessions()
     scrollToBottom()
@@ -520,7 +536,7 @@ watch(() => activeChat.value.messages, () => {
   display: flex;
   flex-direction: column;
   height: 100%;
-  background: var(--ink);
+  background: var(--surface);
 }
 
 .chat-header {
@@ -528,8 +544,8 @@ watch(() => activeChat.value.messages, () => {
   justify-content: space-between;
   align-items: center;
   padding: 12px 16px;
-  background: var(--ink);
-  border-bottom: 1px solid var(--ink);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
 }
 
 .chat-header h3 {
@@ -554,7 +570,7 @@ watch(() => activeChat.value.messages, () => {
 .new-chat-btn,
 .clear-btn {
   background: transparent;
-  border: 1px solid var(--ink);
+  border: 1px solid var(--border);
   color: var(--muted);
   padding: 6px;
   border-radius: 999px;
@@ -567,7 +583,7 @@ watch(() => activeChat.value.messages, () => {
 
 .new-chat-btn:hover,
 .clear-btn:hover {
-  background: var(--ink);
+  background: var(--sunken);
 }
 
 .new-chat-btn .material-symbols-outlined,
@@ -579,8 +595,8 @@ watch(() => activeChat.value.messages, () => {
   display: flex;
   gap: 4px;
   padding: 8px;
-  background: var(--ink);
-  border-bottom: 1px solid var(--ink);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
   overflow-x: auto;
 }
 
@@ -589,8 +605,8 @@ watch(() => activeChat.value.messages, () => {
   align-items: center;
   gap: 8px;
   padding: 6px 12px;
-  background: var(--ink);
-  border: 1px solid var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   cursor: pointer;
   font-size: 13px;
@@ -600,13 +616,13 @@ watch(() => activeChat.value.messages, () => {
 }
 
 .chat-tab:hover {
-  background: var(--ink);
+  background: var(--sunken);
   color: var(--muted);
 }
 
 .chat-tab.active {
   background: var(--ink);
-  border-color: var(--ink);
+  border-color: var(--border);
   color: white;
 }
 
@@ -641,8 +657,8 @@ watch(() => activeChat.value.messages, () => {
 
 .context-section {
   padding: 12px 16px;
-  background: var(--ink);
-  border-bottom: 1px solid var(--ink);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
 }
 
 .context-header {
@@ -662,7 +678,7 @@ watch(() => activeChat.value.messages, () => {
   align-items: center;
   gap: 6px;
   padding: 4px 8px;
-  background: var(--ink);
+  background: var(--surface);
   border-radius: var(--radius-sm);
   font-size: 12px;
 }
@@ -729,7 +745,7 @@ watch(() => activeChat.value.messages, () => {
 }
 
 .assistant-message {
-  background: var(--ink);
+  background: var(--surface);
   color: var(--muted);
   padding: 10px 14px;
   border-radius: var(--radius-sm);
@@ -738,7 +754,7 @@ watch(() => activeChat.value.messages, () => {
 }
 
 .assistant-message code {
-  background: var(--ink);
+  background: var(--surface);
   padding: 2px 4px;
   border-radius: var(--radius-sm);
   font-family: monospace;
@@ -814,8 +830,8 @@ watch(() => activeChat.value.messages, () => {
 }
 
 .action-review-panel {
-  border-top: 1px solid var(--ink);
-  background: var(--ink);
+  border-top: 1px solid var(--border);
+  background: var(--surface);
   padding: 16px;
 }
 
@@ -826,7 +842,7 @@ watch(() => activeChat.value.messages, () => {
 }
 
 .action-preview {
-  background: var(--ink);
+  background: var(--surface);
   padding: 12px;
   border-radius: var(--radius-sm);
   margin-bottom: 12px;
@@ -837,7 +853,7 @@ watch(() => activeChat.value.messages, () => {
 .action-preview pre {
   margin: 8px 0 0 0;
   padding: 8px;
-  background: var(--ink);
+  background: var(--surface);
   border-radius: var(--radius-sm);
   overflow-x: auto;
 }
@@ -880,15 +896,15 @@ watch(() => activeChat.value.messages, () => {
   display: flex;
   gap: 8px;
   padding: 12px 16px;
-  background: var(--ink);
-  border-top: 1px solid var(--ink);
+  background: var(--surface);
+  border-top: 1px solid var(--border);
 }
 
 .chat-input {
   flex: 1;
   padding: 10px 12px;
-  background: var(--ink);
-  border: 1px solid var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   color: var(--muted);
   font-size: 14px;
@@ -899,7 +915,7 @@ watch(() => activeChat.value.messages, () => {
 
 .chat-input:focus {
   outline: none;
-  border-color: var(--ink);
+  border-color: var(--border);
 }
 
 .send-btn {
@@ -920,11 +936,18 @@ watch(() => activeChat.value.messages, () => {
 }
 
 .send-btn:hover:not(:disabled) {
-  background: var(--ink);
+  background: var(--sunken);
 }
 
 .send-btn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
+
+.chat-empty { margin: auto; max-width: 360px; text-align: center; color: var(--muted); font-size: 13px; padding: 24px 12px; }
+.chat-empty .material-symbols-outlined { font-size: 32px; color: var(--text); }
+.chat-empty-title { margin: 8px 0 4px; font-size: 15px; font-weight: 600; color: var(--text); }
+.chat-suggest { display: grid; gap: 6px; margin-top: 14px; }
+.chat-suggest button { background: var(--surface); border: 1px solid var(--border); border-radius: 999px; padding: 7px 12px; font-size: 12px; color: var(--text); cursor: pointer; }
+.chat-suggest button:hover { background: var(--sunken); }
 </style>

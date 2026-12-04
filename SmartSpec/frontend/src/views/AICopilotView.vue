@@ -68,7 +68,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import ProjectDataTree from '@/components/ai-copilot/ProjectDataTree.vue'
 import VisualizationView from '@/components/ai-copilot/VisualizationView.vue'
@@ -182,33 +182,28 @@ const handleRefreshRequested = () => {
 // Handle project change from tree
 const handleProjectChanged = (newProjectId) => {
   // Navigate to new project's AI Copilot
-  router.push({
-    name: 'AICopilot',
-    params: { id: newProjectId },
-    query: versionId.value ? { versionId: versionId.value } : {}
-  })
+  // Không mang phiên bản của dự án cũ sang: dự án mới tự lấy phiên bản hiện hành.
+  router.push({ name: 'AICopilot', params: { id: newProjectId } })
 }
 
-// Load version ID
-onMounted(async () => {
-  // Load current version for project
+// Phiên bản đang xem: ?versionId=… nếu có, không thì phiên bản hiện hành của dự án. Tải lại khi đổi dự án (cùng component).
+const loadVersion = async () => {
   try {
-    // Try to get versionId from query first
     if (route.query.versionId) {
       versionId.value = route.query.versionId
     } else {
-      // Load project detail to get current version
       const { getProjectDetail } = await import('@/api/project')
       const response = await getProjectDetail(projectId.value)
       const projectData = response.data?.data || response.data
       versionId.value = projectData?.project?.current_version || projectData?.current_version?._id || null
     }
-    console.log('✅ Loaded version ID:', versionId.value)
   } catch (error) {
     console.error('Error loading version ID:', error)
     versionId.value = null
   }
-})
+}
+onMounted(loadVersion)
+watch(projectId, (id, old) => { if (id && id !== old) { selectedItem.value = null; loadVersion() } })
 
 onUnmounted(() => {
   stopResize()
@@ -217,10 +212,15 @@ onUnmounted(() => {
 
 <style scoped>
 .ai-copilot-container {
-  height: 100vh;
+  /* vừa khung nhìn dưới thanh đầu trang + tab dự án, để ô chat luôn thấy được */
+  height: calc(100vh - 176px);
+  min-height: 520px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
   display: flex;
   flex-direction: column;
-  background: var(--ink);
+  background: var(--surface);
   color: var(--muted);
 }
 
@@ -236,8 +236,8 @@ onUnmounted(() => {
 .lane-right {
   display: flex;
   flex-direction: column;
-  background: var(--ink);
-  border-right: 1px solid var(--ink);
+  background: var(--surface);
+  border-right: 1px solid var(--border);
   overflow: hidden;
   transition: width 0.2s;
 }
@@ -269,8 +269,8 @@ onUnmounted(() => {
   justify-content: space-between;
   align-items: center;
   padding: 12px 16px;
-  background: var(--ink);
-  border-bottom: 1px solid var(--ink);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
 }
 
 .lane-header h3 {
@@ -294,7 +294,7 @@ onUnmounted(() => {
 
 .collapse-btn {
   background: transparent;
-  border: 1px solid var(--ink);
+  border: 1px solid var(--border);
   color: var(--muted);
   padding: 4px 8px;
   border-radius: 999px;
@@ -310,28 +310,28 @@ onUnmounted(() => {
 
 .collapse-btn:hover,
 .save-btn:hover {
-  background: var(--ink);
+  background: var(--sunken);
 }
 
 .save-btn {
-  background: var(--ink);
-  border-color: var(--ink);
+  background: var(--surface);
+  border-color: var(--border);
 }
 
 .save-btn:hover {
-  background: var(--ink);
+  background: var(--sunken);
 }
 
 /* Resizer */
 .resizer {
   width: 4px;
-  background: var(--ink);
+  background: var(--surface);
   cursor: col-resize;
   position: relative;
 }
 
 .resizer:hover {
-  background: var(--ink);
+  background: var(--sunken);
 }
 
 .resizer::after {

@@ -329,6 +329,12 @@ export class LogService {
       return new ServiceResponse(ResponseStatus.Failed, "Invalid target_type", null, 400);
     }
     const filter: any = { target_type: targetType };
+    // Không có dự án thì chỉ admin mới được xem (trước đây trả log của mọi dự án cho bất kỳ ai đăng nhập).
+    if (!projectId) {
+      const user = await UserModel.findById(userId).lean();
+      if (user?.system_role !== "ADMIN")
+        return new ServiceResponse(ResponseStatus.Failed, "project_id is required", null, 400);
+    }
     if (projectId) {
       const isMember = await ProjectModel.exists({
         _id: projectId,
@@ -383,7 +389,8 @@ export class LogService {
     // Chỉ nhận các trường lọc đã biết, giá trị dạng chuỗi (tham số page/limit/format… không lọt vào truy vấn, không nhận toán tử $…).
     // Bộ lọc nội bộ (vd. $or của getSystemLogs) đi qua `filters.$or`.
     const str = (v: any) => (typeof v === "string" && v.trim() ? v.trim() : undefined);
-    const oid = (v: any) => { const x = str(v); if (x === undefined) return undefined; if (!Types.ObjectId.isValid(x)) throw Object.assign(new Error(`Mã không hợp lệ: ${x}`), { status: 400 }); return new Types.ObjectId(x); };
+    // Bộ lọc nội bộ (getProjectLogs, getUserActivityLogs) truyền ObjectId; bỏ qua nó thì truy vấn mất điều kiện và trả log toàn hệ thống.
+    const oid = (v: any) => { if (v instanceof Types.ObjectId) return v; const x = str(v); if (x === undefined) { if (v == null || v === "") return undefined; throw Object.assign(new Error("Bộ lọc mã không hợp lệ"), { status: 400 }); } if (!Types.ObjectId.isValid(x)) throw Object.assign(new Error(`Mã không hợp lệ: ${x}`), { status: 400 }); return new Types.ObjectId(x); };
     const mongoFilter: any = {};
     if (Array.isArray(filters.$or)) mongoFilter.$or = filters.$or;
     for (const k of ["target_type", "action", "level"]) {

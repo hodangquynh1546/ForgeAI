@@ -1,24 +1,19 @@
 <template>
-  <div v-if="modelValue" class="modal-backdrop" @click.self="close">
-    <div class="modal-card">
-      <div class="icon-container">
-        <span v-if="type === 'success'" class="material-symbols-outlined success"
-          >check_circle</span
-        >
-        <span v-else-if="type === 'error'" class="material-symbols-outlined error">cancel</span>
+  <div v-if="modelValue" class="am-backdrop" @click.self="close" @keydown.esc="close">
+    <div class="am-card" role="dialog" aria-modal="true" :aria-label="title">
+      <div class="am-header">
+        <span v-if="type === 'success'" class="material-symbols-outlined icon success">check_circle</span>
+        <span v-else-if="type === 'error' || danger" class="material-symbols-outlined icon error">warning</span>
+        <h3 class="am-title">{{ title }}</h3>
       </div>
-      <div class="modal-header">
-        <h3 class="modal-title">{{ title }}</h3>
-        <button v-if="!isConfirmation" class="modal-close" @click="close">✕</button>
-      </div>
-      <div class="modal-body">
-        <p>{{ message }}</p>
-      </div>
-      <div class="modal-footer">
-        <button v-if="!isConfirmation" class="btn btn-secondary" @click="close">OK</button>
+      <p class="am-body">{{ message }}</p>
+      <div class="am-footer">
+        <button v-if="!isConfirmation" type="button" class="am-btn am-primary" @click="close">Đóng</button>
         <template v-else>
-          <button class="btn btn-danger" @click="confirmAction">Xác nhận</button>
-          <button class="btn btn-secondary" @click="close">Huỷ</button>
+          <button type="button" class="am-btn am-secondary" @click="close">Huỷ</button>
+          <button type="button" class="am-btn" :class="danger ? 'am-danger' : 'am-primary'" @click="confirmAction">
+            {{ confirmLabel }}
+          </button>
         </template>
       </div>
     </div>
@@ -30,9 +25,12 @@ export default {
   name: 'AppModal',
   props: {
     modelValue: { type: Boolean, default: false },
-    title: { type: String, default: 'Notification' },
+    title: { type: String, default: 'Thông báo' },
     message: { type: String, default: '' },
     isConfirmation: { type: Boolean, default: false },
+    type: { type: String, default: '' }, // success | error
+    danger: { type: Boolean, default: false },
+    confirmLabel: { type: String, default: 'Xác nhận' },
   },
   emits: ['update:modelValue', 'confirm'],
   methods: {
@@ -48,91 +46,81 @@ export default {
 </script>
 
 <style scoped>
-.modal-backdrop {
+.am-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(19, 19, 19, 0.9);
+  background: rgba(0, 0, 0, 0.4);
   display: flex;
   align-items: center;
   justify-content: center;
   z-index: 1000;
-  backdrop-filter: blur(3px);
+  padding: 16px;
 }
-.modal-card {
+.am-card {
   width: 100%;
   max-width: 420px;
-  background: transparent;
-  color: #fff;
-  border-radius: var(--radius-field);
-  box-shadow: none;
-  overflow: hidden;
-  text-align: center;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+  padding: 20px 22px 18px;
 }
-.modal-header {
-  display: none;
-}
-.modal-title {
-  margin: 0;
-  font-size: 24px;
-  font-weight: 600;
-  color: #fff;
-}
-.modal-close {
-  display: none;
-}
-.modal-body {
-  padding: 20px;
-  font-size: 18px;
-  line-height: 1.5;
-  color: #fff;
-}
-.modal-footer {
+.am-header {
   display: flex;
-  justify-content: center;
-  gap: 36px;
-  padding: 15px;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
 }
-
-.btn {
-  display: inline-block;
-  padding: 8px 16px;
-  border-radius: 999px;
-  cursor: pointer;
-  border: none;
+.am-title {
+  margin: 0;
+  font-size: 16px;
   font-weight: 600;
-  transition: 0.2s ease;
-  min-width: 80px;
-  opacity: 0.9;
+  color: var(--text);
 }
-
-.btn:hover {
-  opacity: 1;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
-  scale: 1.05;
+.icon {
+  font-size: 22px;
 }
-
-.btn-primary {
-  background: var(--success);
-  color: white;
-}
-
-.btn-danger {
-  background: red;
-  color: white;
-}
-
-.btn-secondary {
-  background: gray;
-  color: white;
-}
-
 .success {
-  color: white; /* tick trắng */
-  font-size: 48px;
+  color: var(--text);
 }
-
 .error {
-  color: red; /* x đỏ */
-  font-size: 48px;
+  color: var(--danger);
+}
+.am-body {
+  margin: 0 0 18px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--muted);
+  white-space: pre-line;
+}
+.am-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.am-btn {
+  padding: 7px 14px;
+  border-radius: 8px;
+  cursor: pointer;
+  border: 1px solid transparent;
+  font-size: 13px;
+  font-weight: 500;
+}
+.am-primary {
+  background: var(--ink);
+  color: var(--ink-text);
+}
+.am-danger {
+  background: var(--danger);
+  color: #fff;
+}
+.am-secondary {
+  background: var(--surface);
+  color: var(--text);
+  border-color: var(--border-strong);
+}
+.am-btn:hover {
+  opacity: 0.9;
 }
 </style>

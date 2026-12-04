@@ -109,7 +109,7 @@ const handleAdd = () => {
 }
 
 .section-header:hover {
-  background: var(--ink);
+  background: var(--sunken);
 }
 
 .icon {
@@ -152,7 +152,7 @@ const handleAdd = () => {
 }
 
 .tree-item:hover {
-  background: var(--ink);
+  background: var(--sunken);
 }
 
 .tree-item:hover .item-actions {
@@ -160,7 +160,7 @@ const handleAdd = () => {
 }
 
 .tree-item.selected {
-  background: var(--ink);
+  background: var(--ink-soft);
 }
 
 .item-icon {
@@ -195,7 +195,7 @@ const handleAdd = () => {
 }
 
 .action-btn:hover {
-  background: var(--ink);
+  background: var(--sunken);
 }
 
 .add-item-btn {
@@ -212,7 +212,7 @@ const handleAdd = () => {
 }
 
 .add-item-btn:hover {
-  background: var(--ink);
+  background: var(--sunken);
 }
 </style>
 

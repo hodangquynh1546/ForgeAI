@@ -13,7 +13,7 @@ const PAGE_SIZE = 200
 const QUICK_TYPES = ISSUE_TYPES.filter((t) => t !== 'SUB_TASK')
 const NO_FILTERS = { q: '', type: '', status: '', priority: '', assignee: '', epicId: '', label: '', refinement: '', showSubtasks: true, unplanned: false }
 
-const { whId, members, workflow, can, tick, bump } = useWork()
+const { whId, project, members, workflow, can, tick, bump } = useWork()
 const at = (suffix) => computed(() => (whId.value ? `/api/projects/${whId.value}${suffix}` : null))
 const { data: labels } = useResource(at('/issue-labels'))
 const { data: epics } = useResource(at(`/issues?type=EPIC&size=${PAGE_SIZE}`))
@@ -159,7 +159,7 @@ async function quickCreate() {
 
     <div class="wk-filters">
       <ExportMenu :options="[{ label: 'Công việc (theo bộ lọc hiện tại)', path: `/api/projects/${whId}/export/issues?${exportQuery}` }]" :print="false" />
-      <input v-model="filters.q" type="search" placeholder="Tìm theo tiêu đề hoặc mã (ECOM-12)…" aria-label="Tìm kiếm" />
+      <input v-model="filters.q" type="search" :placeholder="`Tìm theo tiêu đề hoặc mã (${project?.key || 'ABC'}-12)…`" aria-label="Tìm kiếm" />
       <select v-model="filters.type" aria-label="Loại">
         <option value="">Mọi loại</option>
         <option v-for="t in ISSUE_TYPES" :key="t" :value="t">{{ TYPE_LABELS[t] }}</option>

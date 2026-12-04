@@ -188,7 +188,7 @@ export class TestcaseController {
             const validationErrors = this.validateTestCases(testCases);
             if (validationErrors.length > 0) {
                 res.status(400).json({
-                    message: "Invalid test case data",
+                    message: `Dữ liệu test case không hợp lệ: ${validationErrors.join("; ")}`,
                     errors: validationErrors
                 });
                 return;
@@ -217,7 +217,7 @@ export class TestcaseController {
 
             if (error.message.includes('validation failed')) {
                 res.status(400).json({
-                    message: "Invalid test case data",
+                    message: `Dữ liệu test case không hợp lệ: ${String(error.message).replace(/^Testcase validation failed: /, "")}`,
                     error: error.message
                 });
                 return;
@@ -885,21 +885,21 @@ export class TestcaseController {
 
         testCases.forEach((tc, index) => {
             if (!tc.title || typeof tc.title !== 'string') {
-                errors.push(`Test case ${index}: Title is required`);
+                errors.push(`Test case ${index + 1}: thiếu tiêu đề`);
             }
 
             if (tc.test_type && !validTestTypes.includes(tc.test_type)) {
-                errors.push(`Test case ${index}: Invalid test_type. Valid values: ${validTestTypes.join(', ')}`);
+                errors.push(`Test case ${index + 1}: loại kiểm thử không hợp lệ (${validTestTypes.join(', ')})`);
             }
 
             if (!tc.steps || !Array.isArray(tc.steps) || tc.steps.length === 0) {
-                errors.push(`Test case ${index}: Steps are required and must have at least 1 step`);
+                errors.push(`Test case ${index + 1}: cần ít nhất một bước`);
             }
 
             if (tc.steps) {
                 tc.steps.forEach((step: any, stepIndex: number) => {
                     if (!step.step_number || !step.action) {
-                        errors.push(`Test case ${index}, Step ${stepIndex}: step_number and action are required`);
+                        errors.push(`Test case ${index + 1}, bước ${stepIndex + 1}: thiếu mô tả hành động`);
                     }
                 });
             }

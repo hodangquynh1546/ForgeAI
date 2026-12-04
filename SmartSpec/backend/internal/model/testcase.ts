@@ -40,7 +40,7 @@ const testcaseSchema = new Schema({
     // === PHÂN LOẠI ===
     test_type: {
         type: String,
-        enum: ["integration", "api", "ui", "performance", "security"],
+        enum: ["unit", "integration", "api", "ui", "performance", "security"], // form tạo tay và controller nhận cả "unit"
         default: "integration",
         index: true
     },

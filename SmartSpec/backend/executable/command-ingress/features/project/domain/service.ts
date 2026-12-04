@@ -319,12 +319,16 @@ export class ProjectService {
     return new ServiceResponse(ResponseStatus.Success, 'OK', projects, 200);
   }
 
-  async getVersionStatus(versionId: string): Promise<ServiceResponse<any>> {
+  async getVersionStatus(versionId: string, userId: string): Promise<ServiceResponse<any>> {
     const version = await Version.findById(versionId).lean();
-    const project = await Project.findById(version?.project_id).lean();
-
     if (!version) {
       return new ServiceResponse(ResponseStatus.Failed, 'Version not found', null, 404);
+    }
+    const project: any = await Project.findById(version.project_id).lean();
+    // Chỉ thành viên đã nhận lời mời mới xem được (trước đây ai đăng nhập cũng đọc được phiên bản và dự án của người khác)
+    const isMember = project?.members?.some((m: any) => String(m.user_id) === String(userId) && m.status === "accepted");
+    if (!isMember) {
+      return new ServiceResponse(ResponseStatus.Failed, 'Access denied', null, 403);
     }
 
     return new ServiceResponse(ResponseStatus.Success, 'OK', {

@@ -6,6 +6,7 @@ import logger from "../../../../../lib/logger";
 import { allocate, record, rotate } from "./gateway";
 import { costOf, prices, resolveModel, TokenUsage } from "./pricing";
 import { checkQuota } from "./quota";
+import { checkUserPolicy } from "./userPolicy";
 
 /**
  * Proxy tương thích Messages API cho AI coding agent (sprint 11). Claude Agent SDK / Claude Code trên máy lập trình viên
@@ -106,6 +107,8 @@ export async function proxyMessages(c: ProxyCaller, headers: Record<string, unkn
   const allocation = await allocate(c.userId, projectId);
 
   if (!countOnly) {
+    const policy = await checkUserPolicy(c.userId, projectId, "call");
+    if (!policy.allowed) return anthropicError(res, 403, "permission_error", `ForgeAI: ${policy.reason}`);
     const quota = await checkQuota(c.userId, allocation.groupId);
     if (!quota.allowed) return anthropicError(res, 429, "rate_limit_error", `ForgeAI: ${quota.reason ?? "đã hết hạn mức AI tháng này"}`);
     if (run?.budget_usd && (await runSpent(String(run._id))) >= run.budget_usd) {

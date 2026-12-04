@@ -234,8 +234,9 @@ Lưu trữ các kịch bản kiểm thử phần mềm được sinh tự độn
 
 ---
 
-### 2.7. `users` & `api_keys`
-- **`users`**:
-  - `email`, `password` (hashed bcrypt), `name`, `system_role` ("USER" | "ADMIN"), `avatar_url`, `is_email_verified`, `two_factor_enabled`.
-- **`api_keys`**:
-  - `provider` ("gemini" | "openai" | "claude"), `key_value`, `model_name`, `is_active`, `usage_count`, `last_used_at`, `created_by`.
+### 2.7. `users`, `api_keys`, `api_usages`, `user_ai_policies`
+- **`users`** (`internal/model/user.ts`):
+  - `email` (duy nhất), `password` (bcrypt), `name`, `system_role` ("PARTICIPANT" | "ADMIN"), `status` ("ACTIVE" | "INACTIVE"), `email_verified`, `password_changed_at`, `must_change_password`, `provider` ("LOCAL" | "GOOGLE"), `avatar_url`, `bio`, `phone`, `gender`, `dob`, `created_at`.
+- **`api_keys`**: chỉ dùng `provider = "claude"` (các giá trị khác còn trong enum vì dữ liệu cũ); `key_value` (mã hoá), `key_hash`, `display_name`, `model_name`, `is_active`, `usage_count`, `last_used`, `created_by`. Gán cho nhóm tài nguyên (`ai_resource_groups`).
+- **`api_usages`**: mỗi lệnh gọi AI qua Cổng AI: `api_key_id`, `model_name`, `user_id`, `project_id`, `task_id`, `run_id`, `feature`, `prompt_tokens`, `completion_tokens`, `cost_usd`, `status` ("success" | lỗi/bị chặn), `created_at`. Không bị xoá khi xoá vĩnh viễn dự án.
+- **`user_ai_policies`** (`internal/model/user_ai_policy.ts`): giới hạn AI riêng do Admin đặt, một bản ghi mỗi người (`user_id` duy nhất; không có bản ghi = không giới hạn riêng). `ai_enabled`, `project_scope` ("all" | "list") + `project_ids`, `limits.{day,week,month}.{calls,tokens,cost_usd,runs}` (null = không giới hạn), `note`, `updated_by`, `created_at`/`updated_at`. Xoá theo khi xoá tài khoản.

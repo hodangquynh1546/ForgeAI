@@ -242,14 +242,14 @@ defineExpose({
   display: flex;
   gap: 4px;
   padding: 8px;
-  border-bottom: 1px solid var(--ink);
-  background: var(--ink);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
 }
 
 .mode-btn {
   padding: 6px 12px;
   background: transparent;
-  border: 1px solid var(--ink);
+  border: 1px solid var(--border);
   color: var(--muted);
   border-radius: 999px;
   cursor: pointer;
@@ -257,12 +257,12 @@ defineExpose({
 }
 
 .mode-btn:hover {
-  background: var(--ink);
+  background: var(--sunken);
 }
 
 .mode-btn.active {
-  background: var(--ink);
-  border-color: var(--ink);
+  background: var(--ink-soft);
+  border-color: var(--border);
 }
 
 .json-editor,
@@ -277,7 +277,7 @@ defineExpose({
 .markdown-textarea {
   flex: 1;
   padding: 16px;
-  background: var(--ink);
+  background: var(--surface);
   color: var(--muted);
   border: none;
   font-family: 'Consolas', 'Monaco', monospace;
@@ -294,10 +294,10 @@ defineExpose({
 
 .markdown-preview {
   padding: 16px;
-  background: var(--ink);
+  background: var(--surface);
   color: var(--muted);
   overflow-y: auto;
-  border-left: 1px solid var(--ink);
+  border-left: 1px solid var(--border);
 }
 
 .form-editor {
@@ -323,8 +323,8 @@ defineExpose({
 .form-field select {
   width: 100%;
   padding: 8px 12px;
-  background: var(--ink);
-  border: 1px solid var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   color: var(--muted);
   font-size: 13px;
@@ -334,15 +334,15 @@ defineExpose({
 .form-field textarea:focus,
 .form-field select:focus {
   outline: none;
-  border-color: var(--ink);
+  border-color: var(--border);
 }
 
 .item-info {
   display: flex;
   gap: 12px;
   padding: 12px 16px;
-  border-top: 1px solid var(--ink);
-  background: var(--ink);
+  border-top: 1px solid var(--border);
+  background: var(--surface);
 }
 
 .info-badge {

@@ -502,12 +502,12 @@
                 </td>
                 <td v-if="visibleColumns.type" class="type-column">
                   <span class="type-badge" :class="testcase.test_type || 'integration'">
-                    {{ testcase.test_type || 'integration' }}
+                    {{ $testType(testcase.test_type) }}
                   </span>
                 </td>
                 <td v-if="visibleColumns.priority" class="priority-column">
                   <span class="priority-badge" :class="testcase.priority || 'medium'">
-                    {{ testcase.priority || 'medium' }}
+                    {{ $priority(testcase.priority) }}
                   </span>
                 </td>
                 <td class="status-column">
@@ -614,7 +614,7 @@
         <!-- Pagination -->
         <div v-if="testCases.length > 0" class="pagination">
           <div class="pagination-info">
-            Hiển thị {{ pagination.startIndex + 1 }} to {{ pagination.endIndex }} /
+            Hiển thị {{ pagination.startIndex + 1 }}–{{ pagination.endIndex }} /
             {{ testCases.length }} test case
           </div>
           <div class="pagination-controls">

@@ -6,6 +6,7 @@ import { HttpRequest } from "../../../types";
 import { myUsage } from "../domain/quota";
 import { alerts, GroupBy, groupsRemaining, usageReport } from "../domain/reports";
 import { prices } from "../domain/pricing";
+import { getPolicy, periodStart, usedSince } from "../domain/userPolicy";
 
 const wrap = (fn: (req: HttpRequest, res: Response) => Promise<unknown>) => (req: Request, res: Response, next: NextFunction) =>
   fn(req as HttpRequest, res).catch(next);
@@ -49,7 +50,13 @@ export default function initAiGatewayRoute(): express.Router {
   const router = express.Router();
 
   router.get("/me/usage", requireAuthorizedUser, wrap(async (req, res) => {
-    res.json({ success: true, data: await myUsage(req.getSubject()) });
+    const userId = req.getSubject();
+    const [usage, policy, day, week, month] = await Promise.all([
+      myUsage(userId), getPolicy(userId),
+      usedSince(userId, periodStart("day")), usedSince(userId, periodStart("week")), usedSince(userId, periodStart("month")),
+    ]);
+    // giới hạn riêng của tài khoản (Admin đặt): bật/tắt, phạm vi dự án, trần theo ngày/tuần/tháng
+    res.json({ success: true, data: { ...usage, personal: { aiEnabled: policy.aiEnabled, projectScope: policy.projectScope, projectCount: policy.projectIds.length, limits: policy.limits, used: { day, week, month } } } });
   }));
 
   const admin = express.Router();

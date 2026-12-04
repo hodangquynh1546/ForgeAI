@@ -57,6 +57,26 @@ const { data: project, error: projectError, reload: reloadProject } = useResourc
 const { data: workflowEntries, reload: reloadWorkflow } = useResource(base('/workflow'))
 const { data: members, reload: reloadMembers } = useResource(base('/members'))
 
+// Vừa được thêm vào dự án: quyền bên Công việc đến sau vài giây (đồng bộ thành viên có độ trễ), nên khi chưa xem được
+// dự án thì tự thử lại một lúc trước khi báo lỗi.
+const RETRY_MS = 4000
+const MAX_RETRIES = 10
+const retries = ref(0)
+let retryTimer = null
+function scheduleRetry() {
+  clearTimeout(retryTimer)
+  if (!projectError.value || retries.value >= MAX_RETRIES) return
+  retryTimer = setTimeout(async () => {
+    retries.value++
+    await reloadProject()
+    if (projectError.value) return scheduleRetry()
+    reloadMembers()
+    reloadWorkflow()
+  }, RETRY_MS)
+}
+watch(projectError, (err) => (err ? scheduleRetry() : (retries.value = 0)))
+const waitingAccess = computed(() => !!projectError.value && retries.value < MAX_RETRIES)
+
 const workflow = computed(() => {
   const names = { ...STATUS_LABELS }
   for (const e of workflowEntries.value ?? []) names[e.status] = e.name
@@ -107,6 +127,7 @@ onBeforeUnmount(() => {
   offs.forEach((off) => off())
   clearTimeout(debounce)
   clearInterval(timer)
+  clearTimeout(retryTimer)
   document.removeEventListener('visibilitychange', poll)
 })
 watch(tick, () => {
@@ -182,7 +203,8 @@ const subTabs = computed(() => tabs.value.find((t) => t.children && isActive(t))
     <div v-else-if="phase === 'error'" class="wk-card wk-alert">{{ resolveError }}</div>
 
     <template v-else>
-      <div v-if="projectError" class="wk-card wk-alert">{{ projectError }}</div>
+      <div v-if="waitingAccess" class="wk-card wk-muted">Đang chuẩn bị quyền truy cập phần Công việc cho bạn… (thường mất vài giây sau khi vừa được thêm vào dự án)</div>
+      <div v-else-if="projectError" class="wk-card wk-alert">{{ projectError }}</div>
       <div v-else-if="project" class="wk-head">
         <div class="wk-head-main">
           <span class="wk-key">{{ project.key }}</span>

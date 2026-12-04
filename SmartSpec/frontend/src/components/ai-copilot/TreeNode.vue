@@ -173,11 +173,11 @@ const handleDelete = () => {
 }
 
 .node-content:hover {
-  background: var(--ink);
+  background: var(--sunken);
 }
 
 .node-content.selected {
-  background: var(--ink);
+  background: var(--ink-soft);
 }
 
 .node-content.draggable {
@@ -228,7 +228,7 @@ const handleDelete = () => {
 }
 
 .delete-btn:hover {
-  background: var(--danger);
+  background: var(--danger-soft);
   color: var(--danger);
 }
 
