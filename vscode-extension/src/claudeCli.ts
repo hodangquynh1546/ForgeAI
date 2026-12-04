@@ -106,7 +106,9 @@ export async function runClaudeCli(o: CliRunOptions): Promise<AgentRunResult> {
 /** Lỗi thường gặp → câu tiếng Việt chỉ cách sửa. */
 export function cliErrorMessage(code: number | null, stderr: string): string {
   const s = stderr.trim();
-  if (code === -1 || /ENOENT|not found|không tìm thấy/i.test(s)) return "Không chạy được lệnh `claude`: cài Claude Code (npm i -g @anthropic-ai/claude-code) hoặc đặt forgeai.claudePath";
+  // Windows chạy qua cmd (shell): lệnh không có → mã 9009 "is not recognized…", đường dẫn sai → "cannot find the path…"
+  const missing = /ENOENT|not found|không tìm thấy|not recognized as an internal or external command|cannot find the path specified|không được nhận dạng/i;
+  if (code === -1 || code === 9009 || missing.test(s)) return "Không chạy được lệnh `claude`: cài Claude Code (npm i -g @anthropic-ai/claude-code) hoặc đặt forgeai.claudePath";
   if (/log ?in|auth|credential|unauthori[sz]ed|401/i.test(s)) return "Claude Code chưa đăng nhập: mở terminal, chạy `claude` rồi /login bằng tài khoản Claude Pro/Max của bạn";
   if (/usage limit|rate limit|quota/i.test(s)) return `Gói Claude của bạn đã chạm giới hạn sử dụng: ${s.slice(0, 300)}`;
   return `claude thoát với mã ${code}${s ? `: ${s.slice(0, 500)}` : ""}`;

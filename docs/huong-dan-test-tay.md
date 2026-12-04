@@ -10,8 +10,10 @@ Các nhóm sau dùng lại dữ liệu nhóm trước tạo ra (dự án, use ca
 | Bước | Lệnh / thao tác | Kết quả mong đợi |
 |---|---|---|
 | 1 | Mở Docker Desktop | Docker chạy |
-| 2 | `cd ForgeBridge && AUTH_RATE_LIMIT=1000 scripts/dev-all.sh start` | In ra `✓ … is up` cho từng dịch vụ |
-| 3 | `scripts/dev-all.sh status` | Tất cả dịch vụ đang chạy |
+| 2 | macOS/Linux: `cd ForgeBridge && AUTH_RATE_LIMIT=1000 scripts/dev-all.sh start` · **Windows (PowerShell)**: `$env:AUTH_RATE_LIMIT="1000"; .\ForgeBridge\scripts\dev-all.ps1 start -Mode core` | In ra `✓ … is up` / `✓ … đã lên` cho từng dịch vụ |
+| 3 | `scripts/dev-all.sh status` (Windows: `.\ForgeBridge\scripts\dev-all.ps1 status`) | Tất cả dịch vụ đang chạy |
+| — | Lần đầu, cơ sở dữ liệu mới: tạo Admin `cd SmartSpec/backend && npx ts-node --transpile-only scripts/create-admin.ts <email>` (in mật khẩu tạm một lần) | Đăng nhập được, bị yêu cầu đổi mật khẩu |
+| — | Chưa có key Claude: thêm `$env:AI_GATEWAY_FAKE="true"` trước khi `start` để AI trả lời giả (không tốn tiền) | Các luồng AI chạy được nhưng nội dung là giả |
 | 4 | Mở http://localhost:5174 | Trang đăng nhập |
 | — | Xem log một dịch vụ: `scripts/dev-all.sh logs smartspec-backend` (hoặc `smartspec-frontend`, `workhub-backend`, `workhub-frontend`, `forgebridge`) | — |
 | — | Tắt: `scripts/dev-all.sh stop` | — |

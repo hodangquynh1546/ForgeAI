@@ -32,13 +32,15 @@ test("cli env drops ForgeAI gateway variables but keeps the user's own", () => {
 
 test("error messages explain how to fix", () => {
   assert.match(cliErrorMessage(-1, "spawn claude ENOENT"), /cài Claude Code/);
+  assert.match(cliErrorMessage(9009, "'claude' is not recognized as an internal or external command,"), /cài Claude Code/);
+  assert.match(cliErrorMessage(1, "The system cannot find the path specified."), /cài Claude Code/);
   assert.match(cliErrorMessage(1, "Invalid API key · Please run /login"), /chưa đăng nhập/);
   assert.match(cliErrorMessage(1, "Claude usage limit reached"), /giới hạn sử dụng/);
 });
 
 test("runs a stream-json CLI: session, logs, result; prompt via stdin", async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "fa-cli-"));
-  const bin = path.join(dir, "fake-claude.js");
+  let bin = path.join(dir, "fake-claude.js");
   fs.writeFileSync(bin, `#!/usr/bin/env node
 let input = "";
 process.stdin.on("data", (c) => (input += c)).on("end", () => {
@@ -48,6 +50,12 @@ process.stdin.on("data", (c) => (input += c)).on("end", () => {
   out({ type: "result", subtype: "success", is_error: false, result: "Xong" + (process.argv.includes("--resume") ? " (tiếp)" : ""), num_turns: 3, total_cost_usd: 0, session_id: "s-42", usage: { input_tokens: 10, output_tokens: 5 } });
 });
 `, { mode: 0o755 });
+  // Windows không chạy được file .js có shebang: bọc bằng .cmd như npm làm với lệnh `claude` thật
+  if (process.platform === "win32") {
+    const cmd = path.join(dir, "fake-claude.cmd");
+    fs.writeFileSync(cmd, `@node "%~dp0fake-claude.js" %*\r\n`);
+    bin = cmd;
+  }
   const logs: string[] = [];
   let session = "";
   const r = await runClaudeCli({ bin, cwd: dir, prompt: "làm task A", onLog: (l) => logs.push(l), onSession: (s) => (session = s) });

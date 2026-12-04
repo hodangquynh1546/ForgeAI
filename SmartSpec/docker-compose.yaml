@@ -6,8 +6,10 @@ services:
       - 27017:27017
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    # Khởi tạo replica set một lần (host.docker.internal; không tự nhận ra chính nó, như trên Docker Desktop Windows, thì
+    # dùng localhost — ứng dụng nối bằng directConnection nên tên nào cũng được). Chỉ "healthy" khi đã là node chính.
     healthcheck:
-      test: echo "try { rs.status() } catch (err) { rs.initiate({_id:'rs0',members:[{_id:0,host:'host.docker.internal:27017'}]}) }" | mongosh --port 27017 --quiet
+      test: ["CMD-SHELL", "mongosh --port 27017 --quiet --eval \"try { rs.status() } catch (e) { try { rs.initiate({_id:'rs0',members:[{_id:0,host:'host.docker.internal:27017'}]}) } catch (e2) { rs.initiate({_id:'rs0',members:[{_id:0,host:'localhost:27017'}]}) } } quit(db.hello().isWritablePrimary ? 0 : 1)\""]
       interval: 5s
       timeout: 30s
       start_period: 0s

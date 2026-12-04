@@ -4,6 +4,7 @@
 #   FORGE_MODE=core scripts/dev-all.sh start   → chế độ giai đoạn 2: không chạy ForgeBridge, Lõi gửi sự kiện thẳng sang
 #   module Công việc (WORKHUB_ENABLED=false, CORE_EVENTS_ENABLED=true). Mặc định (bridge) giữ như trước. Đổi chế độ: stop rồi start.
 # Layout expected: SmartSpec/, WorkHub/ and ForgeBridge/ side by side. Needs Docker, Node >= 22.13, JDK 21+.
+# Windows: dùng scripts/dev-all.ps1 (PowerShell) — trong Git Bash, npx gọi qua cmd có thể không thấy node.
 # Data lives in Docker volumes (Mongo, Postgres) and ForgeBridge/data, so it survives restarts.
 set -uo pipefail
 
@@ -51,9 +52,9 @@ wait_http() { # name, url, seconds
 case "${1:-}" in
   start)
     echo "Databases (Docker)…"
-    (cd "$ROOT/SmartSpec" && docker compose up -d) >/dev/null 2>&1 || echo "  ! SmartSpec compose failed"
-    (cd "$ROOT/WorkHub" && docker compose up -d) >/dev/null 2>&1 || echo "  ! WorkHub compose failed"
-    sleep 8
+    # --wait: chờ healthcheck (Mongo đã là node chính, Postgres nhận kết nối); lần đầu còn tải image nên có thể lâu
+    (cd "$ROOT/SmartSpec" && docker compose up -d --wait --wait-timeout 180) >/dev/null 2>&1 || echo "  ! SmartSpec compose failed (xem: cd SmartSpec && docker compose logs)"
+    (cd "$ROOT/WorkHub" && docker compose up -d --wait --wait-timeout 180) >/dev/null 2>&1 || echo "  ! WorkHub compose failed (xem: cd WorkHub && docker compose logs)"
 
     echo "Chế độ: $MODE"
     if [ "$MODE" = core ]; then
