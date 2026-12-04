@@ -68,7 +68,7 @@
         <h1 class="modal-title">Quản lý chia sẻ dự án: {{ project?.name }}</h1>
         <div class="header-actions">
           <div class="user-role-display">
-            Vai trò: <span class="role-text" style="text-transform: capitalize">{{ userRole }}</span>
+            Vai trò của bạn: <span class="role-text">{{ ROLE_LABEL[userRole] || userRole }}</span>
           </div>
           <button @click="$emit('close')" class="btn-icon">
             <span class="material-symbols-outlined">close</span>
@@ -142,12 +142,12 @@
                     </div>
                   </td>
                   <td class="role-cell">
-                    <span class="role-badge">{{ member.role }}</span>
+                    <span class="role-badge">{{ ROLE_LABEL[member.role] || member.role }}</span>
                   </td>
                   <td class="date-cell">{{ formatDate(member.date) }}</td>
                   <td class="status-cell">
                     <span :class="['status-badge', `status-${member.status}`]">{{
-                      member.status
+                      STATUS_LABEL[member.status] || member.status
                     }}</span>
                   </td>
                   <td class="action-cell">
@@ -265,7 +265,7 @@
               </button>
               <button type="submit" class="btn btn-primary" :disabled="isInviteLoading">
                 <span v-if="isInviteLoading" class="loading-spinner"></span>
-                {{ isInviteLoading ? 'Đang gửi…' : 'Send' }}
+                {{ isInviteLoading ? 'Đang gửi…' : 'Gửi lời mời' }}
               </button>
             </div>
           </form>
@@ -295,11 +295,16 @@
 
 <script setup>
 import { ref, reactive, computed, onMounted, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import shareApi from '@/api/share'
 import projectApi from '@/api/project'
 
 const props = defineProps({ projectId: { type: String, required: true } })
 const emit = defineEmits(['close'])
+const router = useRouter()
+
+const ROLE_LABEL = { owner: 'Chủ dự án', editor: 'Người chỉnh sửa', viewer: 'Người xem' }
+const STATUS_LABEL = { accepted: 'Đã tham gia', pending: 'Đang chờ', declined: 'Đã từ chối', rejected: 'Đã từ chối' }
 
 // State
 const currentUser = ref({})
@@ -357,7 +362,7 @@ const filteredMembers = computed(() => {
 })
 
 // Methods
-function addToast(message, type = 'info', duration = 1000) {
+function addToast(message, type = 'info', duration = 3500) {
   const id = Date.now()
   toasts.value.unshift({ id, message, type, duration })
   setTimeout(() => {
@@ -416,7 +421,7 @@ async function loadData() {
     project.value = projectRes.data?.data?.project || null
 
     if (!project.value) {
-      addToast('Project not found. It may have been deleted or you may not have access.', 'error')
+      addToast('Không tìm thấy dự án: có thể đã bị xoá hoặc bạn không có quyền truy cập.', 'error')
       return
     }
 
@@ -430,7 +435,7 @@ async function loadData() {
     await loadProjectInvites()
   } catch (err) {
     console.error('Error loading project data:', err)
-    addToast('Unable to load project information. Please refresh the page or try again later.', 'error')
+    addToast('Không tải được thông tin dự án. Hãy tải lại trang.', 'error')
   }
 }
 
@@ -490,7 +495,7 @@ async function loadProjectInvites() {
     }
   } catch (err) {
     console.error('Error loading project invites:', err)
-    addToast('Unable to load project members. Please refresh the page.', 'error')
+    addToast('Không tải được danh sách thành viên. Hãy tải lại trang.', 'error')
   }
 }
 
@@ -502,7 +507,7 @@ async function handleSearch() {
       members.value = searchRes.data?.data || []
     } catch (err) {
       console.error('Error searching members:', err)
-      addToast('Unable to search members. Please try again.', 'error')
+      addToast('Không tìm được thành viên. Hãy thử lại.', 'error')
     }
   } else {
     isSearching.value = false
@@ -534,7 +539,7 @@ async function handleEmailInput() {
       userSuggestions.value = []
 
       if (err.response?.status !== 400) {
-        addToast('Unable to search users. Please check your connection and try again.', 'error')
+        addToast('Không tìm được người dùng. Kiểm tra kết nối rồi thử lại.', 'error')
       }
     } finally {
       isSearchingUsers.value = false
@@ -559,13 +564,13 @@ function filterMembers() {
 
 async function handleInviteMemberSubmit() {
   if (!inviteForm.email) {
-    addToast('Please enter an email address to invite.', 'error')
+    addToast('Nhập email người cần mời.', 'error')
     return
   }
 
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
   if (!emailRegex.test(inviteForm.email)) {
-    addToast('Please enter a valid email address (e.g., user@example.com).', 'error')
+    addToast('Email không hợp lệ (ví dụ ten@congty.vn).', 'error')
     return
   }
 
@@ -574,7 +579,7 @@ async function handleInviteMemberSubmit() {
   try {
     await shareApi.inviteMember(props.projectId, inviteForm.email, inviteForm.role)
 
-    addToast('Invitation sent successfully!', 'success')
+    addToast('Đã gửi lời mời', 'success')
     closeInviteModal()
     await loadProjectInvites()
   } catch (err) {
@@ -608,13 +613,13 @@ function executeConfirm() {
 
 function confirmCancelInvitation(member) {
   openConfirmModal(
-    'Confirm Cancellation',
-    `Are you sure you want to cancel the invitation for ${member.email}?`,
+    'Huỷ lời mời',
+    `Huỷ lời mời gửi tới ${member.email}?`,
     async () => {
       try {
         await shareApi.cancelInvite(props.projectId, member.id)
         members.value = members.value.filter((m) => m.id !== member.id)
-        addToast('Invitation cancelled successfully', 'info')
+        addToast('Đã huỷ lời mời', 'info')
       } catch (err) {
         console.error('Error cancelling invitation:', err)
         addToast('Huỷ lời mời thất bại', 'error')
@@ -625,21 +630,21 @@ function confirmCancelInvitation(member) {
 
 function confirmRemoveMember(member) {
   openConfirmModal(
-    'Confirm Member Removal',
-    `Are you sure you want to remove ${member.name} from the project? This action cannot be undone.`,
+    'Gỡ thành viên',
+    `Gỡ ${member.name} khỏi dự án? Người này sẽ mất quyền truy cập cho tới khi được mời lại.`,
     async () => {
       if (isOwner.value && member.id === currentUser.value._id) {
-        addToast('Owners cannot remove themselves. Please transfer ownership first.', 'error')
+        addToast('Chủ dự án không thể tự gỡ mình.', 'error')
         return
       }
 
       try {
         await shareApi.removeMember(props.projectId, member.id)
         members.value = members.value.filter((m) => m.id !== member.id)
-        addToast('Member removed successfully', 'success')
+        addToast('Đã gỡ thành viên', 'success')
       } catch (err) {
         console.error('Error removing member:', err)
-        addToast('Unable to remove member. Please try again.', 'error')
+        addToast('Gỡ thành viên thất bại. Hãy thử lại.', 'error')
       }
     }
   )
@@ -647,21 +652,22 @@ function confirmRemoveMember(member) {
 
 function handleLeaveProject() {
   if (isOwner.value) {
-    addToast('Owners must transfer ownership to another member before leaving the project.', 'error')
+    addToast('Chủ dự án không thể rời dự án.', 'error')
     return
   }
 
   openConfirmModal(
-    'Confirm Leave Project',
-    'Are you sure you want to leave this project? You will lose access unless invited back.',
+    'Rời dự án',
+    'Rời dự án này? Bạn sẽ mất quyền truy cập cho tới khi được mời lại.',
     async () => {
       try {
         await shareApi.leaveProject(props.projectId)
-        addToast('You have left the project', 'info')
+        addToast('Bạn đã rời dự án', 'info')
         emit('close')
+        router.push('/dashboard')
       } catch (err) {
         console.error('Error leaving project:', err)
-        addToast('Unable to leave project. Please try again or contact support if the problem persists.', 'error')
+        addToast('Rời dự án thất bại. Hãy thử lại.', 'error')
       }
     }
   )
@@ -708,7 +714,7 @@ watch(searchQuery, (newValue) => {
   border-radius: var(--radius-field);
   font-size: 0.8rem;
   font-weight: 500;
-  text-transform: capitalize;
+  text-transform: none;
 }
 .status-accepted {
   background-color: var(--success-soft);
@@ -756,12 +762,12 @@ watch(searchQuery, (newValue) => {
 
 .role-badge,
 .text-muted {
-  text-transform: capitalize;
+  text-transform: none;
 }
 
 .data-table tbody tr td:nth-child(2),
 .data-table tbody tr td:nth-child(4) {
-  text-transform: capitalize;
+  text-transform: none;
 }
 
 .data-table tbody tr td button {
@@ -944,17 +950,17 @@ watch(searchQuery, (newValue) => {
 <style>
 /* ===== Biến CSS Global ===== */
 :root {
-  --primary-color: #4f46e5;
-  --primary-hover-color: #4338ca;
-  --danger-color: #dc2626;
-  --danger-hover-color: #b91c1c;
-  --text-color-dark: #111827;
-  --text-color-medium: #374151;
-  --text-color-light: #6b7280;
-  --text-muted-color: #9ca3af;
-  --border-color: #e5e7eb;
-  --background-light: #f9fafb;
-  --background-white: #ffffff;
+  --primary-color: var(--ink);
+  --primary-hover-color: var(--ink-soft);
+  --danger-color: var(--danger);
+  --danger-hover-color: var(--danger);
+  --text-color-dark: var(--text);
+  --text-color-medium: var(--text);
+  --text-color-light: var(--muted);
+  --text-muted-color: var(--muted);
+  --border-color: var(--border);
+  --background-light: var(--sunken);
+  --background-white: var(--surface);
   --font-family-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial,
     sans-serif;
   --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
@@ -976,7 +982,7 @@ watch(searchQuery, (newValue) => {
   inset: 0;
   background-color: rgba(0, 0, 0, 0.45);
   backdrop-filter: blur(6px);
-  z-index: 40;
+  z-index: 1100;
 }
 .modal-container {
   position: fixed;
@@ -984,7 +990,7 @@ watch(searchQuery, (newValue) => {
   left: 50%;
   transform: translate(-50%, -50%);
   background: var(--background-light);
-  z-index: 50;
+  z-index: 1110;
   display: flex;
   flex-direction: column;
   width: 95%;
@@ -1360,7 +1366,7 @@ watch(searchQuery, (newValue) => {
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 60;
+  z-index: 1120;
   padding: 1rem;
 }
 

@@ -43,7 +43,10 @@ Một tài khoản dùng chung cho SmartSpec và WorkHub (xem CLAUDE.md mục 10
 | `GET` | `/api/projects/shared` | Có | Lấy danh sách dự án được người khác chia sẻ |
 | `GET` | `/api/projects/trashed` | Có | Lấy danh sách dự án trong thùng rác |
 | `POST` | `/api/projects/:projectId/share` | Có | Mời thành viên tham gia dự án qua email |
-| `GET` | `/api/versions/:versionId/status`| Có | Lấy trạng thái xử lý AI của version |
+| `GET` | `/api/projects/versions/:versionId/status`| Có | Trạng thái xử lý AI của version (chỉ thành viên dự án, người ngoài nhận 403) |
+| `GET` | `/api/logs/project?project_id=` | Có | Nhật ký của một dự án (thành viên; viewer/editor chỉ thấy một số hành động, owner thấy hết) |
+| `GET` | `/api/logs/user-activity` | Có | Nhật ký của chính người gọi (kèm `project_id` thì lọc theo dự án, phải là thành viên) |
+| `GET` | `/api/logs/output?target_type=&project_id=` | Có | Log sinh/sửa dữ liệu đầu ra; thiếu `project_id` chỉ ADMIN được gọi (400 với người thường) |
 | `POST` | `/api/versions/:versionId/bump` | Có | Tạo phiên bản mới kế thừa phiên bản cũ |
 
 ---
@@ -134,3 +137,11 @@ Một tài khoản dùng chung cho SmartSpec và WorkHub (xem CLAUDE.md mục 10
 ## 9. Admin API
 
 Tất cả cần vai trò `ADMIN`. `GET /api/admin/dashboard/stats`, `GET /api/admin/dashboard/activities`, `GET /api/admin/system/info`, `GET /api/admin/system/logs`; người dùng: `POST /api/users` (tạo tài khoản), `PATCH /api/users/:id/status {active}`, `POST /api/users/bulk-action {userIds, action: activate|deactivate|delete}` (không tự khóa/xóa chính mình), cùng các route cũ (`GET/PATCH/DELETE /api/users/:id`, `search`, `filter`, `reset-password/:id`). Người dùng thường: `PATCH /api/users/update-profile`, `POST /api/users/change-password`, `POST /api/users/change-email` (chuẩn hóa chữ thường, đánh dấu chưa xác thực, hủy liên kết WorkHub cũ).
+
+**Giới hạn AI và mức dùng theo tài khoản** (ADMIN, `features/admin/`, logic ở `ai_gateway/domain/userPolicy.ts` + `admin/domain/userReport.ts`):
+- `GET /api/admin/users-usage?period=day|week|month` → `{ <userId>: {calls, failed, tokens, costUsd, runs, tasks, limited} }`.
+- `GET /api/admin/users/:id/overview?period=` → `policy`, `periods.{day,week,month}`, `projects[]` (vai trò, `aiAllowed`, mức dùng, `runs`/`tasks`), `features[]`, `daily[30]`, `recentRuns[10]`.
+- `GET /api/admin/users/:id/work-tasks?period=` → task được giao ở module Công việc theo dự án (`open`, `inProgress`, `done`, `doneInPeriod`, `overdue`, `blocked`); Lõi đọc thay người dùng bằng token Lõi ngắn hạn `sid = system:admin-report`; `{available:false, reason}` khi không đọc được.
+- `GET/PUT /api/admin/users/:id/ai-policy` body `{aiEnabled, projectScope: "all"|"list", projectIds[], limits: {day|week|month: {calls, tokens, cost_usd, runs}}, note}` (null/trống = không giới hạn; 400 khi số âm, danh sách dự án rỗng hoặc dự án không tồn tại). Ghi nhật ký `update_user`.
+- Ép ở máy chủ: Cổng AI `complete()` (mọi tính năng AI phía server; thiếu `userId` thì lấy người gọi của request qua `shared/requestContext.ts`), proxy của agent (`/api/ai/proxy`) và `POST /api/ai-runs/projects/:id` (đếm 1 task). Bị chặn → `403` với `code` `AI_DISABLED` | `AI_PROJECT_NOT_ALLOWED` | `AI_USER_LIMIT` và câu tiếng Việt; lượt bị chặn được ghi vào `api_usages` (`status: failed`). Kỳ tính theo giờ Việt Nam, tuần bắt đầu thứ Hai. Cộng thêm với hạn mức tháng của nhóm tài nguyên.
+- Người dùng xem giới hạn của mình: `GET /api/ai/me/usage` có thêm `personal: {aiEnabled, projectScope, projectCount, limits, used.{day,week,month}}`.

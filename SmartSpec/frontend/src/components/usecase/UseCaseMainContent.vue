@@ -368,7 +368,7 @@
                   <th v-if="visibleColumns.goal" class="goal-column">Mục tiêu</th>
                   <th v-if="visibleColumns.role" class="role-column">Vai trò</th>
                   <th v-if="visibleColumns.priority" class="priority-column">Độ ưu tiên</th>
-                  <th v-if="visibleColumns.tasks" class="tasks-column">Công việc</th>
+                  <th v-if="visibleColumns.tasks" class="tasks-column">Số bước</th>
                   <th class="actions-column">Thao tác</th>
                 </tr>
               </thead>
@@ -403,11 +403,11 @@
                     <span class="goal-text">{{ uc.goal || 'Chưa có mục tiêu' }}</span>
                   </td>
                   <td v-if="visibleColumns.role" class="role-column">
-                    <span class="role-badge">{{ (uc.actor?.name || uc.role?.name) || 'Undefined' }}</span>
+                    <span class="role-badge">{{ (uc.actor?.name || uc.role?.name) || 'Chưa rõ vai trò' }}</span>
                   </td>
                   <td v-if="visibleColumns.priority" class="priority-column">
                     <span class="priority-badge" :class="`priority-${uc.priority || 'medium'}`">
-                      {{ uc.priority || 'medium' }}
+                      {{ $priority(uc.priority) }}
                     </span>
                   </td>
                   <td v-if="visibleColumns.tasks" class="tasks-column">
@@ -526,7 +526,7 @@
                     <div class="usecase-id-badge">{{ formatUsecaseId(uc, ucIndex) }}</div>
                     <h4 class="usecase-name">{{ uc.name }}<WorkhubBadge :use-case="uc" /></h4>
                     <span class="priority-badge" :class="`priority-${uc.priority}`">
-                      {{ uc.priority }}
+                      {{ $priority(uc.priority) }}
                     </span>
                   </div>
                   <div class="usecase-meta">
@@ -785,9 +785,9 @@
               <h4 class="grid-card-name">{{ uc.name }}<WorkhubBadge :use-case="uc" /></h4>
               <div class="grid-card-meta">
                 <span class="priority-badge" :class="`priority-${uc.priority}`">
-                  {{ uc.priority }}
+                  {{ $priority(uc.priority) }}
                 </span>
-                <span class="role-badge">{{ (uc.actor?.name || uc.role?.name) || 'Undefined' }}</span>
+                <span class="role-badge">{{ (uc.actor?.name || uc.role?.name) || 'Chưa rõ vai trò' }}</span>
               </div>
             </div>
             <div v-if="expandedUseCaseId === getUsecaseId(uc)" class="grid-card-details">
@@ -852,9 +852,9 @@
               </div>
               <div class="list-item-meta">
                 <span class="priority-badge" :class="`priority-${uc.priority}`">
-                  {{ uc.priority }}
+                  {{ $priority(uc.priority) }}
                 </span>
-                <span class="role-badge">{{ (uc.actor?.name || uc.role?.name) || 'Undefined' }}</span>
+                <span class="role-badge">{{ (uc.actor?.name || uc.role?.name) || 'Chưa rõ vai trò' }}</span>
                 <div class="list-item-actions" @click.stop>
                   <button class="btn-icon" @click="showEditUsecaseModal(uc)" title="Sửa">
                     <span class="material-symbols-outlined">edit</span>
@@ -916,7 +916,7 @@
               </div>
               <div class="compact-badges">
                 <span class="priority-badge" :class="`priority-${uc.priority}`">
-                  {{ uc.priority }}
+                  {{ $priority(uc.priority) }}
                 </span>
               </div>
             </div>
@@ -1099,17 +1099,17 @@
             </div>
             <div class="detail-header-meta">
               <!-- Type, Level, Status badges -->
-              <span v-if="viewingUsecase.type" class="type-badge">{{ viewingUsecase.type }}</span>
-              <span v-if="viewingUsecase.level" class="level-badge">{{ viewingUsecase.level }}</span>
-              <span v-if="viewingUsecase.status" class="status-badge" :class="`status-${viewingUsecase.status}`">{{ viewingUsecase.status }}</span>
+              <span v-if="viewingUsecase.type" class="type-badge">{{ UC_TYPE[viewingUsecase.type] || viewingUsecase.type }}</span>
+              <span v-if="viewingUsecase.level" class="level-badge">{{ UC_LEVEL[viewingUsecase.level] || viewingUsecase.level }}</span>
+              <span v-if="viewingUsecase.status" class="status-badge" :class="`status-${viewingUsecase.status}`">{{ UC_STATUS[viewingUsecase.status] || viewingUsecase.status }}</span>
               <span
                 class="priority-badge"
                 :class="`priority-${viewingUsecase.priority || 'medium'}`"
               >
-                {{ viewingUsecase.priority || 'medium' }}
+                {{ $priority(viewingUsecase.priority) }}
               </span>
-              <span v-if="viewingUsecase.frequency" class="frequency-badge">tần suất: {{ viewingUsecase.frequency }}</span>
-              <span class="role-badge">{{ (viewingUsecase.actor?.name || viewingUsecase.role?.name) || 'Undefined' }}</span>
+              <span v-if="viewingUsecase.frequency" class="frequency-badge">Tần suất: {{ $priority(viewingUsecase.frequency).toLowerCase() }}</span>
+              
             </div>
           </div>
           
@@ -1151,7 +1151,7 @@
                       <div class="step-header">
                         <span class="step-number">{{ step.step || (i + 1) }}</span>
                         <span class="step-actor" :class="step.actor === 'System' ? 'actor-system' : 'actor-user'">
-                          {{ step.actor || 'User' }}
+                          {{ step.actor === 'System' ? 'Hệ thống' : (!step.actor || step.actor === 'User' ? (viewingUsecase.actor?.name || 'Người dùng') : step.actor) }}
                         </span>
                       </div>
                       <div class="step-content">
@@ -1436,6 +1436,9 @@ export default {
   ],
   data() {
     return {
+      UC_TYPE: { use_case: 'Use case', epic: 'Epic', feature: 'Tính năng' },
+      UC_LEVEL: { system: 'Hệ thống', module: 'Phân hệ', component: 'Thành phần' },
+      UC_STATUS: { active: 'Đang dùng', inactive: 'Tạm ngưng', deprecated: 'Bỏ dùng' },
       expandedUseCaseId: null,
       expandedGroups: this.loadExpandedGroupsState(),
       searchQuery: '',
@@ -1464,7 +1467,7 @@ export default {
         //{ key: 'goal', label: 'Goal', required: false },
         { key: 'role', label: 'Vai trò', required: false },
         { key: 'priority', label: 'Độ ưu tiên', required: false },
-        { key: 'tasks', label: 'Công việc', required: false },
+        { key: 'tasks', label: 'Số bước', required: false },
       ],
       defaultVisibleColumns: {
         goal: true,
@@ -1526,7 +1529,7 @@ export default {
 
       const groups = this.useCases.reduce((groups, uc) => {
         // Hỗ trợ cả actor (mới) và role (cũ)
-        const actorName = (uc.actor?.name || uc.role?.name || 'Undefined')
+        const actorName = (uc.actor?.name || uc.role?.name || 'Chưa rõ vai trò')
         if (!groups[actorName]) {
           groups[actorName] = []
         }
@@ -1599,7 +1602,7 @@ export default {
       // Apply role filter (hỗ trợ cả actor và role)
       if (this.roleFilter) {
         filtered = filtered.filter((uc) => {
-          const actorName = (uc.actor?.name || uc.role?.name || 'Undefined')
+          const actorName = (uc.actor?.name || uc.role?.name || 'Chưa rõ vai trò')
           return actorName === this.roleFilter
         })
       }

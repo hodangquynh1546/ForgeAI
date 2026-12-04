@@ -90,7 +90,7 @@ defineExpose({ reload })
         <div class="nb-section">Lời mời tham gia dự án</div>
         <template v-if="invitations">
           <div v-for="inv in invitations" :key="inv.id" class="nb-item nb-invite">
-            <span class="nb-title">{{ inv.invitedBy }} mời bạn vào <strong>{{ inv.projectName }}</strong> ({{ inv.role }})</span>
+            <span class="nb-title">{{ inv.invitedBy }} mời bạn vào <strong>{{ inv.projectName }}</strong> ({{ ({ owner: 'chủ dự án', editor: 'người chỉnh sửa', viewer: 'người xem' })[inv.role] || inv.role }})</span>
             <span class="nb-actions">
               <button type="button" class="nb-btn-sm nb-primary" @click="emit('accept-invite', inv)">Chấp nhận</button>
               <button type="button" class="nb-btn-sm" @click="emit('reject-invite', inv)">Từ chối</button>

@@ -33,6 +33,7 @@ jest.mock("../../../../../internal/model/ai_run", () => ({
   __esModule: true,
   default: { findOne: (f: any) => lean(runs.find((r) => (f._id ? r._id === f._id : r.device_id === f.device_id)) ?? null) },
 }));
+jest.mock("../../../../../internal/model/user_ai_policy", () => ({ __esModule: true, default: { findOne: () => lean(null) } }));
 jest.mock("../../../../../internal/model/notification", () => ({ __esModule: true, default: { exists: async () => null, insertMany: async () => undefined } }));
 jest.mock("../../../../../internal/model/user", () => ({ __esModule: true, default: { findById: () => lean(null), find: () => lean([]) } }));
 

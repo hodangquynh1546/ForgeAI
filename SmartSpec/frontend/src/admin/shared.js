@@ -50,3 +50,18 @@ export const TARGET_LABELS = {
   requirement_model: 'Mô hình yêu cầu', diagram: 'Sơ đồ', testcase: 'Test case', database: 'CSDL', user: 'Người dùng',
 }
 export const LEVEL_LABELS = { info: 'Thông tin', warning: 'Cảnh báo', error: 'Lỗi' }
+
+export const FEATURE_LABELS = {
+  spec_analysis: 'Phân tích đặc tả', ai_copilot: 'AI Copilot', copilot: 'AI Copilot', ai_task_breakdown: 'AI chia task',
+  ai_sprint_planning: 'AI lập sprint', agent: 'Agent viết code (task)',
+}
+export const PERIOD_LABELS = { day: 'Hôm nay', week: 'Tuần này', month: 'Tháng này' }
+export const METRIC_LABELS = { calls: 'Lệnh gọi AI', tokens: 'Token', cost_usd: 'Chi phí (USD)', runs: 'Task giao cho AI' }
+export const fmtUsd = (n) => `$${new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 }).format(n ?? 0)}`
+export const fmtCompact = (n) => new Intl.NumberFormat('vi-VN', { notation: 'compact', maximumFractionDigits: 1 }).format(n ?? 0)
+
+/** Chính sách trống (không giới hạn riêng). */
+export const emptyPolicy = () => ({ aiEnabled: true, projectScope: 'all', projectIds: [], limits: { day: {}, week: {}, month: {} }, note: '' })
+/** Có giới hạn riêng nào không (nhãn "Có giới hạn"). */
+export const hasRestriction = (p) =>
+  !!p && (!p.aiEnabled || p.projectScope === 'list' || ['day', 'week', 'month'].some((k) => Object.values(p.limits?.[k] ?? {}).some((v) => v !== null && v !== undefined && v !== '')))

@@ -630,7 +630,7 @@
                   <div class="review-item">
                     <span class="review-label">Các bước:</span>
                     <span class="review-value"
-                      >{{ localForm.tasks.filter((t) => t && (t.action || '').trim()).length }} steps</span
+                      >{{ localForm.tasks.filter((t) => t && (t.action || '').trim()).length }} bước</span
                     >
                   </div>
                 </div>
@@ -923,10 +923,10 @@ export default {
         if (field.key === 'role') {
           // Fix: Kiểm tra role.name
           if (!this.localForm.role?.name?.trim()) {
-            this.fieldErrors[field.key] = `${field.label} is required`
+            this.fieldErrors[field.key] = `Vui lòng nhập ${field.label.toLowerCase()}`
           }
         } else if (!this.localForm[field.key]?.trim()) {
-          this.fieldErrors[field.key] = `${field.label} is required`
+          this.fieldErrors[field.key] = `Vui lòng nhập ${field.label.toLowerCase()}`
         }
       }
 
@@ -936,7 +936,7 @@ export default {
         this.localForm.tasks.length === 0 ||
         !this.localForm.tasks[0]?.action?.trim()
       ) {
-        this.fieldErrors.tasks = 'At least one task is required'
+        this.fieldErrors.tasks = 'Cần ít nhất một bước trong luồng chính'
       }
 
       return Object.keys(this.fieldErrors).length === 0
@@ -953,12 +953,12 @@ export default {
       if (fieldName === 'role') {
         // Fix: Kiểm tra role.name thay vì role
         if (!this.localForm.role?.name?.trim()) {
-          this.fieldErrors[fieldName] = 'This field is required'
+          this.fieldErrors[fieldName] = 'Trường này là bắt buộc'
         } else {
           delete this.fieldErrors[fieldName]
         }
       } else if (requiredFields.includes(fieldName) && !this.localForm[fieldName]?.trim()) {
-        this.fieldErrors[fieldName] = 'This field is required'
+        this.fieldErrors[fieldName] = 'Trường này là bắt buộc'
       } else {
         delete this.fieldErrors[fieldName]
       }
@@ -968,9 +968,10 @@ export default {
       if (
         !Array.isArray(this.localForm.tasks) ||
         this.localForm.tasks.length === 0 ||
-        !this.localForm.tasks[0]?.trim()
+        // mỗi bước là { action, expected_result }, không phải chuỗi
+        !this.localForm.tasks[0]?.action?.trim()
       ) {
-        this.fieldErrors.tasks = 'At least one task is required'
+        this.fieldErrors.tasks = 'Cần ít nhất một bước trong luồng chính'
       } else {
         delete this.fieldErrors.tasks
       }
@@ -985,6 +986,9 @@ export default {
           cleanedForm.role.name?.toLowerCase().replace(/\s+/g, '_') || 'unknown'
         }`
       }
+
+      // Backend lưu vai trò ở `actor` (gửi kèm `actor` cũ thì vai trò vừa sửa bị bỏ qua): luôn gửi tên đang nhập.
+      cleanedForm.actor = { name: (cleanedForm.role?.name || '').trim(), description: cleanedForm.role?.description || cleanedForm.actor?.description || '' }
 
       // Convert tasks to main_flow format for backend
       if (Array.isArray(cleanedForm.tasks) && cleanedForm.tasks.length > 0) {

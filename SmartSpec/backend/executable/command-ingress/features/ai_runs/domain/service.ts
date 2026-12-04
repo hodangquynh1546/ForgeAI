@@ -6,6 +6,7 @@ import Project from "../../../../../internal/model/project";
 import logger from "../../../../../lib/logger";
 import { callWorkAs } from "../../core/workClient";
 import { ACTIVE, branchName, canTransition } from "./states";
+import { checkUserPolicy } from "../../ai_gateway/domain/userPolicy";
 
 /**
  * AI Run (sprint 10): tạo lượt chạy cho một task ở Công việc, theo dõi trạng thái, dòng thời gian sự kiện. Thiết bị
@@ -35,6 +36,9 @@ export function view(run: any) {
 export async function createRun(opts: {
   userId: string; bearer: string; projectId: string; issueId: string; instructions?: string; budgetUsd?: number | null; parentRunId?: string | null;
 }) {
+  // giới hạn AI riêng của tài khoản (Admin đặt) — kiểm tra trước mọi thứ khác để báo đúng lý do
+  const policy = await checkUserPolicy(opts.userId, opts.projectId, "run");
+  if (!policy.allowed) throw new RunError(403, policy.code!, policy.reason!);
   const project: any = await Project.findById(opts.projectId).select("repo work_link").lean();
   if (!project?.repo?.full_name) throw new RunError(409, "REPO_NOT_LINKED", "Dự án chưa liên kết kho GitHub");
   const r = await callWorkAs(opts.bearer, "GET", `/api/issues/${encodeURIComponent(opts.issueId)}`);

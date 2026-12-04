@@ -55,19 +55,8 @@ export const chatWithAIStream = (data, onChunk, onComplete, onError) => {
     stream: true
   }
   
-  console.log('Sending chat request:', {
-    url: `${baseURL}/api/ai-copilot/projects/${data.projectId}/chat`,
-    messageLength: requestBody.message.length,
-    messagePreview: requestBody.message.substring(0, 50),
-    message: requestBody.message, // Full message for debugging
-    hasVersionId: !!requestBody.versionId,
-    contextLength: requestBody.context.length,
-    conversationHistoryLength: requestBody.conversationHistory.length,
-    requestBody: JSON.stringify(requestBody, null, 2)
-  })
   
   const requestBodyString = JSON.stringify(requestBody)
-  console.log('Request body string:', requestBodyString)
   
   // Ensure headers are clean
   const headers = {
@@ -92,8 +81,6 @@ export const chatWithAIStream = (data, onChunk, onComplete, onError) => {
     })
   }
   
-  console.log('Request headers:', headers)
-  console.log('Request body (final):', requestBodyString)
   
   return fetch(`${baseURL}/api/ai-copilot/projects/${data.projectId}/chat`, {
     method: 'POST',

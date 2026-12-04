@@ -273,6 +273,7 @@ export class UserServiceImpl implements UserService {
     await revokeEverywhere(id, "lock"); // trước khi xoá: cần email để module Công việc khoá tài khoản tương ứng
     await Project.updateMany({ "members.user_id": user._id }, { $pull: { members: { user_id: user._id } } });
     await User.deleteOne({ _id: id });
+    await (await import("../../ai_gateway/domain/userPolicy")).deletePolicy(id);
 
     return "User deleted successfully";
   }
@@ -298,6 +299,7 @@ export class UserServiceImpl implements UserService {
     await AccessToken.deleteMany({ user_id: user._id });
     await workhubSyncService.unlinkUser(String(user._id)).catch(() => undefined);
     await User.deleteOne({ _id: user._id });
+    await (await import("../../ai_gateway/domain/userPolicy")).deletePolicy(String(user._id));
     return { ok: true };
   }
 

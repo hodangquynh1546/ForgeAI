@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import { runWithUser } from "../shared/requestContext";
 import AccessToken from "../../../internal/model/access_token";
 import User from "../../../internal/model/user";
 import logger from "../../../lib/logger";
@@ -97,7 +98,7 @@ const requireAuthorizedUser = async (
       }
       req.getSubject = () => userId;
       (req as any).viaAccessToken = true;
-      return next();
+      return runWithUser(userId, next);
     }
 
     if (!jwtToken) {
@@ -124,7 +125,7 @@ const requireAuthorizedUser = async (
     // Lưu subject vào request để controller dùng
     req.getSubject = () => String(payload.sub);
 
-    next();
+    runWithUser(String(payload.sub), next);
   } catch (error: any) {
     // JWT expired hoặc lỗi khác
     return res.status(401).json({
@@ -179,7 +180,7 @@ const requireRole = (system_role: string) => {
       }
 
       req.getSubject = () => String(payload.sub);
-      next();
+      runWithUser(String(payload.sub), next);
     } catch (error) {
       next(error);
     }

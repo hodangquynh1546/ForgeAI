@@ -22,8 +22,8 @@
       <div class="view-body">
         <UseCaseMainContent
           :use-cases="useCases"
-          :project-id="project._id"
-          :version-id="selectedVersionId"
+          :project-id="project._id || ''"
+          :version-id="selectedVersionId || ''"
           :loading="isManagingUsecase"
           :available-use-cases="availableUseCases"
           :project-data="project"

@@ -98,6 +98,9 @@ export class UsecaseService {
    */
   private cleanUsecaseData(data: any): any {
     const cleaned = { ...data };
+    // Client cũ (form, Copilot) gửi vai trò ở `role`: dùng làm `actor` khi không có actor.
+    if (!cleaned.actor && cleaned.role) cleaned.actor = cleaned.role;
+    delete cleaned.role;
 
     // Đảm bảo type, level, status hợp lệ
     if (!cleaned.type || !['use_case', 'epic', 'feature'].includes(cleaned.type)) {

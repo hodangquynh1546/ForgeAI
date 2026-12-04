@@ -1,3 +1,4 @@
+import { runWithUser } from "../../../shared/requestContext";
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import Anthropic from "@anthropic-ai/sdk";
 
@@ -7,6 +8,7 @@ const keys: any[] = [];
 const groups: any[] = [];
 const usage: any[] = [];
 const notifications: any[] = [];
+const policies: any[] = [];
 
 const lean = (v: any) => ({ lean: async () => v, select: () => ({ lean: async () => v }), sort: () => ({ lean: async () => v }) });
 const matches = (doc: any, f: any) => Object.entries(f).every(([k, v]: [string, any]) => {
@@ -45,6 +47,11 @@ jest.mock("../../../../../internal/model/api_usage", () => ({
     },
   },
 }));
+jest.mock("../../../../../internal/model/user_ai_policy", () => ({
+  __esModule: true,
+  default: { findOne: (f: any) => lean(policies.find((p) => String(p.user_id) === String(f.user_id)) ?? null) },
+}));
+jest.mock("../../../../../internal/model/ai_run", () => ({ __esModule: true, default: { aggregate: async () => [] } }));
 jest.mock("../../../../../internal/model/notification", () => ({
   __esModule: true,
   default: { exists: async () => null, insertMany: async (docs: any[]) => { notifications.push(...docs); } },
@@ -69,7 +76,7 @@ const ok = (text = "xin chào", usage = { input: 1000, output: 500, cacheRead: 0
 
 describe("AI Gateway", () => {
   beforeEach(() => {
-    keys.length = 0; groups.length = 0; usage.length = 0; notifications.length = 0;
+    keys.length = 0; groups.length = 0; usage.length = 0; notifications.length = 0; policies.length = 0;
     keys.push(
       { _id: "k1", provider: "claude", is_active: true, key_value: encryptSecret("sk-ant-one") },
       { _id: "k2", provider: "claude", is_active: true, key_value: encryptSecret("sk-ant-two") },
@@ -183,6 +190,28 @@ describe("AI Gateway", () => {
       delete process.env.AI_GATEWAY_FAKE;
       delete process.env.AI_GATEWAY_FAKE_TEXT;
     }
+  });
+
+  it("respects the per-account policy: AI turned off, projects outside the allowed list", async () => {
+    setTransport(ok());
+    policies.push({ user_id: U1, ai_enabled: false });
+    await expect(complete({ feature: "x", userId: U1, projectId: P1, prompt: "a" })).rejects.toMatchObject({ status: 403, code: "AI_DISABLED" });
+    expect(usage.at(-1)).toMatchObject({ status: "failed" });
+
+    policies[0] = { user_id: U1, ai_enabled: true, project_scope: "list", project_ids: ["6650000000000000000000b2"] };
+    await expect(complete({ feature: "x", userId: U1, projectId: P1, prompt: "a" })).rejects.toMatchObject({ status: 403, code: "AI_PROJECT_NOT_ALLOWED" });
+    policies[0].project_ids = [P1];
+    await expect(complete({ feature: "x", userId: U1, projectId: P1, prompt: "a" })).resolves.toMatchObject({ text: "xin chào" });
+  });
+
+  it("falls back to the request's user when the caller passes no userId", async () => {
+    setTransport(ok());
+    policies.push({ user_id: U1, ai_enabled: false });
+    await expect(new Promise((resolve, reject) => runWithUser(U1, () => { complete({ feature: "x", projectId: P1, prompt: "a" }).then(resolve, reject); })))
+      .rejects.toMatchObject({ status: 403, code: "AI_DISABLED" });
+    expect(String(usage.at(-1).user_id)).toBe(U1);
+    // ngoài request (job hệ thống) thì không có người dùng: không bị chặn bởi chính sách riêng
+    await expect(complete({ feature: "x", projectId: P1, prompt: "a" })).resolves.toMatchObject({ text: "xin chào" });
   });
 
   it("starts the quota month at midnight Vietnam time", () => {

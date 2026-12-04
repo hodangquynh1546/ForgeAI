@@ -1,3 +1,4 @@
+import logger from "../../../../../lib/logger";
 import express, { NextFunction, Request, Response } from "express";
 import mongoose from "mongoose";
 import os from "os";
@@ -13,6 +14,8 @@ import { requireAuthorizedUser, requireRole } from "../../../middlewares/auth";
 import env from "../../../utils/env";
 import { workhubSyncService } from "../../workhub/domain/service";
 import { purgeProject } from "../../project/domain/purge";
+import { usageByUser, userOverview, userWorkTasks } from "../domain/userReport";
+import { getPolicy, normalizePolicy, PERIODS, Period, setPolicy } from "../../ai_gateway/domain/userPolicy";
 
 const wrap = (fn: (req: Request, res: Response) => Promise<unknown>) => (req: Request, res: Response, next: NextFunction) => fn(req, res).catch(next);
 
@@ -77,7 +80,7 @@ export default function initAdminRoute(): express.Router {
 
   // Dự án: quản trị viên đưa vào thùng rác / khôi phục / xoá vĩnh viễn (chỉ dự án đã ở thùng rác). Ghi nhật ký thay mặt admin.
   const projectLog = async (req: any, project: any, action: "delete_project" | "restore_project", message: string) => {
-    await LogModel.create({ user_id: req.getSubject?.() ?? null, project_id: project._id, action, target_id: project._id, target_type: "project", level: "warning", details: { message } } as any).catch(() => undefined);
+    await LogModel.create({ user_id: req.getSubject?.() ?? null, project_id: project._id, action, target_id: project._id, target_type: "project", level: "warning", details: { message } } as any).catch((e: any) => logger.warn(`[admin] không ghi được nhật ký: ${e?.message}`));
   };
   const findProject = async (id: string) => (mongoose.Types.ObjectId.isValid(id) ? Project.findById(id) : null);
 
@@ -111,6 +114,41 @@ export default function initAdminRoute(): express.Router {
     const purged = await purgeProject(project._id);
     await projectLog(req, project, "delete_project", `Quản trị viên xoá vĩnh viễn dự án ${project.name}`);
     res.json({ success: true, data: purged });
+  }));
+
+  // Người dùng: mức dùng theo kỳ (bảng), tổng quan một người, task ở Công việc, chính sách AI riêng
+  const userParam = async (req: Request, res: Response) => {
+    const id = String(req.params.id);
+    if (!mongoose.Types.ObjectId.isValid(id) || !(await User.exists({ _id: id }))) { res.status(404).json({ success: false, message: "Không tìm thấy người dùng" }); return null; }
+    return id;
+  };
+  router.get("/users-usage", wrap(async (req, res) => {
+    const period = (PERIODS as readonly string[]).includes(String(req.query.period)) ? (String(req.query.period) as Period) : "month";
+    res.json({ success: true, data: await usageByUser(period) });
+  }));
+  router.get("/users/:id/overview", wrap(async (req, res) => {
+    const id = await userParam(req, res); if (!id) return;
+    res.json({ success: true, data: await userOverview(id, req.query.period) });
+  }));
+  router.get("/users/:id/work-tasks", wrap(async (req, res) => {
+    const id = await userParam(req, res); if (!id) return;
+    res.json({ success: true, data: await userWorkTasks(id, req.query.period) });
+  }));
+  router.get("/users/:id/ai-policy", wrap(async (req, res) => {
+    const id = await userParam(req, res); if (!id) return;
+    res.json({ success: true, data: await getPolicy(id) });
+  }));
+  router.put("/users/:id/ai-policy", wrap(async (req, res) => {
+    const id = await userParam(req, res); if (!id) return;
+    const { value, error } = normalizePolicy(req.body);
+    if (error || !value) return void res.status(400).json({ success: false, message: error });
+    if (value.projectIds.length && (await Project.countDocuments({ _id: { $in: value.projectIds } })) !== value.projectIds.length) {
+      return void res.status(400).json({ success: false, message: "Có dự án không tồn tại" });
+    }
+    const saved = await setPolicy(id, value, (req as any).getSubject?.() ?? null);
+    const target: any = await User.findById(id).select("email").lean();
+    await LogModel.create({ user_id: (req as any).getSubject?.() ?? null, action: "update_user", target_id: id, target_type: "system", level: "info", details: { message: `Cập nhật giới hạn AI của ${target?.email ?? id}`, after: saved } } as any).catch((e: any) => logger.warn(`[admin] không ghi được nhật ký: ${e?.message}`));
+    res.json({ success: true, data: saved });
   }));
 
   return router;

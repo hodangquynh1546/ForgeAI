@@ -338,6 +338,7 @@
       :title="modalContent.title"
       :message="modalContent.message"
       :is-confirmation="modalContent.isConfirmation"
+      :danger="modalContent.isConfirmation && modalContent.title !== 'Khôi phục dự án'"
       @confirm="modalContent.onConfirm"
     />
 
@@ -360,6 +361,15 @@ import Sidebar from '@/components/Sidebar.vue'
 import PersonalInfor from '../components/PersonalInfor.vue'
 import AccountMenu from '../components/AccountMenu.vue'
 import NotificationBell from '@/components/NotificationBell.vue'
+
+// Một lời mời dự án (GET /api/users/me/invites) theo dạng chuông thông báo và danh sách lời mời dùng.
+const toInvitation = (inv) => ({
+  ...inv,
+  id: inv.invite_id || inv._id,
+  projectName: inv.projectName || inv.project_name || 'Dự án chưa đặt tên',
+  invitedBy: inv.inviter?.name || inv.inviter?.email || 'Không rõ',
+  date: inv.created_at,
+})
 import ProjectSharingModal from '@/components/ProjectSharingModal.vue'
 import NewProjectModal from '@/components/NewProjectForm.vue'
 import ProjectCard from '@/components/ProjectCard.vue'
@@ -609,8 +619,8 @@ export default {
       if (this.selectedProjects.length === 0) return
 
       this.showConfirmation(
-        'Confirm Bulk Move to Trash',
-        `Are you sure you want to move ${this.selectedProjects.length} project(s) to trash?`,
+        'Chuyển vào thùng rác',
+        `Chuyển ${this.selectedProjects.length} dự án vào thùng rác? Có thể khôi phục lại từ mục Thùng rác.`,
         async () => {
           try {
             const promises = this.selectedProjects.map((projectId) => deleteProject(projectId))
@@ -632,8 +642,8 @@ export default {
       if (this.selectedProjects.length === 0) return
 
       this.showConfirmation(
-        'Confirm Bulk Restore',
-        `Are you sure you want to restore ${this.selectedProjects.length} project(s)?`,
+        'Khôi phục dự án',
+        `Khôi phục ${this.selectedProjects.length} dự án đã chọn?`,
         async () => {
           try {
             const promises = this.selectedProjects.map((projectId) => apiRestoreProject(projectId))
@@ -653,8 +663,8 @@ export default {
       if (this.selectedProjects.length === 0) return
 
       this.showConfirmation(
-        'Confirm Bulk Permanent Deletion',
-        `This action is irreversible. Are you sure you want to permanently delete ${this.selectedProjects.length} project(s)?`,
+        'Xoá vĩnh viễn',
+        `Xoá vĩnh viễn ${this.selectedProjects.length} dự án cùng mọi use case, test case, sơ đồ và CSDL của chúng? Không thể hoàn tác.`,
         async () => {
           try {
             const promises = this.selectedProjects.map((projectId) => deleteProject(projectId))
@@ -811,16 +821,7 @@ export default {
     async fetchMyInvitationsRealtime() {
       try {
         const invRes = await getMyInvitations()
-        this.myInvitations = (invRes.data?.data || []).map((inv) => ({
-          id: inv._id,
-          project_id: inv.project_id,
-          projectName: inv.project_name || 'Dự án chưa đặt tên',
-          role: inv.role,
-          invitedBy: inv.inviter?.name || 'Không rõ',
-          date: inv.created_at,
-          invitee: inv.invitee,
-          invite_token: inv.invite_token,
-        }))
+        this.myInvitations = (invRes.data?.data || []).map(toInvitation)
         console.log('🔄 Invitations updated via realtime socket')
       } catch (error) {
         console.error('❌ Failed to fetch invitations via socket:', error)
@@ -844,10 +845,7 @@ export default {
         this.recentProjects = recentRes.data?.data || []
         this.trashedProjects = trashedRes.data?.data || []
 
-        this.myInvitations = (invRes.data?.data || []).map((inv) => ({
-          ...inv,
-          id: inv.invite_id || inv._id,
-        }))
+        this.myInvitations = (invRes.data?.data || []).map(toInvitation)
 
         console.log('📥 Loaded data:', {
           myProjects: this.myProjects.length,
@@ -1062,8 +1060,8 @@ export default {
 
     confirmMoveToTrash(projectId) {
       this.showConfirmation(
-        'Confirm Move to Trash',
-        'Are you sure you want to move this project to the trash?',
+        'Chuyển vào thùng rác',
+        'Chuyển dự án này vào thùng rác? Có thể khôi phục lại từ mục Thùng rác.',
         () => this.moveToTrash(projectId)
       )
     },
@@ -1092,8 +1090,8 @@ export default {
 
     confirmDeletePermanently(projectId) {
       this.showConfirmation(
-        'Confirm Permanent Deletion',
-        'This action is irreversible. Are you sure you want to permanently delete this project?',
+        'Xoá vĩnh viễn',
+        'Xoá vĩnh viễn dự án cùng mọi use case, test case, sơ đồ và CSDL của nó? Không thể hoàn tác.',
         () => this.deleteProjectPermanently(projectId)
       )
     },

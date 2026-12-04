@@ -118,6 +118,8 @@ const routes = [
         ],
       },
       { path: 'tasks', redirect: (to) => `/project/${to.params.id}/work/usecases` },
+      // Đường dẫn con không tồn tại (ví dụ /usecases) → trang use case của dự án thay vì trang trắng.
+      { path: ':pathMatch(.*)*', redirect: (to) => `/project/${to.params.id}` },
       {
         path: 'ai-copilot',
         name: 'AICopilot',
@@ -132,6 +134,7 @@ const routes = [
     redirect: (to) => `/project/${to.params.id}/editor`
   },
   ...adminRoutes,
+  { path: '/:pathMatch(.*)*', name: 'NotFound', component: () => import('@/pages/NotFound.vue') },
 ]
 
 

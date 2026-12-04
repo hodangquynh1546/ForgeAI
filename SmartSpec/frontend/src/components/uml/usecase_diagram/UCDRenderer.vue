@@ -1162,6 +1162,8 @@ export default {
     this.setupKeyboardShortcuts()
     this.setupFullscreenListener()
     this.centerViewport()
+    // Mở sơ đồ là thấy vừa khung (trước đây hình rất nhỏ giữa khung vẽ 3200×2800)
+    this.$nextTick(() => this.fitToViewport())
 
     if (this.editable) {
       this.$nextTick(() => {
@@ -1560,16 +1562,21 @@ export default {
         }),
         { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity }
       )
+      const pad = 60
+      const vs = this.virtualSpace
+      // SVG rộng containerWidth×containerHeight điểm ảnh nhưng viewBox là cả không gian ảo (co kiểu "meet"):
+      // đổi đơn vị sơ đồ → điểm ảnh trước, rồi mới tính zoom/dời của transform CSS.
+      const k = Math.min(this.containerWidth / vs.width, this.containerHeight / vs.height)
+      const offX = (this.containerWidth - vs.width * k) / 2
+      const offY = (this.containerHeight - vs.height * k) / 2
+      const px0 = offX + (bounds.minX - pad - vs.minX) * k
+      const py0 = offY + (bounds.minY - pad - vs.minY) * k
+      const w = (bounds.maxX - bounds.minX + 2 * pad) * k
+      const h = (bounds.maxY - bounds.minY + 2 * pad) * k
 
-      const contentWidth = bounds.maxX - bounds.minX + 200
-      const contentHeight = bounds.maxY - bounds.minY + 200
-
-      const scaleX = this.containerWidth / contentWidth
-      const scaleY = this.containerHeight / contentHeight
-
-      this.internalZoom = Math.min(scaleX, scaleY, 1)
-      this.viewport.x = -bounds.minX * this.internalZoom + 100
-      this.viewport.y = -bounds.minY * this.internalZoom + 100
+      this.internalZoom = Math.max(0.1, Math.min(this.containerWidth / w, this.containerHeight / h, 4))
+      this.viewport.x = (this.containerWidth - w * this.internalZoom) / 2 - px0 * this.internalZoom
+      this.viewport.y = (this.containerHeight - h * this.internalZoom) / 2 - py0 * this.internalZoom
       this.$emit('zoom-changed', this.internalZoom)
     },
 

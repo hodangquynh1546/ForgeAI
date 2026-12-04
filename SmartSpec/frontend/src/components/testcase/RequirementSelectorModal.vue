@@ -76,7 +76,7 @@
                           {{ requirement.status }}
                         </span>
                         <span :class="['priority-badge', requirement.priority]">
-                          {{ requirement.priority }}
+                          {{ $priority(requirement.priority) }}
                         </span>
                       </div>
                       <div class="requirement-checkbox">

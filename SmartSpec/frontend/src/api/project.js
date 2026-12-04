@@ -235,3 +235,6 @@ export default {
   validateTableStructure,
 
 };
+// Nhập sơ đồ use case theo tên (idempotent: cùng tên thì thay thế). Ghi vào bản nháp, bản đã chốt tự bump.
+export const importUsecaseDiagram = (versionId, data) =>
+  axiosClient.post(`/api/import/versions/${versionId}/usecase-diagram`, data);

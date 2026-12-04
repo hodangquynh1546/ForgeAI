@@ -1,9 +1,11 @@
+import { currentUserId } from "../../../shared/requestContext";
 import Anthropic from "@anthropic-ai/sdk";
 import ApiKey from "../../../../../internal/model/api_key";
 import AiGroup from "../../../../../internal/model/ai_resource_group";
 import ApiUsage from "../../../../../internal/model/api_usage";
 import logger from "../../../../../lib/logger";
 import { decryptSecret } from "../../../../../lib/secrets";
+import { checkUserPolicy } from "./userPolicy";
 import { costOf, resolveModel, TokenUsage } from "./pricing";
 import { checkQuota, QuotaDecision } from "./quota";
 
@@ -145,8 +147,15 @@ export async function record(call: AiCall, a: { keyId: string | null; groupId: s
   }
 }
 
-export async function complete(call: AiCall): Promise<AiResult> {
+export async function complete(input: AiCall): Promise<AiResult> {
+  // nơi gọi không truyền userId (đường cũ của đặc tả/UML/CSDL…) → lấy người gọi của request hiện tại
+  const call: AiCall = input.userId ? input : { ...input, userId: currentUserId() };
   const allocation = await allocate(call.userId, call.projectId);
+  const policy = await checkUserPolicy(call.userId, call.projectId, "call");
+  if (!policy.allowed) {
+    await record(call, { keyId: null, groupId: allocation.groupId, model: resolveModel(call.model, allocation.defaultModel), usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, cost: 0, status: "failed", error: policy.reason, ms: 0, code: 403 });
+    throw new AiGatewayError(403, policy.code!, policy.reason!);
+  }
   const quota = await checkQuota(call.userId ?? null, allocation.groupId);
   if (!quota.allowed) {
     await record(call, { keyId: null, groupId: allocation.groupId, model: resolveModel(call.model, allocation.defaultModel), usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, cost: 0, status: "failed", error: quota.reason, ms: 0, code: 429 });

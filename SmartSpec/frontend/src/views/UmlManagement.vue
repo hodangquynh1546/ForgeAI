@@ -16,9 +16,14 @@
             <span class="material-symbols-outlined">auto_awesome</span>
             Sinh sơ đồ
           </button>
-          <button class="btn-secondary" @click="openManualEditor">
+          <button
+            class="btn-secondary"
+            :disabled="buildingFromUsecases"
+            title="Dựng sơ đồ use case từ các use case và tác nhân của phiên bản này (không dùng AI)"
+            @click="openManualEditor"
+          >
             <span class="material-symbols-outlined">draw</span>
-            Tạo thủ công
+            {{ buildingFromUsecases ? 'Đang dựng…' : 'Dựng từ use case' }}
           </button>
         </div>
       </div>
@@ -967,7 +972,7 @@
 
 <script>
 import { getProjectDetail } from '@/api/project'
-import { usecaseApi } from '@/api/project'
+import { usecaseApi, importUsecaseDiagram } from '@/api/project'
 import {
   getUsecaseDiagrams,
   getUsecaseDiagramById,
@@ -1021,6 +1026,7 @@ export default {
       project: {},
       versions: [],
       selectedVersionId: null,
+      buildingFromUsecases: false,
       // Combined diagrams data
       usecaseDiagrams: [],
       activityDiagrams: [],
@@ -1639,8 +1645,40 @@ export default {
         this.resetGenerateForm()
       }
     },
-    openManualEditor() {
-      this.toast.info('Trình soạn thảo thủ công sẽ có ở phiên bản sau')
+    // Dựng sơ đồ use case từ dữ liệu sẵn có (không cần AI): mỗi tác nhân nối với các use case của nó.
+    async openManualEditor() {
+      if (!this.selectedVersionId || this.buildingFromUsecases) return
+      this.buildingFromUsecases = true
+      try {
+        await this.loadAvailableUsecases()
+        const ucs = this.availableUsecases.filter((u) => (u.name || '').trim())
+        if (!ucs.length) {
+          this.toast.info('Phiên bản này chưa có use case để dựng sơ đồ')
+          return
+        }
+        const actorOf = (u) => (u.actor?.name || u.role?.name || 'Người dùng').trim()
+        const actors = [...new Set(ucs.map(actorOf))]
+        const name = `Sơ đồ use case – ${this.project?.name || 'dự án'}`
+        const { data } = await importUsecaseDiagram(this.selectedVersionId, {
+          name,
+          actors,
+          usecases: ucs.map((u) => ({ title: u.name.trim(), description: u.goal || u.description || '' })),
+          associations: ucs.map((u) => ({ actor: actorOf(u), usecase: u.name.trim() })),
+        })
+        // Phiên bản đã chốt thì máy chủ tạo bản nháp mới: chuyển sang bản đó
+        const newVersion = data?.data?.versionId
+        if (newVersion && newVersion !== this.selectedVersionId) {
+          this.selectedVersionId = newVersion
+          saveSelectedVersion(this.$route.params.id, newVersion)
+        }
+        await this.loadDiagrams()
+        this.toast.success(data?.data?.replaced ? 'Đã cập nhật sơ đồ use case từ use case hiện có' : 'Đã dựng sơ đồ use case từ use case hiện có')
+      } catch (error) {
+        const errs = error.response?.data?.errors
+        this.toast.error(`Không dựng được sơ đồ: ${Array.isArray(errs) ? errs.join('; ') : error.response?.data?.message || error.message}`)
+      } finally {
+        this.buildingFromUsecases = false
+      }
     },
     editDiagram(diagram) {
       this.editingDiagram = { ...diagram }

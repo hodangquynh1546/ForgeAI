@@ -44,7 +44,8 @@ export class AICopilotService {
     versionId: string | null,
     message: string,
     context: any[] = [],
-    conversationHistory: ChatMessage[] = []
+    conversationHistory: ChatMessage[] = [],
+    userId: string | null = null
   ): Promise<{ content: string; actions?: AIAction[] }> {
     // Load project data
     const projectData = await this.loadProjectData(projectId, versionId);
@@ -60,7 +61,7 @@ export class AICopilotService {
     );
 
     // Call Gemini
-    const response = await this.callGemini(conversationPrompt, projectId);
+    const response = await this.callGemini(conversationPrompt, projectId, userId);
 
     // Parse response for actions
     const actions = this.parseActions(response);
@@ -80,7 +81,8 @@ export class AICopilotService {
     message: string,
     context: any[] = [],
     conversationHistory: ChatMessage[] = [],
-    onChunk: (chunk: string) => void
+    onChunk: (chunk: string) => void,
+    userId: string | null = null
   ): Promise<void> {
     // Load project data
     const projectData = await this.loadProjectData(projectId, versionId);
@@ -96,7 +98,7 @@ export class AICopilotService {
     );
 
     // Call Gemini with streaming
-    await this.callGeminiStream(conversationPrompt, onChunk, projectId);
+    await this.callGeminiStream(conversationPrompt, onChunk, projectId, userId);
   }
 
   /**
@@ -125,13 +127,14 @@ export class AICopilotService {
   async analyzeProject(
     projectId: string,
     versionId: string | null,
-    options: { includeSuggestions?: boolean } = {}
+    options: { includeSuggestions?: boolean } = {},
+    userId: string | null = null
   ): Promise<any> {
     const projectData = await this.loadProjectData(projectId, versionId);
 
     const analysisPrompt = this.buildAnalysisPrompt(projectData, options);
 
-    const response = await this.callGemini(analysisPrompt, projectId);
+    const response = await this.callGemini(analysisPrompt, projectId, userId);
 
     try {
       return JSON.parse(this.cleanJsonResponse(response));
@@ -421,17 +424,18 @@ Provide analysis in JSON format:
   }
 
   /** Mọi lệnh gọi của Copilot đi qua Cổng AI của Lõi (Claude, key theo nhóm, ghi mức dùng theo dự án). */
-  private async callGemini(prompt: string, projectId?: string): Promise<string> {
-    const r = await aiComplete({ feature: "ai_copilot", projectId: projectId ?? null, prompt, maxTokens: 16000 });
+  private async callGemini(prompt: string, projectId?: string, userId?: string | null): Promise<string> {
+    const r = await aiComplete({ feature: "ai_copilot", userId: userId ?? null, projectId: projectId ?? null, prompt, maxTokens: 16000 });
     return this.cleanJsonResponse(r.text);
   }
 
   private async callGeminiStream(
     prompt: string,
     onChunk: (chunk: string) => void,
-    projectId?: string
+    projectId?: string,
+    userId?: string | null
   ): Promise<void> {
-    await aiComplete({ feature: "ai_copilot", projectId: projectId ?? null, prompt, maxTokens: 16000, onText: onChunk });
+    await aiComplete({ feature: "ai_copilot", userId: userId ?? null, projectId: projectId ?? null, prompt, maxTokens: 16000, onText: onChunk });
   }
 
 

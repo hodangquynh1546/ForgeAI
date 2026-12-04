@@ -1,6 +1,7 @@
 import './assets/main.css';
 
 import { createApp } from 'vue';
+import { priorityLabel, testTypeLabel } from './utils/fieldLabels';
 import { createPinia } from 'pinia';
 import App from './App.vue';
 import router from './router';
@@ -13,6 +14,8 @@ installSelectMenu() // menu select gọn, thay menu gốc của hệ điều hà
 
 
 const app = createApp(App);
+app.config.globalProperties.$priority = priorityLabel;
+app.config.globalProperties.$testType = testTypeLabel;
 
 // Thiết lập Pinia
 app.use(createPinia());

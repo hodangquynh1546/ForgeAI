@@ -159,7 +159,7 @@ export class ProjectController extends BaseController {
         handleServiceResponse(new ServiceResponse(ResponseStatus.Failed, 'Unauthorized', null, 401), res);
         return;
       }
-      const result = await this.service.getVersionStatus(versionId);
+      const result = await this.service.getVersionStatus(versionId, userId);
       handleServiceResponse(result, res);
     });
   };

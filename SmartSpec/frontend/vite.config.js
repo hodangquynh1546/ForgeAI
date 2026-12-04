@@ -8,6 +8,8 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [vue(), vueDevTools()],
+    // Bản build bỏ console.log/debug (code cũ in cả dữ liệu dự án ra console); warn/error vẫn giữ để còn dò lỗi.
+    esbuild: mode === 'production' ? { pure: ['console.log', 'console.debug'] } : {},
     resolve: {
       alias: {
         '@': fileURLToPath(new URL('./src', import.meta.url)),

@@ -1,4 +1,4 @@
-import { reactive } from 'vue'
+import { reactive, watch } from 'vue'
 import axiosClient from '@/utils/axiosClient'
 import { socket } from '@/utils/socket'
 
@@ -8,19 +8,38 @@ import { socket } from '@/utils/socket'
  * - projects[projectId]: link WorkHub của dự án + trạng thái đồng bộ
  * - progress[useCaseKey]: tiến độ triển khai (issue WorkHub) của từng use case
  */
+const LATER_MS = 24 * 60 * 60 * 1000
+function laterKey() {
+  const uid = localStorage.getItem('userId')
+  return uid ? `wh-link-later:${uid}` : null
+}
+function laterActive() {
+  const key = laterKey()
+  const at = key ? Number(localStorage.getItem(key)) : 0
+  return !!at && Date.now() - at < LATER_MS
+}
+
 export const workhub = reactive({
   loaded: false,
   bridge: true,
   linked: false,
   email: '',
   modalOpen: false,
-  dismissed: false, // người dùng bấm "Để sau" trong phiên này
+  dismissed: laterActive(), // người dùng bấm "Để sau": không hỏi lại trong 24 giờ (kể cả khi tải lại trang, mở tab mới)
   projects: {},
   progress: {},
   bugs: {}, // test case lineage/_id -> bug WorkHub
 })
 
 let listening = false
+
+// Ghi nhớ "Để sau" theo tài khoản (localStorage), hết hạn sau 24 giờ.
+watch(() => workhub.dismissed, (v) => {
+  const key = laterKey()
+  if (!key) return
+  if (v) localStorage.setItem(key, String(Date.now()))
+  else localStorage.removeItem(key)
+})
 
 /** Dạng ForgeBridge trả về (camelCase) → dạng lưu trong use case (snake_case). */
 export const progressToImplementation = (p) => ({
@@ -112,9 +131,12 @@ export async function fetchUserStatus() {
 }
 
 /** Hỏi người dùng liên kết WorkHub nếu họ chưa có (gọi khi vào các trang sau đăng nhập). */
-export async function promptLinkIfNeeded() {
+export async function promptLinkIfNeeded(stillWanted = () => true) {
   if (!workhub.loaded) await fetchUserStatus()
-  if (workhub.bridge && !workhub.linked && !workhub.dismissed) workhub.modalOpen = true
+  // userId có thể chỉ có sau khi đăng nhập (module đã nạp trước đó): đọc lại lựa chọn "Để sau" của đúng tài khoản
+  if (!workhub.dismissed && laterActive()) workhub.dismissed = true
+  // Trang có thể đã đổi trong lúc chờ (vd. đăng nhập xong chuyển sang /admin): hỏi lại trước khi mở.
+  if (workhub.bridge && !workhub.linked && !workhub.dismissed && stillWanted()) workhub.modalOpen = true
 }
 
 export async function linkAccount({ email, password, register, fullName }) {

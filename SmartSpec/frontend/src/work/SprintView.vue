@@ -70,7 +70,7 @@ const changed = () => {
           </div>
           <ExportMenu :options="[{ label: 'Báo cáo sprint', path: `/api/sprints/${sprint.id}/export` }, { label: 'Số liệu theo ngày (burndown/burnup)', path: `/api/sprints/${sprint.id}/export/daily` }]" />
           <div v-if="canManage && open" class="wk-row">
-            <button v-if="sprint.status === 'FUTURE'" type="button" class="wk-btn" @click="start">Bắt đầu Sprint</button>
+            <button v-if="sprint.status === 'FUTURE'" type="button" class="wk-btn" :disabled="!issues.length" :title="issues.length ? '' : 'Thêm công việc vào Sprint trước'" @click="start">Bắt đầu Sprint</button>
             <router-link v-if="sprint.status === 'ACTIVE'" :to="`/project/${ssId}/work/board`" class="wk-btn wk-btn-secondary">Mở Board</router-link>
             <button type="button" class="wk-btn wk-btn-secondary" @click="editing = !editing">{{ editing ? 'Đóng' : 'Chỉnh sửa' }}</button>
             <button type="button" class="wk-btn wk-btn-danger" @click="cancel">Hủy Sprint</button>

@@ -24,6 +24,20 @@ function lines(m) {
   return out.join(' · ')
 }
 const hasLimit = (m) => !!m && !!(m.limitTokens || m.limitCostUsd || m.limitRuns)
+const PERIOD = { day: 'Hôm nay', week: 'Tuần này', month: 'Tháng này' }
+const METRIC = { calls: ['lệnh gọi', (u) => u.calls], tokens: ['token', (u) => u.tokens], cost_usd: ['USD', (u) => u.costUsd], runs: ['task giao AI', (u) => u.runs] }
+/** Dòng giới hạn riêng của tài khoản theo kỳ: "Hôm nay: 2/5 task giao AI · 1.200/10.000 token". */
+function personalLines(p) {
+  if (!p) return []
+  return Object.entries(PERIOD).flatMap(([k, label]) => {
+    const lim = p.limits?.[k] ?? {}
+    const parts = Object.entries(METRIC).filter(([m]) => lim[m] != null).map(([m, [name, get]]) => {
+      const used = get(p.used[k])
+      return { text: `${m === 'cost_usd' ? usd(used) : fmt(used)}/${m === 'cost_usd' ? usd(lim[m]) : fmt(lim[m])} ${m === 'cost_usd' ? '' : name}`.trim(), over: used >= lim[m] }
+    })
+    return parts.length ? [{ label, parts }] : []
+  })
+}
 </script>
 
 <template>
@@ -40,6 +54,14 @@ const hasLimit = (m) => !!m && !!(m.limitTokens || m.limitCostUsd || m.limitRuns
           <span class="muted">{{ lines(m) }}</span>
         </div>
       </template>
+      <div v-if="data.personal && (!data.personal.aiEnabled || data.personal.projectScope === 'list' || personalLines(data.personal).length)" class="meter">
+        <span class="label">Giới hạn riêng của tài khoản (do quản trị viên đặt)</span>
+        <span v-if="!data.personal.aiEnabled" class="muted over-text">AI đang bị tắt cho tài khoản của bạn.</span>
+        <span v-if="data.personal.projectScope === 'list'" class="muted">Chỉ dùng AI trong {{ data.personal.projectCount }} dự án được cho phép.</span>
+        <span v-for="l in personalLines(data.personal)" :key="l.label" class="muted">
+          {{ l.label }}: <template v-for="(p, i) in l.parts" :key="i"><span :class="{ 'over-text': p.over }">{{ p.text }}</span><template v-if="i < l.parts.length - 1"> · </template></template>
+        </span>
+      </div>
       <p v-if="data.group" class="muted">
         Nhóm {{ data.group.name }}<template v-if="hasLimit(data.user) || hasLimit(data.groupMeter)">; vượt hạn mức thì
         {{ data.onExceed === 'warn' ? 'chỉ cảnh báo' : 'các lệnh gọi AI mới bị chặn tới đầu tháng sau' }}</template>.
@@ -61,4 +83,5 @@ const hasLimit = (m) => !!m && !!(m.limitTokens || m.limitCostUsd || m.limitRuns
 .bar span { display: block; height: 100%; background: var(--ink); }
 .meter.over .bar span { background: var(--danger); }
 .meter.over .label { color: var(--danger); }
+.over-text { color: var(--danger); }
 </style>

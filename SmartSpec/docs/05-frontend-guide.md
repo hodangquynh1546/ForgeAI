@@ -115,10 +115,12 @@ Frontend dùng Vue Router 4, Pinia và Axios. Tailwind CSS không được cài 
 ### 3.5. Trang quản trị (`src/admin/`, route `/admin/*`)
 - `AdminLayout.vue`: thanh bên (Tổng quan, Người dùng, Dự án, AI và API key, Nhật ký), tài khoản (dùng `PersonalInfor.vue`), về trang dự án, đăng xuất.
 - `OverviewView.vue`: số liệu (`/api/admin/dashboard/stats`, `/api/stats/trends`), tình trạng hệ thống (`components/admin/AdminPlatformPanel.vue`), hoạt động gần đây.
-- `UsersView.vue`: cấp tài khoản (mật khẩu tạm hiện một lần), đổi vai trò (`PATCH /api/users/:id` `system_role`), khoá/mở, đặt lại mật khẩu, xoá, thao tác hàng loạt. Máy chủ chặn tự khoá/xoá/hạ quyền mình, bỏ quản trị viên cuối cùng, xoá người còn sở hữu dự án.
+- `UsersView.vue`: cấp tài khoản (mật khẩu tạm hiện một lần; tuỳ chọn đặt giới hạn AI ngay khi tạo), đổi vai trò (`PATCH /api/users/:id` `system_role`), khoá/mở, đặt lại mật khẩu, xoá, thao tác hàng loạt. Máy chủ chặn tự khoá/xoá/hạ quyền mình, bỏ quản trị viên cuối cùng, xoá người còn sở hữu dự án. Cột mức dùng AI theo **Hôm nay / Tuần này / Tháng này** (`GET /api/admin/users-usage?period=day|week|month`: lệnh gọi, token, chi phí, task giao cho AI), nhãn "Giới hạn AI", lọc "Chỉ người có giới hạn AI"; bấm tên → trang chi tiết.
+- `UserDetailView.vue` (`/admin/users/:id`): KPI của kỳ đang chọn so với giới hạn (thanh %), bảng ngày/tuần/tháng, biểu đồ 30 ngày, theo dự án (vai trò, có được dùng AI, mức dùng, task giao AI), theo tính năng AI (`GET /api/admin/users/:id/overview?period=`), task được giao ở Công việc (`/work-tasks`: đang mở, đang làm, xong trong kỳ, quá hạn, bị chặn), lượt chạy AI gần đây, hoạt động gần đây (→ `LogsView` lọc `?user_id=`), khoá/xoá.
+- `AiPolicyEditor.vue`: giới hạn AI riêng của tài khoản (`GET/PUT /api/admin/users/:id/ai-policy`): bật/tắt AI, chỉ dùng AI trong các dự án được chọn, trần lệnh gọi / token / chi phí USD / task giao cho AI theo ngày, tuần, tháng (ô trống = không giới hạn). Dùng ở trang chi tiết và form tạo tài khoản.
 - `ProjectsView.vue`: mọi dự án + thành viên; đưa vào thùng rác / khôi phục / xoá vĩnh viễn (`/api/admin/projects/:id/...`, xoá vĩnh viễn chỉ khi đã ở thùng rác).
 - `AiView.vue`: API key Claude (thêm, bật/tắt, đổi tên, xoá, **Kiểm tra** = `POST /api/keys/:id/test` gọi thử 1 token: hợp lệ / hết credit / bị giới hạn), mức dùng (`AdminAiUsagePanel`) và nhóm hạn mức (`AdminAiGroupsPanel`).
-- `LogsView.vue`: `/api/logs` có phân trang (`page`, `limit` ≤ 200), lọc `q`/`level`/`target_type`/`from`/`to`, chi tiết trước/sau, xuất CSV/JSON (`/api/logs/export`).
+- `LogsView.vue`: `/api/logs` có phân trang (`page`, `limit` ≤ 200), lọc `q`/`level`/`target_type`/`from`/`to` (và `user_id` khi mở từ trang chi tiết người dùng), chi tiết trước/sau, xuất CSV/JSON (`/api/logs/export`).
 
 ---
 

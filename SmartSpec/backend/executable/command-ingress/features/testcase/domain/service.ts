@@ -674,7 +674,20 @@ export class TestcaseService {
 
             logger.info('📦 Test cases ready for save:', testCasesToSave.length);
 
-            const savedTestCases = await Testcase.insertMany(testCasesToSave, {
+            // insertMany({ordered:false}) bỏ im lặng tài liệu sai schema (từng làm test case "unit" mất mà vẫn báo thành công):
+            // kiểm tra trước, không còn gì hợp lệ thì báo lỗi rõ ràng.
+            const invalid: string[] = [];
+            const validToSave = testCasesToSave.filter((d, i) => {
+                const err = new Testcase(d).validateSync();
+                if (err) invalid.push(`Test case ${i + 1}: ${Object.values(err.errors).map((e: any) => e.message).join(', ')}`);
+                return !err;
+            });
+            if (invalid.length) logger.warn(`⚠️ ${invalid.length}/${testCasesToSave.length} test case sai dữ liệu: ${invalid.join(' | ')}`);
+            if (!validToSave.length && testCasesToSave.length) {
+                throw new Error(`Testcase validation failed: ${invalid.join('; ')}`);
+            }
+
+            const savedTestCases = await Testcase.insertMany(validToSave, {
                 ordered: false
             }).catch(error => {
                 logger.warn('⚠️ Some test cases failed, but continuing...', error);
@@ -684,7 +697,7 @@ export class TestcaseService {
                 }
 
                 logger.info('🔄 No insertedDocs found, returning original test cases');
-                return testCasesToSave;
+                return validToSave;
             });
 
             logger.info(`✅ Successfully processed ${savedTestCases.length} test cases`);

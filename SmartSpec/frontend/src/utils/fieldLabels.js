@@ -17,3 +17,12 @@ export function fieldLabel(key) {
   const plain = k.replace(/_/g, ' ')
   return plain.charAt(0).toUpperCase() + plain.slice(1)
 }
+
+/** Độ ưu tiên (high/medium/low/critical, không phân biệt hoa thường) → nhãn tiếng Việt; dùng trong template qua `$priority(x)`. */
+export const priorityLabel = (p) => {
+  const k = String(p || 'medium').toLowerCase()
+  return { critical: 'Khẩn cấp', high: 'Cao', medium: 'Trung bình', low: 'Thấp' }[k] || p
+}
+
+/** Loại kiểm thử → nhãn ngắn tiếng Việt; dùng trong template qua `$testType(x)`. */
+export const testTypeLabel = (t) => ({ unit: 'Đơn vị', integration: 'Tích hợp', api: 'API', ui: 'Giao diện', performance: 'Hiệu năng', security: 'Bảo mật', all: 'Tất cả' })[String(t || 'integration').toLowerCase()] || t

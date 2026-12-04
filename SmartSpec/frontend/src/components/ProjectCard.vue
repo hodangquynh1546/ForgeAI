@@ -59,6 +59,15 @@
             >
           </div>
 
+          <div v-if="isTrashed" class="trash-actions" @click.stop>
+            <button type="button" class="trash-btn" title="Khôi phục" @click="$emit('restore', project._id || project.id)">
+              <span class="material-symbols-outlined">restore</span>Khôi phục
+            </button>
+            <button type="button" class="trash-btn danger" title="Xoá vĩnh viễn" @click="$emit('delete-permanently', project._id || project.id)">
+              <span class="material-symbols-outlined">delete_forever</span>
+            </button>
+          </div>
+
           <!-- FAB Menu -->
           <div v-if="!isTrashed" class="fab-container" @click.stop v-click-outside="closeFab">
             <button class="fab-main" @click="toggleFab">
@@ -889,6 +898,36 @@ export default {
 .fab-btn.fab-edit:hover {
   background: var(--warning-soft);
   color: var(--text);
+}
+
+.trash-actions {
+  display: flex;
+  gap: 6px;
+}
+.trash-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.trash-btn .material-symbols-outlined {
+  font-size: 16px;
+}
+.trash-btn:hover {
+  background: var(--sunken);
+}
+.trash-btn.danger {
+  color: var(--danger);
+}
+.trash-btn.danger:hover {
+  background: var(--danger-soft);
 }
 
 .fab-btn.fab-restore {
