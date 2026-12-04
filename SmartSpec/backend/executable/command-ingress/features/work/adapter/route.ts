@@ -4,6 +4,9 @@ import { HttpRequest } from "../../../types";
 import { canSeeProject, projectOfWorkProject, workProjectsOf } from "../domain/service";
 import { latestSpecVersion, usecaseDiff } from "../domain/requirements";
 import { createMissingStories, StoryError } from "../domain/stories";
+import { bearerForUser, callWorkForProject, WorkProxyError } from "../domain/workProxy";
+import { markClaudeActivity } from "../../../shared/projectActivity";
+import { io } from "../../../socket";
 
 const wrap = (fn: (req: HttpRequest, res: Response) => Promise<unknown>) => (req: Request, res: Response, next: NextFunction) =>
   fn(req as HttpRequest, res).catch(next);
@@ -51,9 +54,32 @@ export default function initWorkRoute(): express.Router {
     if (!(await canSeeProject(req.getSubject(), projectId))) return void res.status(404).json({ success: false, code: "PROJECT_NOT_FOUND" });
     try {
       const ids = Array.isArray(req.body?.usecaseIds) ? req.body.usecaseIds.map(String) : undefined;
-      res.status(201).json({ success: true, data: await createMissingStories(req.getSubject(), String(req.headers.authorization ?? ""), projectId, ids) });
+      // Token ssp_ (Claude qua MCP) không phải JWT: module Công việc không nhận, nên ký token Lõi ngắn hạn thay người gọi.
+      const bearer = (req as any).viaAccessToken ? await bearerForUser(req.getSubject()) : String(req.headers.authorization ?? "");
+      if ((req as any).viaAccessToken) markClaudeActivity(projectId);
+      res.status(201).json({ success: true, data: await createMissingStories(req.getSubject(), bearer, projectId, ids) });
     } catch (e) {
-      if (e instanceof StoryError) return void res.status(e.status).json({ success: false, code: e.code, message: e.message });
+      if (e instanceof StoryError || e instanceof WorkProxyError) return void res.status(e.status).json({ success: false, code: e.code, message: e.message });
+      throw e;
+    }
+  }));
+
+  /**
+   * Gọi module Công việc thay người dùng trong phạm vi một dự án (sprint, công việc, thành viên): dùng cho Claude qua MCP.
+   * Body `{method, path, body?}`; danh sách đường dẫn cho phép và kiểm tra "thuộc dự án" ở `work/domain/workProxy.ts`.
+   */
+  router.post("/projects/:projectId/call", wrap(async (req, res) => {
+    const projectId = String(req.params.projectId);
+    const method = String(req.body?.method ?? "GET").toUpperCase();
+    try {
+      const r = await callWorkForProject(req.getSubject(), projectId, method, String(req.body?.path ?? ""), req.body?.body);
+      if (method !== "GET" && (req as any).viaAccessToken) {
+        markClaudeActivity(projectId);
+        io?.to(`project_${projectId}`).emit("spec_changed", { projectId, entity: "work", by: "claude", at: Date.now() });
+      }
+      res.status(r.status === 204 ? 200 : r.status).json({ success: true, data: r.body ?? null });
+    } catch (e) {
+      if (e instanceof WorkProxyError) return void res.status(e.status).json({ success: false, code: e.code, message: e.message });
       throw e;
     }
   }));

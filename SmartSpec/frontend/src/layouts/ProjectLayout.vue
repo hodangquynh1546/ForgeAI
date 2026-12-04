@@ -2,6 +2,8 @@
   <div class="project-layout">
     <ProjectHeader
       v-if="project"
+      ref="headerEl"
+      class="pl-sticky-head"
       :project="project"
       :versions="versions"
       :selected-version-id="selectedVersionId"
@@ -248,7 +250,7 @@
                 class="committed-testcases-header"
                 @click="toggleCommittedTestcases(`${process.userId}_${process.type}`)"
               >
-                <span class="material-symbols-outlined" style="font-size: 16px; color: #64748b"
+                <span class="material-symbols-outlined" style="font-size: 16px; color: var(--muted)"
                   >list</span
                 >
                 <span class="committed-testcases-title"
@@ -296,13 +298,13 @@
                     <span
                       v-else-if="tc.status === 'generating'"
                       class="material-symbols-outlined spinning"
-                      style="font-size: 14px; color: #64748b"
+                      style="font-size: 14px; color: var(--muted)"
                       >sync</span
                     >
                     <span
                       v-else
                       class="material-symbols-outlined"
-                      style="font-size: 14px; color: #64748b"
+                      style="font-size: 14px; color: var(--muted)"
                       >radio_button_unchecked</span
                     >
                   </span>
@@ -333,7 +335,7 @@
                 class="committed-testcases-header"
                 @click="toggleCommittedTestcases(`${process.userId}_${process.type}`)"
               >
-                <span class="material-symbols-outlined" style="font-size: 16px; color: #64748b"
+                <span class="material-symbols-outlined" style="font-size: 16px; color: var(--muted)"
                   >list</span
                 >
                 <span class="committed-testcases-title"
@@ -381,13 +383,13 @@
                     <span
                       v-else-if="uc.status === 'generating'"
                       class="material-symbols-outlined spinning"
-                      style="font-size: 14px; color: #64748b"
+                      style="font-size: 14px; color: var(--muted)"
                       >sync</span
                     >
                     <span
                       v-else
                       class="material-symbols-outlined"
-                      style="font-size: 14px; color: #64748b"
+                      style="font-size: 14px; color: var(--muted)"
                       >radio_button_unchecked</span
                     >
                   </span>
@@ -410,7 +412,7 @@
     </div>
 
     <!-- Navigation Tabs -->
-    <div class="navigation-tabs">
+    <div ref="tabsEl" class="navigation-tabs">
       <button
         class="tab-button"
         :class="{ active: isActiveTab('usecase') }"
@@ -471,9 +473,9 @@
     </div>
 
     <!-- Router View với keep-alive để giữ state -->
-    <div class="router-view-container">
+    <div ref="viewEl" class="router-view-container">
       <!-- keep-alive bọc trực tiếp router-view không có tác dụng ở vue-router 4 (chỉ cảnh báo): mỗi tab tải lại dữ liệu khi mở -->
-      <router-view :key="`${projectId}-${selectedVersionId}`" />
+      <router-view :key="`${projectId}-${selectedVersionId}-${refreshKey}`" />
     </div>
 
     <!-- Sharing Modal -->
@@ -498,6 +500,7 @@ import {
 import { useRoute, useRouter } from 'vue-router'
 import { useToast } from 'vue-toastification'
 import ProjectHeader from '@/components/ProjectHeader.vue'
+import { useStickyChain, useStickyHeight } from '@/utils/stickyStack'
 import ProjectSharingModal from '@/components/ProjectSharingModal.vue'
 import { getProjectDetail } from '@/api/project'
 import { getVersionsByProject } from '@/api/version'
@@ -517,6 +520,14 @@ export default {
     const router = useRouter()
     const toast = useToast()
     const { activeUsers, initSocketConnection, cleanupSocketConnection } = useActiveMembers()
+    // header dự án + thanh tab đứng yên khi cuộn; trang con dính tiêu đề/bộ lọc ngay dưới (`--pl-top`)
+    const headerEl = ref(null)
+    const tabsEl = ref(null)
+    useStickyHeight(headerEl, '--ph-h')
+    useStickyHeight(tabsEl, '--tabs-h')
+    // trong tab Đặc tả: thanh lọc rồi dòng tiêu đề cột của bảng dính nối tiếp nhau dưới thanh tab
+    const viewEl = ref(null)
+    useStickyChain(viewEl, '.usecase-content > .toolbar, .usecase-content .table-container thead, .testcase-content > .tc-sticky, .testcase-content .table-container thead', { base: 'var(--pl-top)', subtree: true })
 
     // State
     const project = ref(null)
@@ -622,6 +633,42 @@ export default {
         // Clear corrupted data
         localStorage.removeItem(getStorageKey())
       }
+    }
+
+    // ---------------------------------------------------------------- realtime khi Claude ghi (sự kiện spec_changed)
+    const refreshKey = ref(0)
+    const SPEC_LABELS = { usecase: 'use case', testcase: 'test case', database: 'thiết kế CSDL', uml: 'sơ đồ', version: 'phiên bản', spec: 'đặc tả', work: 'công việc/sprint' }
+    let specTimer = null
+    const pendingEntities = new Set()
+    // Đang mở hộp thoại/biểu mẫu (người dùng đang sửa): hoãn tải lại để không mất phần đang nhập
+    const editingOpen = () =>
+      [...document.querySelectorAll('[role="dialog"], .modal-overlay, .modal-backdrop, .am-backdrop, .gd-backdrop')].some((el) => el.offsetParent !== null || getComputedStyle(el).position === 'fixed' && getComputedStyle(el).display !== 'none')
+    const currentId = () => project.value?.current_version?._id || project.value?.current_version || null
+
+    const applySpecChange = async () => {
+      if (editingOpen()) {
+        specTimer = setTimeout(applySpecChange, 1500)
+        return
+      }
+      const entities = [...pendingEntities]
+      pendingEntities.clear()
+      const before = currentId()
+      await Promise.all([fetchProjectData(), fetchVersions()])
+      const after = currentId()
+      // Claude ghi vào bản đã chốt → hệ thống tạo bản nháp mới: đang xem bản hiện tại thì chuyển sang bản nháp đó
+      if (before && after && before !== after && String(selectedVersionId.value) === String(before)) {
+        selectedVersionId.value = after
+      } else {
+        refreshKey.value++
+      }
+      toast.info(`Claude vừa cập nhật ${entities.map((e) => SPEC_LABELS[e] ?? e).join(', ')}`, { timeout: 2500 })
+    }
+
+    function onSpecChanged(event) {
+      if (!event || String(event.projectId) !== String(projectId.value)) return
+      pendingEntities.add(event.entity || 'spec')
+      clearTimeout(specTimer)
+      specTimer = setTimeout(applySpecChange, 700) // gom các lần ghi liên tiếp thành một lần tải lại
     }
 
     // Fetch project data
@@ -1436,6 +1483,9 @@ export default {
         })
       })
 
+      // Claude (MCP) vừa ghi vào dự án → tải lại tab đang mở ngay, không cần F5
+      socket.on('spec_changed', onSpecChanged)
+
       // 🔥 REALTIME: Listen for project events (e.g., member accepted invitation)
       socket.on('project_event', (event) => {
         if (event.type === 'MEMBER_ACCEPTED' && event.projectId === projectId.value) {
@@ -1455,6 +1505,8 @@ export default {
       socket.off('testcase_event')
       socket.off('uml_event')
       socket.off('project_event')
+      socket.off('spec_changed', onSpecChanged)
+      clearTimeout(specTimer)
     }
 
     // Event handlers
@@ -1618,9 +1670,13 @@ export default {
     })
 
     return {
+      headerEl,
+      tabsEl,
+      viewEl,
       project,
       versions,
       selectedVersionId,
+      refreshKey,
       isRetrying,
       activeUsers,
       showSharingModal,
@@ -1709,7 +1765,7 @@ export default {
 /* Content container */
 .indicator-content {
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
   padding: 6px 12px;
   border-radius: var(--radius-sm);
   display: flex;
@@ -1790,7 +1846,7 @@ export default {
 
 /* LLM Process Progress Section */
 .llm-progress-section {
-  background: white;
+  background: var(--surface);
   border-bottom: 1px solid var(--border);
   padding: 12px 24px;
   display: flex;
@@ -1832,7 +1888,7 @@ export default {
   width: 100%;
   height: 100%;
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2201,9 +2257,10 @@ export default {
   border-bottom: 1px solid var(--border);
   overflow-x: auto;
   position: sticky;
-  top: 0;
-  z-index: 5;
+  top: var(--ph-h, 0px);
+  z-index: 29;
 }
+.pl-sticky-head { position: sticky; top: 0; z-index: 30; }
 
 /* Một lề thống nhất cho mọi tab: các view tự đặt padding/max-width khác nhau (0–60px) nên trang nhìn lệch. */
 .router-view-container {
@@ -2253,7 +2310,7 @@ export default {
 
 .tab-button.active {
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
 }
 
 .tab-button .material-symbols-outlined {

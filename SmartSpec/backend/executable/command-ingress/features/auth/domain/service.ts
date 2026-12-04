@@ -148,12 +148,14 @@ export class AuthServiceImpl implements AuthService {
       sessionID: sid,
     });
     forgetSession(String(sid));
+    const u: any = sub ? await User.findById(sub).select("name email").lean() : null;
+    const who = u?.name || u?.email || "Người dùng";
     await this.logService.createLog({
       user_id: sub?.toString(),
       target_id: sub?.toString(),
       action: "logout",
       target_type: "system",
-      details: { message: `Người dùng "${sub}" đã đăng xuất (phiên ${sid}).` },
+      details: { message: `${who} đã đăng xuất` },
       level: "info",
       ip: ip,
       user_agent: userAgent
@@ -276,11 +278,11 @@ export class AuthServiceImpl implements AuthService {
 
     await this.logService.createLog({
       user_id: user._id.toString(), target_id: user._id.toString(), action: "create_user", target_type: "system",
-      details: { message: `Người dùng "${normalized}" đã đăng ký (ID: ${user._id}).` }, level: "info", ip, user_agent: userAgent,
+      details: { message: `${normalized} đã đăng ký tài khoản` }, level: "info", ip, user_agent: userAgent,
     });
     if (!user.email_verified) this.sendVerificationEmail(String(user._id)).catch(() => undefined);
     await this.linkWorkhub(user, password, peer.status !== "ok");
-    return { ...(await this.startSession(user, `User "${normalized}" registered and signed in.`, ip, userAgent)), emailVerified: !!user.email_verified };
+    return { ...(await this.startSession(user, `${user.name || normalized} đã đăng ký và đăng nhập`, ip, userAgent)), emailVerified: !!user.email_verified };
   }
 
   /** Links the user's WorkHub account (creating it when needed) so projects appear there without any extra step. */
@@ -337,7 +339,7 @@ export class AuthServiceImpl implements AuthService {
       await this.sendmail(user.email, "Mã OTP đăng nhập SmartSpec", `Mã OTP của bạn là: ${otp}`);
       return { isTwoFactorEnabled: true, otpToken };
     }
-    const tokens = await this.startSession(user, `User "${user.email}" logged in successfully.`, ip, userAgent);
+    const tokens = await this.startSession(user, `${user.name || user.email} đã đăng nhập`, ip, userAgent);
     return { isTwoFactorEnabled: false, ...tokens, mustChangePassword: !!user.must_change_password };
   }
 
@@ -461,7 +463,7 @@ export class AuthServiceImpl implements AuthService {
     await workhubIdentity.setPassword(user.email, newPassword).catch(() => undefined);
     await this.logService.createLog({ user_id: user._id.toString(), target_id: user._id.toString(), action: "update_user", target_type: "system",
       details: { message: `"${user.email}" đã đổi mật khẩu.` }, level: "info", ip, user_agent: userAgent });
-    return this.startSession(user, `User "${user.email}" changed the password and signed in again.`, ip, userAgent);
+    return this.startSession(user, `${user.name || user.email} đã đổi mật khẩu và đăng nhập lại`, ip, userAgent);
   }
 
   async sendmail(

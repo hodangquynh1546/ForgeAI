@@ -1,6 +1,6 @@
 import cors from "cors";
 import express, { NextFunction, Request, Response } from "express";
-import rateLimit from "express-rate-limit";
+import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 import Project from "../../../../../internal/model/project";
 import { requireAuthorizedUser } from "../../../middlewares/auth";
 import { HttpRequest } from "../../../types";
@@ -51,7 +51,11 @@ const ok = (res: Response, data: unknown, status = 200) => res.status(status).js
 export function initDeployIngestRoute(): express.Router {
   const router = express.Router();
   router.use(cors({ origin: "*", credentials: false, allowedHeaders: ["Content-Type", "X-ForgeAI-Key"], methods: ["POST", "OPTIONS"] }));
-  router.use(rateLimit({ windowMs: 60_000, limit: 300, standardHeaders: "draft-7", legacyHeaders: false, keyGenerator: (req) => String(req.headers["x-forgeai-key"] ?? req.query.key ?? req.ip) }));
+  router.use(rateLimit({ windowMs: 60_000, limit: 300, standardHeaders: "draft-7", legacyHeaders: false, keyGenerator: (req) => {
+    // theo khoá dự án nếu có; không thì theo IP, gộp IPv6 theo dải /56 để không lách giới hạn bằng cách đổi địa chỉ
+    const key = req.headers["x-forgeai-key"] ?? req.query.key;
+    return key ? `key:${String(key)}` : ipKeyGenerator(req.ip ?? "");
+  } }));
   const key = (req: Request) => req.headers["x-forgeai-key"] ?? req.query.key;
   // sendBeacon gửi text/plain
   router.use(express.text({ type: "text/plain", limit: "256kb" }));

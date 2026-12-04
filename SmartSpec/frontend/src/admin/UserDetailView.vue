@@ -1,4 +1,5 @@
 <script setup>
+import { appConfirm } from '@/utils/dialog'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useToast } from 'vue-toastification'
@@ -7,9 +8,8 @@ import { getUserInfo } from '@/utils/authGuard'
 import { RUN_STATUS } from '@/work/runs/labels'
 import AiPolicyEditor from './AiPolicyEditor.vue'
 import {
-  ACTION_LABELS, FEATURE_LABELS, METRIC_LABELS, PERIOD_LABELS, apiError, emptyPolicy, fmtCompact, fmtDate, fmtDateTime,
-  fmtNumber, fmtUsd, fromNow, hasRestriction, initials,
-} from './shared'
+  actionLabel, FEATURE_LABELS, METRIC_LABELS, PERIOD_LABELS, apiError, emptyPolicy, fmtCompact, fmtDate, fmtDateTime,
+  fmtNumber, fmtUsd, fromNow, hasRestriction, initials, logMessage } from './shared'
 
 /**
  * Chi tiết một tài khoản: mức dùng AI theo ngày/tuần/tháng so với giới hạn, theo dự án và tính năng, 30 ngày gần nhất,
@@ -81,7 +81,7 @@ async function loadAll() {
   try {
     await loadUser()
     if (missing.value) return
-    await Promise.all([loadOverview(), loadPolicy(), loadLogs()])
+    await Promise.all([loadOverview(), loadPolicy(), loadLogs(), loadAccount()])
   } catch (e) {
     failure.value = apiError(e, 'Không tải được thông tin tài khoản')
   }
@@ -118,8 +118,8 @@ async function savePolicy() {
     saving.value = false
   }
 }
-function resetPolicy() {
-  if (!window.confirm('Bỏ mọi giới hạn riêng của tài khoản này (vẫn chịu hạn mức của nhóm tài nguyên)?')) return
+async function resetPolicy() {
+  if (!await appConfirm('Bỏ mọi giới hạn riêng của tài khoản này (vẫn chịu hạn mức của nhóm tài nguyên)?')) return
   policy.value = { ...emptyPolicy(), note: policy.value.note }
   savePolicy()
 }
@@ -137,13 +137,13 @@ async function act(fn, ok) {
     busy.value = false
   }
 }
-const toggleLock = () => {
+const toggleLock = async () => {
   const active = user.value.status !== 'ACTIVE'
-  if (!active && !window.confirm(`Khoá tài khoản ${user.value.email}? Mọi phiên đăng nhập bị đăng xuất ngay.`)) return
+  if (!active && !await appConfirm(`Khoá tài khoản ${user.value.email}? Mọi phiên đăng nhập bị đăng xuất ngay.`)) return
   act(() => axiosClient.patch(`/api/users/${id.value}/status`, { active }), active ? 'Đã mở khoá' : 'Đã khoá tài khoản')
 }
 async function remove() {
-  if (!window.confirm(`Xoá vĩnh viễn tài khoản ${user.value.email}? Không hoàn tác được.`)) return
+  if (!await appConfirm(`Xoá vĩnh viễn tài khoản ${user.value.email}? Không hoàn tác được.`)) return
   busy.value = true
   try {
     await axiosClient.delete(`/api/users/${id.value}`)
@@ -192,7 +192,39 @@ const CH = 120
 
 // thông điệp của các hành động này chỉ lặp lại nhãn (và là tiếng Anh do backend sinh)
 const QUIET_ACTIONS = ['login', 'logout', 'failed_login']
-const ROLE = { owner: 'Chủ dự án', editor: 'Biên tập', viewer: 'Xem' }
+const ROLE = { owner: 'Chủ dự án', editor: 'Người chỉnh sửa', viewer: 'Người xem' }
+
+// Giới hạn số dự án + giá thuê bao của tài khoản. Người dùng tự tạo dự án hoặc nhận lời mời trong giới hạn này.
+const account = ref({ maxProjects: '', monthlyPrice: '', projectsUsed: 0, busy: false })
+const currency = ref('VND')
+async function loadAccount() {
+  const [{ data: a }, { data: b }] = await Promise.all([axiosClient.get('/api/admin/accounts'), axiosClient.get('/api/admin/billing')])
+  const mine = a.data.find((x) => x.id === id.value) ?? {}
+  account.value = { maxProjects: mine.maxProjects ?? '', monthlyPrice: mine.monthlyPrice ?? '', projectsUsed: mine.projectsUsed ?? 0, busy: false, defaultPrice: b.data.defaultPrice }
+  currency.value = b.data.currency
+}
+async function saveAccount() {
+  account.value.busy = true
+  try {
+    const num = (v) => (v === '' || v === null ? null : Number(v))
+    await axiosClient.put(`/api/admin/users/${id.value}/account`, { maxProjects: num(account.value.maxProjects), monthlyPrice: num(account.value.monthlyPrice) })
+    toast.success('Đã lưu giới hạn dự án và giá thuê bao')
+    await loadAccount()
+  } catch (e) {
+    toast.error(apiError(e, 'Không lưu được'))
+    account.value.busy = false
+  }
+}
+async function unassign(p) {
+  if (!(await appConfirm(`Gỡ tài khoản này khỏi dự án "${p.name}"?`, { confirmLabel: 'Gỡ', danger: true }))) return
+  try {
+    await axiosClient.delete(`/api/admin/projects/${p.id}/members/${id.value}`)
+    toast.success('Đã gỡ khỏi dự án')
+    await Promise.all([loadOverview(), loadPolicy(), loadAccount()])
+  } catch (e) {
+    toast.error(apiError(e, 'Không gỡ được'))
+  }
+}
 const runLabel = (s) => RUN_STATUS[s]?.label ?? s
 const runTone = (s) => (['MERGED', 'PR_OPEN'].includes(s) ? 'ok' : s === 'ERROR' ? 'bad' : s === 'NEEDS_INFO' ? 'warn' : '')
 const workTotals = computed(() => {
@@ -219,7 +251,6 @@ const workTotals = computed(() => {
           <h1 style="font-size: 24px">{{ user.name || user.email }}<template v-if="user.id === myId"> (bạn)</template></h1>
           <div class="wk-row" style="gap: 6px; margin-top: 4px">
             <span class="ad-sub">{{ user.email }}</span>
-            <span class="ad-pill" :class="{ ink: user.system_role === 'ADMIN' }">{{ user.system_role === 'ADMIN' ? 'Quản trị viên' : 'Người dùng' }}</span>
             <span class="ad-pill" :class="user.status === 'ACTIVE' ? 'ok' : 'bad'">{{ user.status === 'ACTIVE' ? 'Hoạt động' : 'Bị khoá' }}</span>
             <span v-if="overview && !overview.policy.aiEnabled" class="ad-pill bad">AI bị tắt</span>
             <span v-else-if="overview && hasRestriction(overview.policy)" class="ad-pill warn">Có giới hạn AI</span>
@@ -293,13 +324,13 @@ const workTotals = computed(() => {
         <div class="ad-table-wrap">
           <table class="ad-table">
             <thead>
-              <tr><th>Dự án</th><th>Vai trò</th><th>Được dùng AI</th><th class="num">Lệnh gọi</th><th class="num">Token</th><th class="num">Chi phí</th><th class="num">Task giao AI</th></tr>
+              <tr><th>Dự án</th><th>Vai trò</th><th>Được dùng AI</th><th class="num">Lệnh gọi</th><th class="num">Token</th><th class="num">Chi phí</th><th class="num">Task giao AI</th><th class="actions"></th></tr>
             </thead>
             <tbody>
-              <tr v-if="!overview.projects.length"><td colspan="7" class="ad-empty">Chưa tham gia dự án nào.</td></tr>
+              <tr v-if="!overview.projects.length"><td colspan="8" class="ad-empty">Chưa tham gia dự án nào.</td></tr>
               <tr v-for="p in overview.projects" :key="p.id || 'none'">
                 <td>
-                  <router-link v-if="p.id" :to="`/project/${p.id}`">{{ p.name }}</router-link><template v-else>{{ p.name }}</template>
+                  {{ p.name }}
                   <span v-if="p.trashed" class="ad-pill" style="margin-left: 6px">Thùng rác</span>
                 </td>
                 <td>
@@ -312,10 +343,27 @@ const workTotals = computed(() => {
                 <td class="num">{{ fmtCompact(p.tokens) }}</td>
                 <td class="num">{{ fmtUsd(p.costUsd) }}</td>
                 <td class="num">{{ fmtNumber(p.runs) }}<small v-if="p.tasks" class="ad-sub"> ({{ p.tasks }} task)</small></td>
+                <td class="actions">
+                  <button v-if="p.id && p.role && p.role !== 'owner' && p.memberStatus !== 'former' && !p.trashed" class="ad-icon-btn danger" type="button" title="Gỡ khỏi dự án" @click="unassign(p)"><span class="material-symbols-outlined">person_remove</span></button>
+                </td>
               </tr>
             </tbody>
           </table>
         </div>
+        <form class="ad-add-member" @submit.prevent="saveAccount">
+          <span class="material-symbols-outlined" aria-hidden="true">tune</span>
+          <label>Số dự án tối đa
+            <input v-model="account.maxProjects" type="number" min="0" max="1000" step="1" placeholder="Không giới hạn" style="width: 130px" />
+          </label>
+          <span class="wk-small" :class="account.maxProjects !== '' && account.projectsUsed >= Number(account.maxProjects) ? 'wk-error-line' : 'wk-muted'">
+            Đang làm việc trên {{ account.projectsUsed }} dự án (tự tạo + được mời)
+          </span>
+          <label>Giá thuê bao / tháng ({{ currency }})
+            <input v-model="account.monthlyPrice" type="number" min="0" step="any" :placeholder="`Mặc định ${fmtNumber(account.defaultPrice ?? 0)}`" style="width: 150px" />
+          </label>
+          <button class="wk-btn wk-btn-small" type="submit" :disabled="account.busy">Lưu</button>
+        </form>
+        <p class="wk-small wk-muted" style="margin: 4px 0 0">Người dùng tự tạo dự án hoặc nhận lời mời vào dự án của người khác; khi đủ số dự án tối đa thì không tạo/nhận thêm được.</p>
       </section>
 
       <div class="ad-grid-2">
@@ -337,7 +385,7 @@ const workTotals = computed(() => {
                 <thead><tr><th>Dự án</th><th class="num">Mở</th><th class="num">Đang làm</th><th class="num">Xong (kỳ)</th><th class="num">Quá hạn</th><th class="num">Tổng</th></tr></thead>
                 <tbody>
                   <tr v-for="p in work.projects" :key="p.projectId">
-                    <td><router-link :to="`/project/${p.projectId}/work`">{{ p.name }}</router-link></td>
+                    <td>{{ p.name }}</td>
                     <td class="num">{{ p.open }}</td>
                     <td class="num">{{ p.inProgress }}</td>
                     <td class="num">{{ p.doneInPeriod }}</td>
@@ -391,7 +439,7 @@ const workTotals = computed(() => {
             <li v-for="r in overview.recentRuns" :key="r.id">
               <time :title="fmtDateTime(r.createdAt)">{{ fromNow(r.createdAt) }}</time>
               <span>
-                <router-link :to="`/project/${r.projectId}/work/runs`">{{ r.taskKey ? `${r.taskKey} · ` : '' }}{{ r.taskTitle || 'Task' }}</router-link>
+                <span>{{ r.taskKey ? `${r.taskKey} · ` : '' }}{{ r.taskTitle || 'Task' }}</span>
                 <span class="ad-sub"> — {{ r.projectName }} · {{ fmtUsd(r.costUsd) }}</span>
               </span>
               <span class="ad-pill" :class="runTone(r.status)">{{ runLabel(r.status) }}</span>
@@ -408,7 +456,7 @@ const workTotals = computed(() => {
           <ul v-else class="ad-feed">
             <li v-for="l in logs" :key="l._id">
               <time :title="fmtDateTime(l.created_at)">{{ fromNow(l.created_at) }}</time>
-              <span>{{ ACTION_LABELS[l.action] ?? l.action }}<template v-if="l.details?.message && !QUIET_ACTIONS.includes(l.action)"> — <span class="wk-muted">{{ l.details.message }}</span></template></span>
+              <span>{{ actionLabel(l.action) }}<template v-if="l.details?.message && !QUIET_ACTIONS.includes(l.action)"> — <span class="wk-muted">{{ logMessage(l) }}</span></template></span>
               <span></span>
             </li>
           </ul>

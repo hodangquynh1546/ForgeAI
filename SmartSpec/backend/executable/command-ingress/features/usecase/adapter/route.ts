@@ -1,11 +1,15 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { UsecaseController } from './controller'; // đường dẫn tới controller của bạn
 import { requireAuthorizedUser } from '../../../middlewares/auth';
+import { guardProjectResources } from '../../../middlewares/projectAccess';
 import multer from 'multer';
 
 export default function initUsecaseRoute(controller: UsecaseController) {
 
   const router = Router();
+  // Chỉ thành viên dự án được đọc; người xem không được thêm/sửa/xoá (trước đây route này không kiểm tra thành viên)
+  router.use(requireAuthorizedUser);
+  guardProjectResources(router, ['versionId']);
   // GET /myproject -> lấy danh sách project của user
   // Thêm vào file route.ts
 

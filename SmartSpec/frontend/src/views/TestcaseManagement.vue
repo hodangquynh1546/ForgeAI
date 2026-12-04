@@ -65,26 +65,8 @@
         @close="showExportModal = false"
         @clearFilters="clearFilters"
       />
-      <div class="export-section">
-        <div class="action-buttons-group">
-          <button class="btn-secondary" @click="showGenerateModal = true" :disabled="loading">
-            <span class="material-symbols-outlined">auto_awesome</span>
-            Sinh test case
-          </button>
-          <button class="btn-primary" @click="showCreateModal = true" :disabled="loading">
-            <span class="material-symbols-outlined">add</span>
-            Tạo thủ công
-          </button>
-          <button
-            class="btn-secondary export-btn"
-            @click="openExportModal"
-            :disabled="loading || !project._id"
-          >
-            <span class="material-symbols-outlined">download</span>
-            Xuất test case
-          </button>
-        </div>
-      </div>
+      <!-- Thanh hành động + bộ lọc đứng yên khi cuộn danh sách -->
+      <div class="tc-sticky">
       <!-- Filters and Search -->
       <div class="filters-section">
         <div class="filter-group">
@@ -291,9 +273,9 @@
               </button>
             </div>
           </div>
-          <button class="btn-secondary clear-filters" @click="clearFilters" :disabled="loading">
-            <span class="material-symbols-outlined">clear_all</span>
-            Xoá
+          <button v-if="hasActiveFilters" class="btn-secondary clear-filters" @click="clearFilters" :disabled="loading">
+            <span class="material-symbols-outlined">filter_alt_off</span>
+            Xoá bộ lọc
           </button>
         </div>
         <div class="view-actions">
@@ -334,23 +316,23 @@
           <button class="btn-icon" @click="loadTestCases" title="Làm mới" :disabled="loading">
             <span class="material-symbols-outlined" :class="{ spinning: loading }">refresh</span>
           </button>
-          <button
-            class="btn-icon"
-            @click="showExportPanel = !showExportPanel"
-            title="Tuỳ chọn xuất"
-          >
+          <span class="tc-actions-sep" aria-hidden="true"></span>
+          <button class="btn-secondary" @click="openExportModal" :disabled="loading || !project._id" title="Xuất test case">
             <span class="material-symbols-outlined">download</span>
+            Xuất
+          </button>
+          <button class="btn-secondary" @click="showGenerateModal = true" :disabled="loading">
+            <span class="material-symbols-outlined">auto_awesome</span>
+            Sinh bằng AI
+          </button>
+          <button class="btn-primary" @click="showCreateModal = true" :disabled="loading">
+            <span class="material-symbols-outlined">add</span>
+            Tạo thủ công
           </button>
         </div>
       </div>
-
-      <!-- Export Panel Toggle -->
-      <div v-if="showExportPanel" class="export-panel-toggle">
-        <button class="btn-text" @click="showExportPanel = false">
-          <span class="material-symbols-outlined">close</span>
-          Ẩn tuỳ chọn xuất
-        </button>
       </div>
+
 
       <!-- Sorting Options -->
       <div v-if="selectedTestCases.length > 0" class="bulk-actions">
@@ -381,7 +363,7 @@
             </button>
           </div>
         </div>
-<div class="sorting-section">
+<div v-if="testCases.length > 0" class="sorting-section">
         <span class="sort-label">Sắp xếp theo:</span>
         <div class="sort-options">
           <button
@@ -511,7 +493,7 @@
                   </span>
                 </td>
                 <td class="status-column">
-                  <div class="status-icon-wrapper" :title="testcase.status || 'not_executed'">
+                  <div class="status-icon-wrapper" :title="{ passed: 'Đạt', failed: 'Thất bại', blocked: 'Bị chặn', in_progress: 'Đang thực hiện' }[testcase.status] || 'Chưa chạy'">
                     <span
                       class="material-symbols-outlined status-icon"
                       :class="testcase.status || 'not_executed'"
@@ -597,14 +579,14 @@
           <!-- Empty State -->
           <div v-if="testCases.length === 0" class="empty-state">
             <span class="material-symbols-outlined">playlist_remove</span>
-            <h3>Không tìm thấy test case</h3>
+            <h3>{{ hasActiveFilters ? 'Không tìm thấy test case' : 'Chưa có test case' }}</h3>
             <p v-if="hasActiveFilters">Hãy thử đổi bộ lọc hoặc từ khoá tìm kiếm.</p>
             <p v-else>
               Tạo test case đầu tiên hoặc sinh tự động từ yêu cầu.
             </p>
             <div class="empty-state-actions">
               <button class="btn-primary" @click="showGenerateModal = true">
-                Sinh test case
+                Sinh bằng AI
               </button>
               <button class="btn-secondary" @click="showCreateModal = true">Tạo thủ công</button>
             </div>
@@ -718,6 +700,7 @@
 </template>
 
 <script>
+import { appConfirm } from '@/utils/dialog'
 import { formatErrorForDisplay } from '@/utils/errorMessages'
 import WorkhubBugBadge from '@/components/workhub/WorkhubBugBadge.vue'
 import { ref, computed, onMounted, onUnmounted, watch, watchEffect } from 'vue'
@@ -1071,6 +1054,7 @@ export default {
         // Sử dụng hàm getTestCasesByProject thông thường (vì đã hỗ trợ search)
         const { data } = await testcaseApi.getTestCasesByProject(project.value._id, params)
         testCases.value = data.data || data || []
+        openFromQuery()
 
         // Reset selection and pagination
         selectedTestCases.value = []
@@ -1308,7 +1292,7 @@ export default {
       }
 
       if (
-        !confirm(`Bạn có chắc muốn xoá ${selectedTestCases.value.length} test case?`)
+        !await appConfirm(`Bạn có chắc muốn xoá ${selectedTestCases.value.length} test case?`)
       ) {
         return
       }
@@ -1334,7 +1318,7 @@ export default {
     }
 
     const deleteTestcase = async (testcaseId) => {
-      if (!confirm('Bạn có chắc muốn xoá test case này?')) {
+      if (!await appConfirm('Bạn có chắc muốn xoá test case này?')) {
         return
       }
 
@@ -1348,6 +1332,20 @@ export default {
         toast.error(`Xoá test case thất bại: ${errorMessage}`)
       }
     }
+
+    // Mở thẳng chi tiết: /project/:id/testcases?open=<_id> (bảng lệnh Ctrl+K dùng đường này).
+    const openFromQuery = async () => {
+      const id = route.query.open
+      if (!id || !project.value?._id) return
+      let tc = testCases.value.find((t) => String(t._id) === String(id))
+      // đang lọc nên không có trong danh sách: lấy riêng
+      if (!tc) tc = await testcaseApi.getTestCaseById(id).then(({ data }) => data?.data ?? data).catch(() => null)
+      if (!tc?._id) return
+      viewingTestcase.value = tc
+      const { open, ...rest } = route.query // eslint-disable-line no-unused-vars
+      router.replace({ query: rest })
+    }
+    watch(() => route.query.open, openFromQuery)
 
     const viewTestcase = (testcase) => {
       viewingTestcase.value = testcase
@@ -1406,9 +1404,9 @@ export default {
     const getStatusFilterLabel = () => {
       if (statusFilter.value === '') return 'Tất cả trạng thái'
       const labels = {
-        passed: 'Passed',
-        failed: 'Failed',
-        blocked: 'Blocked',
+        passed: 'Đạt',
+        failed: 'Thất bại',
+        blocked: 'Bị chặn',
         not_executed: 'Chưa chạy',
         in_progress: 'Đang thực hiện',
       }
@@ -1416,7 +1414,8 @@ export default {
     }
     const getTypeFilterLabel = () => {
       if (testTypeFilter.value === '') return 'Tất cả loại'
-      return testTypeFilter.value.charAt(0).toUpperCase() + testTypeFilter.value.slice(1)
+      const labels = { unit: 'Đơn vị', integration: 'Tích hợp', api: 'API', ui: 'UI', performance: 'Hiệu năng', security: 'Bảo mật' }
+      return labels[testTypeFilter.value] || testTypeFilter.value
     }
     const getPriorityFilterLabel = () => {
       if (priorityFilter.value === '') return 'Tất cả mức ưu tiên'
@@ -1991,13 +1990,13 @@ export default {
 
 .btn-primary {
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
   box-shadow: 0 4px 12px rgba(10, 10, 10, 0.25);
 }
 
 .btn-primary:hover {
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
   transform: translateY(-2px);
   box-shadow: var(--shadow);
 }
@@ -2117,7 +2116,7 @@ export default {
 }
 
 .stat-card {
-  background: white;
+  background: var(--surface);
   padding: 24px;
   border-radius: var(--radius);
   display: flex;
@@ -2211,7 +2210,7 @@ export default {
 
 .stat-card.total .stat-icon {
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
 }
 
 .stat-card.passed .stat-icon {
@@ -2231,7 +2230,7 @@ export default {
 
 .stat-card.coverage .stat-icon {
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
 }
 
 .stat-info h3 {
@@ -2257,10 +2256,11 @@ export default {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 1rem;
-  margin-bottom: 1.5rem;
-  padding: 1.5rem;
-  background: white;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  margin-bottom: 1rem;
+  padding: 1rem 1.25rem;
+  background: var(--surface);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
   transition: box-shadow 0.3s ease;
@@ -2298,7 +2298,7 @@ export default {
   border-radius: var(--radius-field);
   font-size: 0.875rem;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  background: white;
+  background: var(--surface);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
 }
 
@@ -2313,7 +2313,7 @@ export default {
   padding: 0.75rem 1rem;
   border: 1px solid var(--border-color);
   border-radius: var(--radius-sm);
-  background: white;
+  background: var(--surface);
   color: var(--text-primary);
   font-size: 0.875rem;
   cursor: pointer;
@@ -2338,7 +2338,7 @@ export default {
   padding: 0.75rem;
   border: 1.5px solid var(--border);
   border-radius: 999px;
-  background: white;
+  background: var(--surface);
   color: var(--text-secondary);
   cursor: pointer;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
@@ -2385,7 +2385,7 @@ export default {
   position: absolute;
   top: calc(100% + 8px);
   right: 0;
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-field);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
@@ -2415,7 +2415,7 @@ export default {
   width: 100%;
   padding: 10px 16px;
   border: none;
-  background: white;
+  background: var(--surface);
   color: var(--text);
   font-size: 0.875rem;
   text-align: left;
@@ -2468,7 +2468,10 @@ export default {
 
 .view-actions {
   display: flex;
+  align-items: center;
   gap: 0.5rem;
+  flex-wrap: wrap;
+  justify-content: flex-end;
 }
 
 /* Sorting Section */
@@ -2499,7 +2502,7 @@ export default {
   padding: 0.5rem 1rem;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: white;
+  background: var(--surface);
   color: var(--ink);
   font-size: 0.875rem;
   cursor: pointer;
@@ -2514,7 +2517,7 @@ export default {
 .sort-option.active {
   background: var(--ink);
   border-color: var(--ink);
-  color: white;
+  color: var(--ink-text);
 }
 
 .sort-option.sort-desc .sort-icon {
@@ -2528,7 +2531,7 @@ export default {
 
 /* Table */
 .testcases-table {
-  background: white;
+  background: var(--surface);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
   overflow: hidden;
@@ -2665,7 +2668,7 @@ td {
   font-weight: 500;
   color: var(--ink);
   font-size: 0.875rem;
-  font-family: 'Courier New', monospace;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 /* Status Icons */
@@ -2721,7 +2724,7 @@ td {
   border-radius: var(--radius-field);
   font-size: 0.75rem;
   font-weight: 600;
-  text-transform: capitalize;
+  text-transform: none; /* nhãn tiếng Việt đã đúng chính tả */
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
   transition: all 0.2s ease;
 }
@@ -2815,7 +2818,7 @@ td {
   color: var(--ink);
   border-radius: var(--radius-sm);
   font-size: 0.75rem;
-  font-family: 'Courier New', monospace;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 .no-requirements {
@@ -3039,7 +3042,7 @@ td {
 .page-number {
   padding: 0.5rem 0.75rem;
   border: 1.5px solid var(--border);
-  background: white;
+  background: var(--surface);
   color: var(--text-primary);
   border-radius: var(--radius-field);
   cursor: pointer;
@@ -3058,7 +3061,7 @@ td {
 .page-number.active {
   background: var(--ink);
   border-color: var(--ink);
-  color: white;
+  color: var(--ink-text);
   box-shadow: 0 4px 12px rgba(10, 10, 10, 0.25);
 }
 
@@ -3082,7 +3085,7 @@ td {
   padding: 0.5rem;
   border: 1px solid var(--border-color);
   border-radius: var(--radius-sm);
-  background: white;
+  background: var(--surface);
   color: var(--text-primary);
   font-size: 0.875rem;
 }
@@ -3169,12 +3172,13 @@ td {
     order: 1;
   }
 }
+.tc-actions-sep { width: 1px; height: 24px; background: var(--border); margin: 0 4px; }
 .export-section {
   display: flex;
   justify-content: flex-end;
   margin-bottom: 1.5rem;
   padding: 1.5rem;
-  background: white;
+  background: var(--surface);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
   transition: box-shadow 0.3s ease;
@@ -3198,7 +3202,7 @@ td {
   align-items: center;
   gap: 0.5rem;
   padding: 0.75rem 1.5rem;
-  background: white;
+  background: var(--surface);
   color: var(--ink);
   border: 1.5px solid var(--ink);
   border-radius: 999px;
@@ -3210,7 +3214,7 @@ td {
 
 .export-btn:hover:not(:disabled) {
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
   transform: translateY(-2px);
   box-shadow: var(--shadow);
 }
@@ -3229,7 +3233,7 @@ td {
   position: absolute;
   top: calc(100% + 8px);
   right: 0;
-  background: white;
+  background: var(--surface);
   border-radius: var(--radius-field);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
   border: 1px solid var(--border);

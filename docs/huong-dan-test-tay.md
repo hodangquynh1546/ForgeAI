@@ -53,7 +53,20 @@ Mẹo: mở B và C ở cửa sổ ẩn danh hoặc trình duyệt khác để �
 | 2.2 | Tạo kèm giới hạn AI | Khi tạo, tick "Đặt giới hạn AI ngay" → chọn dự án được dùng, trần ngày/tuần/tháng | Tạo xong, C có nhãn giới hạn | | |
 | 2.3 | Tìm & lọc | Gõ tên/email; lọc vai trò, trạng thái, "Chỉ người có giới hạn AI" | Bảng lọc đúng | | |
 | 2.4 | Kỳ thống kê | Bấm Ngày / Tuần / Tháng | Cột mức dùng AI đổi theo kỳ | | |
-| 2.5 | Cấp/bỏ quyền quản trị | Nút khiên ở dòng C | Vai trò đổi; không bỏ được quyền của chính mình | | |
+| 2.5 | Một quản trị viên duy nhất | Xem danh sách người dùng, form tạo tài khoản | Không thấy tài khoản quản trị nào, không có lựa chọn "Quản trị viên"; mở `/dashboard` bằng tài khoản quản trị thì về `/admin` | | |
+| 2.5b | Hạn mức dự án | Thêm người dùng C với "Số dự án tối đa" = 1 (hoặc sửa ở chi tiết C) | C tự tạo được 1 dự án; tạo dự án thứ 2 hoặc nhận lời mời vào dự án khác thì bị chặn kèm lý do. Admin không có nút thêm người vào dự án (chỉ đổi vai trò/gỡ) | | |
+| 2.5c | Doanh thu, lợi nhuận | Tổng quan → Cài đặt doanh thu: giá mặc định, tỷ giá → Lưu; đặt giá riêng cho C ở chi tiết C | Thẻ doanh thu/chi phí AI/lợi nhuận tháng này và biểu đồ theo tháng cập nhật; nhãn tháng đổi theo ngôn ngữ | | |
+| 2.5d | Nền và ngôn ngữ | Thanh bên quản trị (hoặc menu tài khoản của người dùng) → Sáng / Tối / Theo hệ thống; Ngôn ngữ → English / 日本語 | Đổi ngay không tải lại trang; đăng nhập máy khác vẫn giữ lựa chọn; nội dung người dùng (tên dự án, use case) không bị dịch | | |
+| 2.5e | Tiêu đề và bộ lọc đứng yên | Mở danh sách dài (Người dùng, Nhật ký, Use case, Backlog, Tài liệu) rồi cuộn | Header, thanh tab, bộ lọc và dòng tiêu đề bảng đứng yên; chỉ nội dung cuộn; chữ không bị ngắt giữa từ | | |
+| 2.5f | Bảng lệnh nhanh | Bấm Ctrl+K (⌘K) ở trang chủ và trong dự án; gõ "csdl", tên dự án không dấu, "tao du an" | Mở đúng tab/dự án; "Tạo dự án mới" mở hộp tạo; Esc đóng; ↑/↓/Enter chọn được | | |
+| 2.5g | Tạo dự án chỉ với tên | Dự án mới, chỉ nhập tên, bấm Tạo | Tạo được; tab Use case hiện "Bắt đầu đặc tả dự án", nút Thêm đầu vào mở khung tải tệp bên phải | | |
+| 2.5h | Tìm use case / test case bằng Ctrl+K | Trong dự án có dữ liệu, Ctrl+K, gõ tên một use case không dấu, Enter; lặp lại với một test case | Mở đúng tab và hộp chi tiết của mục đó | | |
+| 2.5i | Duyệt chi tiết use case | Mở chi tiết một use case, bấm › hoặc phím → / ← | Chuyển sang use case sau/trước theo thứ tự đang hiển thị, góc trên ghi "2/12" | | |
+| 2.5j | Gộp nhật ký | Nhập nhiều use case một lần (Claude hoặc nhập JSON), mở Nhật ký | Một dòng "… đã tạo use case (12): A, B, C…", bấm mở ra 12 dòng | | |
+| 2.5l | Đường quan hệ CSDL | Mở Dạng sơ đồ với lược đồ có khoá ngoại; kéo một bảng chắn giữa hai bảng có quan hệ | Đường đi từ dòng cột FK tới dòng khoá chính, vòng quanh bảng chắn, không cắt qua thẻ nào | | |
+| 2.5m | Vừa màn hình / tìm bảng | Bấm nút Vừa màn hình; gõ tên bảng vào ô Tìm bảng rồi Enter | Thấy toàn bộ các bảng; bảng khớp được đưa vào giữa và chọn | | |
+| 2.5n | Giao vai ở Tổng quan Công việc | Dự án có ≥2 thành viên, PO/SM chưa có; chọn người ở ô "Chưa có · chọn người" | Lưu ngay, tên hiện ở Đội ngũ chính và trang Thành viên | | |
+| 2.5k | Sơ đồ CSDL không đè | Mở Cơ sở dữ liệu > Dạng sơ đồ với lược đồ ≥6 bảng; bấm Tự sắp xếp; đổi sang giao diện tối | Không bảng nào chồng lên nhau; tên bảng, nhãn FK đọc được ở nền tối | | |
 | 2.6 | Khoá / mở khoá | Nút ổ khoá ở dòng C → thử đăng nhập C | Bị khoá thì C không đăng nhập được; mở khoá thì được | | |
 | 2.7 | Đặt lại mật khẩu | Nút "Đặt lại mật khẩu" ở dòng C | Hiện mật khẩu mới | | |
 | 2.8 | Thao tác hàng loạt | Tick nhiều dòng → Khoá / Mở khoá / Xoá | Báo số tài khoản đã xử lý và số bị bỏ qua (chính bạn, admin cuối, còn sở hữu dự án) | | |
@@ -159,6 +172,9 @@ Mẹo: mở B và C ở cửa sổ ẩn danh hoặc trình duyệt khác để �
 | 8.1 | Tạo token | `/connect-claude` → Tạo token | Token hiện **một lần**, có nút Sao chép | | |
 | 8.2 | Thêm vào Claude Code | Sao chép lệnh ở bước 2 → chạy trong terminal | `claude mcp list` thấy máy chủ ForgeAI | | |
 | 8.3 | Dùng thử | Trong Claude Code hỏi "liệt kê dự án ForgeAI của tôi" | Trả về danh sách dự án | | |
+| 8.4 | Web tự cập nhật | Mở tab Use case của dự án, bảo Claude thêm use case | Use case hiện ngay, có thông báo "Claude vừa cập nhật use case" (không cần F5) | | |
+| 8.5b | Không xoá khi Claude đang ghi | Trong lúc Claude đang ghi, chuyển dự án vào thùng rác | Bị từ chối, báo "Claude đang ghi vào dự án này…" | | |
+| 8.5c | Luật AI của admin | Admin tắt AI của tài khoản (hoặc chỉ cho dự án khác) → bảo Claude đọc dự án | Claude nhận lỗi "Quản trị viên đã tắt AI…" / "không được dùng AI trong dự án này" | | |
 | 8.4 | Thu hồi | Bấm Thu hồi token | Claude Code không gọi được nữa | | |
 | 8.5 | Duyệt thiết bị | Đăng nhập từ extension VS Code ForgeAI Agent → mở `/devices` → duyệt | Extension đăng nhập được, thấy "Việc của tôi" | | |
 

@@ -197,7 +197,7 @@ export default {
 }
 
 .modal-content {
-  background: white;
+  background: var(--surface);
   border-radius: var(--radius-field);
   width: 90%;
   max-width: 600px;
@@ -370,7 +370,7 @@ export default {
   padding: 10px 20px;
   border: 1px solid var(--border-strong);
   border-radius: 999px;
-  background: white;
+  background: var(--surface);
   color: var(--text);
   font-weight: 500;
   cursor: pointer;
@@ -387,7 +387,7 @@ export default {
   border: none;
   border-radius: 999px;
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
   font-weight: 500;
   cursor: pointer;
   transition: all 0.2s ease;

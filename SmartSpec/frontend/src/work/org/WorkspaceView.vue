@@ -1,4 +1,5 @@
 <script setup>
+import { appConfirm } from '@/utils/dialog'
 import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { wh, whUser } from '../client'
@@ -62,8 +63,8 @@ async function run(action) {
   }
 }
 const changeRole = (m, role) => run(() => wh(`/api/workspaces/${id.value}/members/${m.userId}`, { method: 'PUT', body: { role } }))
-const removeMember = (m) =>
-  window.confirm(`Xóa ${m.fullName} khỏi workspace? Người này cũng sẽ rời mọi team trong workspace.`) &&
+const removeMember = async (m) =>
+  await appConfirm(`Xóa ${m.fullName} khỏi workspace? Người này cũng sẽ rời mọi team trong workspace.`) &&
   run(() => wh(`/api/workspaces/${id.value}/members/${m.userId}`, { method: 'DELETE' }))
 const canRemove = (m) => m.role !== 'OWNER' && m.userId !== me.value?.id && can(m.role === 'ADMIN' ? 'MANAGE_ADMINS' : 'MANAGE_MEMBERS')
 
@@ -87,7 +88,7 @@ async function saveSettings() {
 // Rời / chuyển quyền chủ sở hữu
 const leaveError = ref(null)
 async function leave() {
-  if (!me.value || !window.confirm(`Rời workspace ${workspace.value.name}? Bạn sẽ rời mọi team trong workspace này.`)) return
+  if (!me.value || !await appConfirm(`Rời workspace ${workspace.value.name}? Bạn sẽ rời mọi team trong workspace này.`)) return
   try {
     await wh(`/api/workspaces/${id.value}/members/${me.value.id}`, { method: 'DELETE' })
     router.push('/org')
@@ -99,7 +100,7 @@ const transfer = reactive({ userId: '', password: '', busy: false, msg: null })
 const candidates = computed(() => (members.data.value ?? []).filter((m) => m.userId !== me.value?.id))
 async function transferOwnership() {
   const target = candidates.value.find((m) => m.userId === transfer.userId)
-  if (!target || !window.confirm(`Chuyển quyền chủ sở hữu cho ${target.fullName}? Bạn sẽ trở thành Quản trị viên và không thể tự lấy lại quyền này.`)) return
+  if (!target || !await appConfirm(`Chuyển quyền chủ sở hữu cho ${target.fullName}? Bạn sẽ trở thành Quản trị viên và không thể tự lấy lại quyền này.`)) return
   transfer.busy = true
   transfer.msg = null
   try {

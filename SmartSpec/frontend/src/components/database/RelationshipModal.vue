@@ -149,6 +149,7 @@
 </template>
 
 <script>
+import { appConfirm } from '@/utils/dialog'
 export default {
   name: 'RelationshipModal',
   props: {
@@ -202,7 +203,7 @@ export default {
 
       // Check if tables are the same
       if (this.newRelationship.from_table === this.newRelationship.to_table) {
-        this.relationshipError = 'Cannot create relationship between the same table'
+        this.relationshipError = 'Không thể tạo quan hệ giữa một bảng với chính nó'
         return
       }
 
@@ -226,20 +227,20 @@ export default {
       const { from_table, to_table, type } = this.newRelationship
 
       const previews = {
-        'one-to-one': `One record in ${from_table} relates to one record in ${to_table}`,
-        'one-to-many': `One record in ${from_table} relates to many records in ${to_table}`,
-        'many-to-one': `Many records in ${from_table} relate to one record in ${to_table}`,
-        'many-to-many': `Many records in ${from_table} relate to many records in ${to_table}`,
+        'one-to-one': `Một bản ghi ở ${from_table} ứng với một bản ghi ở ${to_table}`,
+        'one-to-many': `Một bản ghi ở ${from_table} ứng với nhiều bản ghi ở ${to_table}`,
+        'many-to-one': `Nhiều bản ghi ở ${from_table} ứng với một bản ghi ở ${to_table}`,
+        'many-to-many': `Nhiều bản ghi ở ${from_table} ứng với nhiều bản ghi ở ${to_table}`,
       }
 
       this.relationshipPreview = previews[type]
 
       // Generate hints
       const hints = {
-        'one-to-one': `Add a foreign key in ${from_table} referencing ${to_table}.id (with UNIQUE constraint)`,
+        'one-to-one': `Thêm khoá ngoại ở ${from_table} trỏ tới ${to_table}.id (kèm ràng buộc UNIQUE)`,
         'one-to-many': `Add a foreign key in ${to_table} referencing ${from_table}.id`,
         'many-to-one': `Add a foreign key in ${from_table} referencing ${to_table}.id`,
-        'many-to-many': `Create a junction table with foreign keys to both ${from_table} and ${to_table}`,
+        'many-to-many': `Tạo bảng trung gian có khoá ngoại tới cả ${from_table} và ${to_table}`,
       }
 
       this.relationshipHint = hints[type]
@@ -261,8 +262,8 @@ export default {
       this.relationshipHint = ''
     },
 
-    removeRelationship(index) {
-      if (confirm('Bạn có chắc muốn xoá quan hệ này?')) {
+    async removeRelationship(index) {
+      if (await appConfirm('Bạn có chắc muốn xoá quan hệ này?')) {
         this.$emit('remove-relationship', index)
       }
     },
@@ -300,7 +301,7 @@ export default {
 }
 
 .modal-content {
-  background: white;
+  background: var(--surface);
   border-radius: var(--radius-field);
   width: 90%;
   max-width: 800px;
@@ -396,7 +397,7 @@ export default {
   border-radius: var(--radius-sm);
   font-size: 0.875rem;
   transition: all 0.2s ease;
-  background: white;
+  background: var(--surface);
 }
 
 .form-group select:focus {
@@ -466,7 +467,7 @@ export default {
   gap: 8px;
   padding: 10px 20px;
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
   border: none;
   border-radius: 999px;
   font-weight: 600;
@@ -576,7 +577,7 @@ export default {
   justify-content: space-between;
   align-items: center;
   padding: 16px;
-  background: white;
+  background: var(--surface);
   border-radius: var(--radius-sm);
   border: 1px solid var(--border);
   transition: all 0.2s ease;

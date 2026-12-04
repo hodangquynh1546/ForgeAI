@@ -41,7 +41,7 @@ watch(() => props.tick, reload)
 
 <template>
   <div class="wk-stack">
-    <div v-if="!mine" class="wk-filters">
+    <div v-if="!mine" class="wk-filters wk-sticky-bar">
       <select v-model="action" aria-label="Loại hành động"><option v-for="f in AUDIT_FAMILIES" :key="f.value" :value="f.value">{{ f.label }}</option></select>
       <input v-model="q" type="search" placeholder="Tìm theo người, đối tượng hoặc chi tiết…" aria-label="Tìm trong nhật ký" />
       <label class="wk-check">Từ <input v-model="from" type="date" aria-label="Từ ngày" /></label>

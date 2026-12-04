@@ -447,6 +447,12 @@ export class LogService {
       LogModel.countDocuments(mongoFilter),
     ]);
     logger.info(`✅ [LogService._query] Found ${total} logs`);
+    // Tên dự án cho từng dòng (giao diện hiện tên, không hiện mã); dự án đã xoá vĩnh viễn → project_name = null
+    const pids = Array.from(new Set(items.map((l: any) => l.project_id).filter(Boolean).map(String)));
+    if (pids.length) {
+      const names = new Map((await ProjectModel.find({ _id: { $in: pids } }).select("name").lean()).map((p: any) => [String(p._id), p.name]));
+      for (const l of items as any[]) if (l.project_id) l.project_name = names.get(String(l.project_id)) ?? null;
+    }
     return { items, total, page, limit };
   }
   // ------------------ RETENTION ------------------

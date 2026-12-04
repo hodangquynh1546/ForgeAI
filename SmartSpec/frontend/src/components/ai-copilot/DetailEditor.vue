@@ -72,10 +72,6 @@
           <span class="info-label">Loại:</span>
           <span class="info-value">{{ itemType }}</span>
         </div>
-        <div class="info-badge" v-if="item._id">
-          <span class="info-label">ID:</span>
-          <span class="info-value">{{ item._id }}</span>
-        </div>
       </div>
     </div>
   </div>

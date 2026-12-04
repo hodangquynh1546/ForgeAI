@@ -881,11 +881,11 @@
               </h3>
 
               <div class="form-group full-width">
-                <label class="form-label">Mã yêu cầu nguồn</label>
+                <label class="form-label">Use case liên quan</label>
                 <div class="tags-input">
                   <div class="selected-tags">
                     <span v-for="reqId in formData.source_requirement_ids" :key="reqId" class="tag">
-                      {{ reqId }}
+                      {{ requirementTitle(reqId) }}
                       <button type="button" class="tag-remove" @click="removeRequirement(reqId)">
                         <span class="material-symbols-outlined">close</span>
                       </button>
@@ -896,7 +896,7 @@
                       v-model="newRequirement"
                       type="text"
                       class="form-input tag-input"
-                      placeholder="Nhập mã yêu cầu hoặc chọn từ danh sách..."
+                      placeholder="Gõ tên use case hoặc chọn từ danh sách..."
                       @keydown.enter.prevent="addRequirement"
                       @focus="showRequirementSuggestions = true"
                     />
@@ -906,7 +906,7 @@
                       @click="addRequirement"
                       :disabled="!newRequirement.trim()"
                     >
-                      Thêm yêu cầu
+                      Thêm
                     </button>
                   </div>
 
@@ -921,7 +921,6 @@
                       class="suggestion-item"
                       @click="selectRequirement(req)"
                     >
-                      <span class="req-id">{{ req.id }}</span>
                       <span class="req-title">{{ req.title }}</span>
                     </div>
                   </div>
@@ -1111,6 +1110,7 @@ import StepTemplatesModal from './StepTemplatesModal.vue'
 import TableSelectorModal from './TableSelectorModal.vue'
 import RequirementSelectorModal from './RequirementSelectorModal.vue'
 import TestDataTemplatesModal from './TestDataTemplatesModal.vue'
+import { getDatabasesByVersion, usecaseApi } from '@/api/project.js'
 
 export default {
   name: 'TestcaseFormModal',
@@ -1168,20 +1168,30 @@ export default {
       { value: 'alter', label: 'ALTER' },
     ]
 
-    // Mock data for suggestions - in real app, these would come from APIs
-    const availableTables = ref([
-      { name: 'users', columns: ['id', 'username', 'email', 'created_at'] },
-      { name: 'products', columns: ['id', 'name', 'price', 'category'] },
-      { name: 'orders', columns: ['id', 'user_id', 'total', 'status'] },
-      { name: 'categories', columns: ['id', 'name', 'description'] },
-    ])
-
-    const availableRequirements = ref([
-      { id: 'REQ-001', title: 'Hệ thống xác thực người dùng' },
-      { id: 'REQ-002', title: 'Quản lý danh mục sản phẩm' },
-      { id: 'REQ-003', title: 'Quy trình xử lý đơn hàng' },
-      { id: 'REQ-004', title: 'Tích hợp thanh toán' },
-    ])
+    // Gợi ý lấy từ dữ liệu thật của phiên bản: bảng trong thiết kế CSDL và use case (trước là dữ liệu giả cứng)
+    const availableTables = ref([])
+    const allRequirements = ref([])
+    const requirementTitle = (id) => allRequirements.value.find((r) => r.id === String(id))?.title || (allRequirements.value.length ? 'Use case không còn trong phiên bản' : 'Đang tải…')
+    const availableRequirements = computed(() => {
+      const q = newRequirement.value.trim().toLowerCase()
+      return allRequirements.value.filter(
+        (r) => !formData.value.source_requirement_ids.includes(r.id) && (!q || r.title.toLowerCase().includes(q)),
+      ).slice(0, 20)
+    })
+    async function loadSuggestions() {
+      if (!props.versionId) return
+      const [ucs, dbs] = await Promise.allSettled([usecaseApi.getUsecases(props.versionId), getDatabasesByVersion(props.versionId)])
+      if (ucs.status === 'fulfilled') {
+        const d = ucs.value.data?.data ?? ucs.value.data
+        const list = Array.isArray(d) ? d : d?.usecases ?? []
+        allRequirements.value = list.map((u) => ({ id: String(u._id ?? u.id), title: u.name || u.title || 'Use case' }))
+      }
+      if (dbs.status === 'fulfilled') {
+        const d = dbs.value.data?.data ?? dbs.value.data
+        const list = Array.isArray(d) ? d : d?.databases ?? []
+        availableTables.value = list.flatMap((db) => (db.tables ?? []).map((t) => ({ name: t.name, columns: (t.columns ?? []).map((c) => c.name) })))
+      }
+    }
 
     const availableTags = ref([
       'smoke',
@@ -1591,12 +1601,11 @@ export default {
       ]
     }
 
+    // Gõ tên rồi Enter: chọn use case đầu tiên khớp (không nhận mã tự gõ)
     const addRequirement = () => {
-      const reqId = newRequirement.value.trim()
-      if (reqId && !formData.value.source_requirement_ids.includes(reqId)) {
-        formData.value.source_requirement_ids.push(reqId)
-        newRequirement.value = ''
-      }
+      const first = availableRequirements.value[0]
+      if (first) selectRequirement(first)
+      else if (newRequirement.value.trim()) toast.warning('Không có use case nào khớp tên này')
     }
 
     const removeRequirement = (reqId) => {
@@ -1923,6 +1932,7 @@ export default {
 
     onMounted(() => {
       initializeForm()
+      loadSuggestions()
       if (formData.value.automation.is_automated && !formData.value.automation.script_path) {
         autoGenerateScriptPath()
       }
@@ -1955,6 +1965,7 @@ export default {
       // Data
       availableTables,
       availableRequirements,
+      requirementTitle,
       availableTags,
 
       // Methods
@@ -2027,7 +2038,7 @@ export default {
 }
 
 .modal-content.xlarge {
-  background: white;
+  background: var(--surface);
   border-radius: var(--radius-field);
   width: 100%;
   max-width: 1000px;
@@ -2104,7 +2115,7 @@ export default {
 
 .step.active {
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
 }
 
 .step.completed {
@@ -2125,9 +2136,9 @@ export default {
 }
 
 .step.active .step-number {
-  background: white;
+  background: var(--surface);
   color: var(--ink);
-  border-color: white;
+  border-color: var(--surface);
 }
 
 .step.completed .step-number {
@@ -2223,7 +2234,7 @@ export default {
   border-radius: var(--radius-sm);
   font-size: 0.875rem;
   transition: all 0.2s;
-  background: white;
+  background: var(--surface);
 }
 
 .form-input:focus,
@@ -2298,7 +2309,7 @@ export default {
   align-items: center;
   gap: 0.5rem;
   padding: 0.5rem 1rem;
-  background: white;
+  background: var(--surface);
   border: 1px dashed var(--border-strong);
   border-radius: 999px;
   color: var(--muted);
@@ -2391,7 +2402,7 @@ export default {
 }
 
 .tab-btn.active {
-  background: white;
+  background: var(--surface);
   color: var(--ink);
   font-weight: 500;
   border-bottom: 2px solid var(--ink);
@@ -2403,7 +2414,7 @@ export default {
 
 .key-value-form {
   padding: 1rem;
-  background: white;
+  background: var(--surface);
 }
 
 .key-value-row {
@@ -2461,7 +2472,7 @@ export default {
   align-items: center;
   gap: 0.5rem;
   padding: 0.75rem 1rem;
-  background: white;
+  background: var(--surface);
   border: 2px dashed var(--border-strong);
   border-radius: 999px;
   color: var(--muted);
@@ -2616,7 +2627,7 @@ export default {
 
 .checkbox-item input[type='checkbox']:checked + .checkmark::after {
   content: '✓';
-  color: white;
+  color: var(--ink-text);
   font-size: 0.75rem;
   font-weight: bold;
 }
@@ -2685,7 +2696,7 @@ export default {
   align-items: center;
   gap: 0.5rem;
   padding: 0.75rem 1rem;
-  background: white;
+  background: var(--surface);
   border: 2px dashed var(--border-strong);
   border-radius: 999px;
   color: var(--muted);
@@ -2768,7 +2779,7 @@ export default {
   top: 100%;
   left: 0;
   right: 0;
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
@@ -2843,7 +2854,7 @@ export default {
   align-items: center;
   gap: 0.5rem;
   padding: 0.75rem 1.5rem;
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--border-strong);
   border-radius: 999px;
   color: var(--text);
@@ -2889,7 +2900,7 @@ export default {
 .btn-primary {
   background: var(--ink);
   border-color: var(--ink);
-  color: white;
+  color: var(--ink-text);
 }
 
 .btn-primary:hover:not(:disabled) {
@@ -2904,7 +2915,7 @@ export default {
 }
 
 .btn-secondary {
-  background: white;
+  background: var(--surface);
   border-color: var(--border-strong);
   color: var(--text);
 }

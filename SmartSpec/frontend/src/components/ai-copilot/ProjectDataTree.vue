@@ -86,6 +86,7 @@
 </template>
 
 <script setup>
+import { appAlert } from '@/utils/dialog'
 import { ref, computed, onMounted, watch } from 'vue'
 import TreeNode from './TreeNode.vue'
 import { 
@@ -301,7 +302,7 @@ const handleItemDeleted = async (item, type) => {
       // Backend xoá use case theo _id (Usecase.findOne({ _id, version_id }))
       const usecaseId = item._id || item.id
       if (!usecaseId) {
-        alert('Không tìm thấy mã use case')
+        appAlert('Không tìm thấy mã use case')
         return
       }
       console.log('Deleting usecase:', { versionId: props.versionId, usecaseId })
@@ -315,7 +316,7 @@ const handleItemDeleted = async (item, type) => {
   } catch (error) {
     console.error('Error deleting item:', error)
     const errorMsg = error.response?.data?.message || error.response?.data?.error || error.message
-    alert('Xoá mục thất bại:' + errorMsg)
+    appAlert('Xoá mục thất bại:' + errorMsg)
   }
 }
 
@@ -511,7 +512,7 @@ onMounted(async () => {
   background: var(--ink);
   border: none;
   border-radius: 999px;
-  color: white;
+  color: var(--ink-text);
   cursor: pointer;
   font-size: 13px;
   display: flex;

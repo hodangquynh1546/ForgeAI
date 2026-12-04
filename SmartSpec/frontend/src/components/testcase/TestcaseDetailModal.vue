@@ -31,7 +31,7 @@
                 {{ $priority(testcase.priority) }}
               </span>
               <span class="badge status" :class="testcase.status">
-                {{ testcase.status }}
+                {{ STATUS_LABELS[testcase.status] || testcase.status }}
               </span>
             </div>
           </div>
@@ -207,7 +207,7 @@
                   <p class="business-result">{{ testcase.expected_results.business_level }}</p>
                 </div>
 
-                <div v-if="!testcase.expected_results" class="empty-state">
+                <div v-if="!hasExpected" class="empty-state">
                   <span class="material-symbols-outlined">check_circle</span>
                   <p>Chưa có kết quả mong đợi</p>
                 </div>
@@ -314,7 +314,6 @@
                     :key="reqId"
                     class="requirement-item"
                   >
-                    <span class="req-id">#{{ reqId }}</span>
                     <span class="req-name">{{ getRequirementName(reqId) }}</span>
                   </div>
                 </div>
@@ -518,15 +517,22 @@ export default {
   },
   emits: ['close', 'execute', 'edit'],
   setup(props, { emit }) {
+    const STATUS_LABELS = { passed: 'Đạt', failed: 'Thất bại', blocked: 'Bị chặn', not_executed: 'Chưa chạy', in_progress: 'Đang thực hiện', skipped: 'Bỏ qua' }
     const activeTab = ref('steps')
 
     const tabs = [
       { id: 'steps', label: 'Các bước kiểm thử', icon: 'list' },
       { id: 'data', label: 'Dữ liệu kiểm thử', icon: 'data_table' },
       { id: 'database', label: 'Cơ sở dữ liệu', icon: 'database' },
-      { id: 'execution', label: 'Execution', icon: 'history' },
-      { id: 'environment', label: 'Environment', icon: 'settings' },
+      { id: 'execution', label: 'Lịch sử chạy', icon: 'history' },
+      { id: 'environment', label: 'Môi trường', icon: 'settings' },
     ]
+
+    const hasExpected = computed(() => {
+      const e = props.testcase.expected_results
+      if (!e) return false
+      return !!(e.ui_level?.length || e.database_level?.length || e.business_level || e.api_level?.status_code || e.api_level?.response_schema)
+    })
 
     const hasConditions = computed(() => {
       return (
@@ -629,6 +635,8 @@ export default {
     })
 
     return {
+      STATUS_LABELS,
+      hasExpected,
       activeTab,
       tabs,
       hasConditions,
@@ -663,7 +671,7 @@ export default {
 }
 
 .modal-content.xlarge {
-  background: white;
+  background: var(--surface);
   border-radius: var(--radius-field);
   width: 100%;
   max-width: 1000px;
@@ -714,7 +722,7 @@ export default {
 .btn-primary {
   background: var(--ink);
   border-color: var(--ink);
-  color: white;
+  color: var(--ink-text);
 }
 
 .btn-primary:hover {
@@ -723,7 +731,7 @@ export default {
 }
 
 .btn-secondary {
-  background: white;
+  background: var(--surface);
   border-color: var(--border-strong);
   color: var(--text);
 }
@@ -883,7 +891,7 @@ export default {
   width: 2.5rem;
   height: 2.5rem;
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
   border-radius: 50%;
   display: flex;
   align-items: center;
@@ -916,7 +924,7 @@ export default {
 
 /* Data Section Styling */
 .step-data-section {
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   padding: 1rem;
@@ -1015,7 +1023,7 @@ export default {
   background: var(--ink);
   border-radius: var(--radius-sm);
   border-left: 4px solid var(--ink);
-  color: white;
+  color: var(--ink-text);
 }
 
 .expected-result p {
@@ -1221,7 +1229,7 @@ export default {
 
 .log-entry {
   padding: 0.75rem;
-  background: white;
+  background: var(--surface);
   border-radius: var(--radius-sm);
   font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
   font-size: 0.75rem;
@@ -1251,7 +1259,7 @@ export default {
 
 .exception-type {
   padding: 0.25rem 0.75rem;
-  background: #fef3c7;
+  background: var(--warning-soft);
   color: var(--danger);
   border-radius: var(--radius-sm);
   font-size: 0.75rem;
@@ -1261,7 +1269,7 @@ export default {
 
 .exception-status {
   padding: 0.25rem 0.75rem;
-  background: #fecaca;
+  background: var(--danger-soft);
   color: var(--danger);
   border-radius: var(--radius-sm);
   font-size: 0.75rem;
@@ -1414,7 +1422,7 @@ export default {
   border-radius: var(--radius);
   font-size: 0.75rem;
   font-weight: 600;
-  text-transform: capitalize;
+  text-transform: none; /* nhãn tiếng Việt đã đúng chính tả */
 }
 
 .badge.type.unit {
@@ -1433,7 +1441,7 @@ export default {
 }
 
 .badge.type.ui {
-  background: #fef3c7;
+  background: var(--warning-soft);
   color: var(--danger);
 }
 
@@ -1443,12 +1451,12 @@ export default {
 }
 
 .badge.priority.high {
-  background: #fed7aa;
+  background: var(--warning-soft);
   color: var(--danger);
 }
 
 .badge.priority.medium {
-  background: #fef3c7;
+  background: var(--warning-soft);
   color: var(--danger);
 }
 
@@ -1468,7 +1476,7 @@ export default {
 }
 
 .badge.status.blocked {
-  background: #fef3c7;
+  background: var(--warning-soft);
   color: var(--danger);
 }
 

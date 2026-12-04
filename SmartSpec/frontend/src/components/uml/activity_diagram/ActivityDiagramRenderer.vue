@@ -791,6 +791,7 @@
 </template>
 
 <script>
+import { appAlert, appConfirm } from '@/utils/dialog'
 import {
   updateNode,
   deleteNode,
@@ -2238,7 +2239,7 @@ export default {
 
         const allElements = [...this.positionedNodes]
         if (allElements.length === 0) {
-          alert('Không có nội dung để xuất!')
+          appAlert('Không có nội dung để xuất!')
           return
         }
 
@@ -2305,7 +2306,7 @@ export default {
         })
       } catch (err) {
         console.error('Error exporting PNG:', err)
-        alert('Lỗi khi xuất PNG:' + err.message)
+        appAlert('Lỗi khi xuất PNG:' + err.message)
       } finally {
         this.isExporting = false
       }
@@ -2314,7 +2315,7 @@ export default {
     exportAsSVG() {
       const allElements = [...this.positionedNodes]
       if (allElements.length === 0) {
-        alert('Không có nội dung để xuất!')
+        appAlert('Không có nội dung để xuất!')
         return
       }
 
@@ -2639,7 +2640,7 @@ export default {
     async saveForm() {
       const diagramId = this.diagramId || this.diagramData?.id || this.diagramData?._id
       if (!diagramId) {
-        alert('Không tìm thấy mã sơ đồ')
+        appAlert('Không tìm thấy mã sơ đồ')
         return
       }
 
@@ -2651,7 +2652,7 @@ export default {
 
         if (this.formModal.type === 'node') {
           if (!this.formModal.data.label || !this.formModal.data.type) {
-            alert('Cần nhập nhãn và loại')
+            appAlert('Cần nhập nhãn và loại')
             this.isCrudLoading = false
             this.hideSavingIndicator()
             return
@@ -2663,14 +2664,14 @@ export default {
               lane_id: this.formModal.data.lane_id || null,
             })
           } else {
-            alert('Chưa hỗ trợ tạo nút mới qua API')
+            appAlert('Chưa hỗ trợ tạo nút mới qua API')
             this.isCrudLoading = false
             this.hideSavingIndicator()
             return
           }
         } else if (this.formModal.type === 'edge') {
           if (!this.formModal.data.from || !this.formModal.data.to) {
-            alert('Cần có nút nguồn và nút đích')
+            appAlert('Cần có nút nguồn và nút đích')
             this.isCrudLoading = false
             this.hideSavingIndicator()
             return
@@ -2694,7 +2695,7 @@ export default {
           }
         } else if (this.formModal.type === 'lane') {
           if (!this.formModal.data.name) {
-            alert('Cần nhập tên làn')
+            appAlert('Cần nhập tên làn')
             this.isCrudLoading = false
             this.hideSavingIndicator()
             return
@@ -2704,7 +2705,7 @@ export default {
               name: this.formModal.data.name,
             })
           } else {
-            alert('Chưa hỗ trợ tạo làn mới qua API')
+            appAlert('Chưa hỗ trợ tạo làn mới qua API')
             this.isCrudLoading = false
             this.hideSavingIndicator()
             return
@@ -2729,19 +2730,19 @@ export default {
         this.isCrudLoading = false
       } catch (error) {
         console.error('Error saving:', error)
-        alert('Lưu thất bại:' + (error.response?.data?.message || error.message))
+        appAlert('Lưu thất bại:' + (error.response?.data?.message || error.message))
         this.hideSavingIndicator()
         this.isCrudLoading = false
       }
     },
     async confirmDelete(type, element) {
-      if (!confirm(`Bạn có chắc muốn xoá ${type} này?`)) {
+      if (!await appConfirm(`Bạn có chắc muốn xoá ${type} này?`)) {
         return
       }
 
       const diagramId = this.diagramId || this.diagramData?.id || this.diagramData?._id
       if (!diagramId) {
-        alert('Không tìm thấy mã sơ đồ')
+        appAlert('Không tìm thấy mã sơ đồ')
         return
       }
 
@@ -2777,7 +2778,7 @@ export default {
         this.deletingElementId = null
       } catch (error) {
         console.error('Error deleting:', error)
-        alert('Xoá thất bại:' + (error.response?.data?.message || error.message))
+        appAlert('Xoá thất bại:' + (error.response?.data?.message || error.message))
         this.hideSavingIndicator()
         this.isCrudLoading = false
         this.deletingElementId = null

@@ -105,10 +105,12 @@
       </button>
     </div>
 
-    <!-- <div class="control-group">
-      <button class="btn-icon" @click="$emit('fit-to-screen')" title="Vừa màn hình">
+    <div class="control-group">
+      <button class="btn-icon" @click="$emit('fit-to-screen')" title="Vừa màn hình: thấy toàn bộ các bảng">
         <span class="material-symbols-outlined">fit_screen</span>
       </button>
+    </div>
+    <!-- <div class="control-group">
       
       <button
         class="btn-icon"
@@ -169,8 +171,10 @@
       <input
         :value="searchQuery"
         @input="$emit('search-change', $event.target.value)"
+        @keydown.enter.prevent="$emit('search-enter')"
         type="text"
-        placeholder="Tìm bảng..."
+        placeholder="Tìm bảng, Enter để tới…"
+        title="Gõ tên bảng rồi Enter: sơ đồ cuộn tới bảng đầu tiên khớp"
         class="search-input"
       />
       <span class="material-symbols-outlined search-icon">search</span>
@@ -205,6 +209,7 @@ export default {
     },
   },
   emits: [
+    'search-enter',
     'toggle-sort',
     'sort',
     'auto-layout',
@@ -253,7 +258,7 @@ export default {
   align-items: center;
   flex-wrap: wrap;
   z-index: 1000;
-  background: rgba(255, 255, 255, 0.95);
+  background: color-mix(in srgb, var(--surface) 95%, transparent);
   backdrop-filter: blur(8px);
   border: 1px solid var(--border);
   border-radius: var(--radius-field);
@@ -287,12 +292,12 @@ export default {
 
 .btn-icon:hover {
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
 }
 
 .btn-icon.active {
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
   box-shadow: 0 2px 8px rgba(10, 10, 10, 0.2);
 }
 
@@ -352,7 +357,7 @@ export default {
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
   font-size: 14px;
-  background: white;
+  background: var(--surface);
   transition: all 0.2s ease;
 }
 
@@ -376,7 +381,7 @@ export default {
   position: absolute;
   top: 100%;
   left: 0;
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
@@ -431,55 +436,6 @@ export default {
   }
 }
 
-/* Dark mode support cho sorting */
-@media (prefers-color-scheme: dark) {
-  .sort-dropdown {
-    background: var(--ink);
-    border-color: var(--ink);
-  }
+/* Nền tối: theo token của theme (data-theme), không theo cài đặt hệ điều hành */
 
-  .sort-option {
-    color: var(--muted);
-    border-bottom-color: var(--ink);
-  }
-
-  .sort-option:hover {
-    background: var(--ink);
-  }
-
-  .sort-option .material-symbols-outlined {
-    color: var(--muted);
-  }
-
-  .current-sort {
-    color: var(--muted);
-  }
-}
-
-/* Dark mode support */
-@media (prefers-color-scheme: dark) {
-  .diagram-controls {
-    background: rgba(31, 41, 55, 0.95);
-    border-color: var(--ink);
-  }
-
-  .control-group {
-    background: var(--ink);
-    border-color: var(--ink);
-  }
-
-  .btn-icon {
-    color: var(--muted);
-  }
-
-  .search-input {
-    background: var(--ink);
-    border-color: var(--ink);
-    color: var(--muted);
-  }
-
-  .search-input:focus {
-    border-color: var(--ink);
-  }
-}
 </style>

@@ -1,4 +1,5 @@
 <script setup>
+import { appConfirm } from '@/utils/dialog'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { downloadWh, wh, whToken } from '../client'
 import { errorMessage } from '../errors'
@@ -179,7 +180,7 @@ const saveEdit = (m) => act(async () => {
   await wh(`/api/chat/messages/${m.id}`, { method: 'PUT', body: { body: editDraft.value } })
   editingId.value = null
 })
-const removeMessage = (m) => window.confirm('Xóa tin nhắn này?') && act(() => wh(`/api/chat/messages/${m.id}`, { method: 'DELETE' }))
+const removeMessage = async (m) => await appConfirm('Xóa tin nhắn này?') && act(() => wh(`/api/chat/messages/${m.id}`, { method: 'DELETE' }))
 
 // Ảnh đính kèm: tải bằng token rồi hiện từ blob (thẻ <img> không gửi được header).
 const imageSrc = ref({})

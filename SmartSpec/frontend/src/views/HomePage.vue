@@ -22,7 +22,7 @@
         @modal-closing="handlePreviewModalClosing"
       />
 
-      <div class="main-content">
+      <div ref="mainEl" class="main-content">
         <header class="page-header">
           <h1>Dự án</h1>
 
@@ -216,6 +216,9 @@
           <div v-if="currentView === 'my-projects'" class="projects-view">
             <div class="section-header">
               <h2>Dự án của tôi</h2>
+              <span v-if="quota && quota.limit !== null" class="quota-pill" :class="{ full: quotaFull }" :title="'Tính cả dự án tự tạo và dự án được mời vào'">
+                Đang dùng {{ quota.used }}/{{ quota.limit }} dự án
+              </span>
             </div>
             <div v-if="filteredProjects.length > 0" class="projects-grid">
               <ProjectCard
@@ -373,6 +376,7 @@ const toInvitation = (inv) => ({
 import ProjectSharingModal from '@/components/ProjectSharingModal.vue'
 import NewProjectModal from '@/components/NewProjectForm.vue'
 import ProjectCard from '@/components/ProjectCard.vue'
+import axiosClient from '@/utils/axiosClient'
 import AppModal from '@/components/AppModal.vue'
 import InvitationsModal from '@/components/InvitationsModal.vue'
 import PreviewModal from '@/components/PreviewModal.vue'
@@ -397,6 +401,8 @@ import {
 import { logout as authLogout } from '@/utils/authGuard'
 import { socket } from '@/utils/socket'
 import eventBus from '@/utils/eventBus'
+import { ref } from 'vue'
+import { useStickyChain } from '@/utils/stickyStack'
 
 export default {
   name: 'Homepage',
@@ -412,8 +418,15 @@ export default {
     InvitationsModal,
     PreviewModal,
   },
+  setup() {
+    // tiêu đề trang + ô tìm kiếm/lọc đứng yên khi cuộn danh sách dự án
+    const mainEl = ref(null)
+    useStickyChain(mainEl, ':scope > .page-header, :scope > .content-area > .filter-section', { subtree: true })
+    return { mainEl }
+  },
   data() {
     return {
+      quota: null, // { limit, used }: giới hạn số dự án do quản trị viên đặt
       isNewProjectModalVisible: false,
       showPersonalInfo: false,
       isShareModalVisible: false,
@@ -483,8 +496,17 @@ export default {
       }
     }
     socket.on('notification', this.onSocketNotification)
+    // Claude (MCP) vừa tạo dự án → danh sách tự cập nhật
+    this.onProjectsChanged = (e) => {
+      this.fetchInitialData()
+      this.toast.info(e?.by === 'admin' ? 'Quản trị viên vừa cập nhật dự án bạn tham gia' : 'Claude vừa tạo dự án mới', { timeout: 2500 })
+    }
+    socket.on('projects_changed', this.onProjectsChanged)
   },
   computed: {
+    quotaFull() {
+      return !!this.quota && this.quota.limit !== null && this.quota.used >= this.quota.limit
+    },
     currentProjects() {
       switch (this.currentView) {
         case 'recent-projects':
@@ -539,10 +561,20 @@ export default {
     document.removeEventListener('click', this.handleClickOutside)
     if (socket) {
       socket.off('notification', this.onSocketNotification)
+    socket.off('projects_changed', this.onProjectsChanged)
       console.log('🧹 Socket listener removed on unmount')
     }
   },
   watch: {
+    // Bảng lệnh nhanh (Ctrl/⌘+K → "Tạo dự án mới") mở trang này với ?new=1
+    '$route.query.new': {
+      immediate: true,
+      handler(v) {
+        if (v !== '1') return
+        this.$router.replace({ query: { ...this.$route.query, new: undefined } })
+        this.openNewProjectModal()
+      },
+    },
     filteredProjects: {
       handler(newVal) {
         console.log('🔄 filteredProjects updated:', newVal.length, 'projects')
@@ -623,13 +655,7 @@ export default {
         `Chuyển ${this.selectedProjects.length} dự án vào thùng rác? Có thể khôi phục lại từ mục Thùng rác.`,
         async () => {
           try {
-            const promises = this.selectedProjects.map((projectId) => deleteProject(projectId))
-            await Promise.all(promises)
-            this.toast.success(
-              `Đã chuyển ${this.selectedProjects.length} dự án vào thùng rác!`
-            )
-            this.clearSelection()
-            this.fetchInitialData()
+            await this.bulkDelete('Đã chuyển {n} dự án vào thùng rác')
           } catch (err) {
             console.error('Bulk move to trash error', err)
             this.toast.error('Chuyển một số dự án vào thùng rác thất bại!')
@@ -667,13 +693,7 @@ export default {
         `Xoá vĩnh viễn ${this.selectedProjects.length} dự án cùng mọi use case, test case, sơ đồ và CSDL của chúng? Không thể hoàn tác.`,
         async () => {
           try {
-            const promises = this.selectedProjects.map((projectId) => deleteProject(projectId))
-            await Promise.all(promises)
-            this.toast.success(
-              `Đã xoá vĩnh viễn ${this.selectedProjects.length} dự án!`
-            )
-            this.clearSelection()
-            this.fetchInitialData()
+            await this.bulkDelete('Đã xoá vĩnh viễn {n} dự án')
           } catch (err) {
             console.error('Bulk permanent delete error', err)
             this.toast.error('Xoá vĩnh viễn một số dự án thất bại!')
@@ -829,6 +849,7 @@ export default {
     },
 
     async fetchInitialData() {
+      this.loadQuota()
       try {
         const [userRes, myRes, sharedRes, recentRes, trashedRes, invRes] = await Promise.all([
           getCurrentUser(),
@@ -913,7 +934,10 @@ export default {
           message: err.message,
         })
 
-        if (err.response?.status === 400) {
+        if (err.response?.data?.data?.status === 'PROJECT_LIMIT') {
+          // Đủ số dự án được phép: giữ lời mời để nhận lại sau khi rời bớt dự án
+          this.toast.error(err.response.data.message, { timeout: 9000 })
+        } else if (err.response?.status === 400) {
           const errorMsg = err.response?.data?.message || 'Yêu cầu không hợp lệ'
           this.toast.error(`Chấp nhận thất bại: ${errorMsg}`)
         } else if (err.response?.status === 404) {
@@ -1002,7 +1026,21 @@ export default {
       this.isAppModalVisible = true
     },
 
-    openNewProjectModal() {
+    async loadQuota() {
+      try {
+        const { data } = await axiosClient.get('/api/users/me/project-quota')
+        this.quota = data.data
+      } catch {
+        this.quota = null
+      }
+    },
+
+    async openNewProjectModal() {
+      await this.loadQuota()
+      if (this.quotaFull) {
+        this.toast.error(`Bạn đã dùng đủ ${this.quota.limit} dự án được phép (tính cả dự án được mời vào). Rời hoặc xoá bớt một dự án, hoặc nhờ quản trị viên nâng giới hạn.`, { timeout: 8000 })
+        return
+      }
       this.isNewProjectModalVisible = true
     },
 
@@ -1058,6 +1096,23 @@ export default {
       if (id) this.$router.push({ name: 'Editor', params: { id } })
     },
 
+    /** Lý do server từ chối xoá (vd: Claude hoặc lượt AI đang làm trong dự án), hoặc câu mặc định. */
+    deleteError(err, fallback) {
+      return err?.response?.data?.message && err.response.status === 409 ? err.response.data.message : `${fallback}!`
+    },
+
+    /** Xoá nhiều dự án: dự án nào bị chặn (đang có AI làm) thì báo riêng, các dự án khác vẫn xoá. */
+    async bulkDelete(doneMsg) {
+      const ids = [...this.selectedProjects]
+      const results = await Promise.allSettled(ids.map((id) => deleteProject(id)))
+      const done = results.filter((r) => r.status === 'fulfilled').length
+      const failed = results.filter((r) => r.status === 'rejected')
+      if (done) this.toast.success(doneMsg.replace('{n}', done))
+      if (failed.length) this.toast.error(`${failed.length} dự án chưa xoá được: ${this.deleteError(failed[0].reason, 'lỗi không rõ')}`, { timeout: 9000 })
+      this.clearSelection()
+      this.fetchInitialData()
+    },
+
     confirmMoveToTrash(projectId) {
       this.showConfirmation(
         'Chuyển vào thùng rác',
@@ -1073,7 +1128,7 @@ export default {
         this.fetchInitialData()
       } catch (err) {
         console.error('Move to trash error', err)
-        this.toast.error(`Chuyển dự án vào thùng rác thất bại!`)
+        this.toast.error(this.deleteError(err, 'Chuyển dự án vào thùng rác thất bại'), { timeout: 8000 })
       }
     },
 
@@ -1103,7 +1158,7 @@ export default {
         this.fetchInitialData()
       } catch (err) {
         console.error('Permanent delete error', err)
-        this.toast.error(`Xoá vĩnh viễn dự án thất bại!`)
+        this.toast.error(this.deleteError(err, 'Xoá vĩnh viễn dự án thất bại'), { timeout: 8000 })
       }
     },
 
@@ -1326,7 +1381,7 @@ export default {
 }
 
 .btn-bulk-delete:hover {
-  background: #fecaca;
+  background: var(--danger-soft);
 }
 
 .btn-bulk-restore {
@@ -1375,7 +1430,7 @@ export default {
   top: -5px;
   right: -8px;
   background-color: var(--danger);
-  color: white;
+  color: var(--ink-text);
   border-radius: 50%;
   width: 20px;
   height: 20px;
@@ -1411,10 +1466,10 @@ export default {
 /* Filter Section */
 .filter-section {
   background: var(--surface);
-  padding: 24px;
+  padding: 12px 16px;
   border-radius: var(--radius);
-  margin-bottom: 32px;
-  box-shadow: 0 4px 20px rgba(10, 10, 10, 0.12), 0 0 0 1px rgba(0, 0, 0, 0.05);
+  margin-bottom: 20px;
+  box-shadow: 0 0 0 1px var(--border);
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -1489,7 +1544,7 @@ export default {
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
   font-size: 0.875rem;
-  background: white;
+  background: var(--surface);
   cursor: pointer;
   transition: border-color 0.3s ease;
   box-sizing: border-box;
@@ -1513,7 +1568,7 @@ export default {
   padding: 10px;
   border: 1px solid var(--border-strong);
   border-radius: 999px;
-  background: white;
+  background: var(--surface);
   color: var(--muted);
   cursor: pointer;
   transition: all 0.2s ease;
@@ -1535,7 +1590,7 @@ export default {
   position: absolute;
   top: calc(100% + 8px);
   right: 0;
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
@@ -1551,7 +1606,7 @@ export default {
   width: 100%;
   padding: 10px 16px;
   border: none;
-  background: white;
+  background: var(--surface);
   color: var(--text);
   font-size: 0.875rem;
   text-align: left;
@@ -1586,7 +1641,7 @@ export default {
   padding: 10px 16px;
   border: 1px solid var(--border-strong);
   border-radius: 999px;
-  background: white;
+  background: var(--surface);
   color: var(--text);
   font-size: 0.875rem;
   cursor: pointer;
@@ -1601,7 +1656,7 @@ export default {
 
 .btn-multi-select.active {
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
   border-color: var(--ink);
 }
 
@@ -1611,9 +1666,8 @@ export default {
   gap: 12px;
 }
 
+/* số dự án nằm ngay trong thanh lọc, bên phải (trước đây đẩy lệch 100px xuống cạnh tiêu đề, vỡ khi đổi cỡ thanh lọc) */
 .stat-text {
-  position: relative;
-  top: 100px;
   font-size: 0.875rem;
   color: var(--muted);
   font-weight: 500;
@@ -1671,7 +1725,7 @@ export default {
 .projects-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-  gap: 28px;
+  gap: 20px;
   max-width: 100%;
   box-sizing: border-box;
   animation: fadeIn 0.6s ease-out;
@@ -1690,7 +1744,7 @@ export default {
 .empty-state {
   text-align: center;
   padding: 60px 20px;
-  background: white;
+  background: var(--surface);
   border-radius: var(--radius-field);
   margin-top: 20px;
   max-width: 100%;
@@ -1732,7 +1786,7 @@ export default {
   gap: 8px;
   padding: 12px 20px;
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
   border: none;
   border-radius: 999px;
   font-weight: 600;
@@ -1803,10 +1857,7 @@ export default {
   }
 
   .stat-text {
-    position: relative;
-    top: 230px;
     font-size: 12px;
-    left: 70%;
   }
 
   .search-input-container {
@@ -1941,4 +1992,6 @@ export default {
     align-items: flex-start;
   }
 }
+.quota-pill { margin-left: 10px; padding: 2px 10px; border-radius: 999px; font-size: 12px; background: var(--sunken); color: var(--muted); border: 1px solid var(--border); }
+.quota-pill.full { color: var(--danger); border-color: var(--danger); }
 </style>

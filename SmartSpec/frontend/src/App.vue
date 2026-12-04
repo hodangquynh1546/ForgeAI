@@ -5,6 +5,8 @@ import { RouterView, useRoute } from 'vue-router'
 import { watch } from 'vue'
 import WorkhubLinkModal from '@/components/workhub/WorkhubLinkModal.vue'
 import EmailVerifyBanner from '@/components/auth/EmailVerifyBanner.vue'
+import GlobalDialog from '@/components/ui/GlobalDialog.vue'
+import CommandPalette from '@/components/ui/CommandPalette.vue'
 import { promptLinkIfNeeded, workhub } from '@/composables/useWorkhub'
 import { initSocketConnection } from '@/utils/socket'
 const route = useRoute()
@@ -13,6 +15,7 @@ const AUTH_PATH = /^\/(login|register|forgot-password|reset-password|change-pass
 watch(
   () => route.fullPath,
   () => {
+    if (localStorage.getItem('accessToken')) initSocketConnection() // vừa đăng nhập: realtime nhận đúng tài khoản
     const wanted = () => !!localStorage.getItem('accessToken') && !AUTH_PATH.test(route.path)
     if (wanted()) promptLinkIfNeeded(wanted)
     else workhub.modalOpen = false
@@ -32,6 +35,8 @@ onMounted(() => {
   <EmailVerifyBanner />
   <RouterView />
   <WorkhubLinkModal />
+  <GlobalDialog />
+  <CommandPalette v-if="!/^\/(login|register|forgot-password|reset-password|change-password|verify|oauth)/.test(route.path)" />
 </template>
 
  

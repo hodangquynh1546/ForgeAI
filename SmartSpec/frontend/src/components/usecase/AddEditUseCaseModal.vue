@@ -1815,7 +1815,7 @@ export default {
 .modal-content {
   position: relative;
   min-height: 650px;
-  background: white;
+  background: var(--surface);
   border-radius: var(--radius-field);
   max-width: 1000px;
   width: 100%;
@@ -1948,7 +1948,7 @@ export default {
 .step.active .step-number {
   background: var(--ink);
   border-color: var(--ink);
-  color: white;
+  color: var(--ink-text);
 }
 
 .step.completed .step-number {
@@ -2126,7 +2126,7 @@ textarea {
   padding: 8px 12px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
-  background: white;
+  background: var(--surface);
   cursor: pointer;
   transition: all 0.2s;
   font-size: 0.875rem;
@@ -2212,7 +2212,7 @@ textarea {
   height: 24px;
   background: var(--ink);
   border: 1px solid var(--ink);
-  color: white;
+  color: var(--ink-text);
   font-size: 0.75rem;
   font-weight: 600;
   flex-shrink: 0;
@@ -2288,7 +2288,7 @@ textarea {
   padding: 6px 8px;
   border: 1px solid var(--border-strong);
   border-radius: 999px;
-  background: white;
+  background: var(--surface);
   cursor: pointer;
   transition: all 0.2s;
   font-size: 0.75rem;
@@ -2313,7 +2313,7 @@ textarea {
 }
 
 .remove-item-btn:disabled:hover {
-  background: white;
+  background: var(--surface);
   border-color: var(--border-strong);
   color: var(--muted);
 }
@@ -2421,7 +2421,7 @@ textarea {
 
 .primary-btn {
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
 }
 
 .primary-btn:hover:not(:disabled) {
@@ -2434,7 +2434,7 @@ textarea {
 }
 
 .secondary-btn {
-  background: white;
+  background: var(--surface);
   color: var(--text);
   border: 1px solid var(--border-strong);
 }
@@ -2467,7 +2467,7 @@ textarea {
   font-size: 0.875rem;
   transition: all 0.2s;
   font-family: inherit;
-  background: white;
+  background: var(--surface);
   flex: 1;
 }
 

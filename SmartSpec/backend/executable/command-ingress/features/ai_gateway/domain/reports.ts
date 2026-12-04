@@ -17,6 +17,8 @@ const FIELD: Record<GroupBy, unknown> = {
   day: { $dateToString: { format: "%Y-%m-%d", date: "$created_at", timezone: "+07:00" } },
 };
 
+const DELETED_LABEL: Partial<Record<GroupBy, string>> = { user: "(tài khoản đã xoá)", project: "(dự án đã xoá)", group: "(nhóm đã xoá)", task: "(task đã xoá)" };
+
 export interface UsageRow { key: string | null; label: string; calls: number; failed: number; inputTokens: number; outputTokens: number; costUsd: number }
 
 export async function usageReport(opts: { from?: Date; to?: Date; groupBy: GroupBy; userId?: string; projectId?: string; limit?: number }): Promise<UsageRow[]> {
@@ -39,7 +41,8 @@ export async function usageReport(opts: { from?: Date; to?: Date; groupBy: Group
   const labels = await labelsFor(opts.groupBy, rows.map((r) => r._id).filter(Boolean));
   return rows.map((r) => ({
     key: r._id == null ? null : String(r._id),
-    label: r._id == null ? "(không rõ)" : labels.get(String(r._id)) ?? String(r._id),
+    // không hiện mã: bản ghi đã bị xoá (tài khoản, dự án, nhóm…) thì ghi rõ là đã xoá
+    label: r._id == null ? "(không rõ)" : labels.get(String(r._id)) ?? (/^[a-f0-9]{24}$/i.test(String(r._id)) ? DELETED_LABEL[opts.groupBy] ?? "(đã xoá)" : String(r._id)),
     calls: r.calls, failed: r.failed, inputTokens: r.inputTokens, outputTokens: r.outputTokens,
     costUsd: Math.round(r.costUsd * 1e6) / 1e6,
   }));

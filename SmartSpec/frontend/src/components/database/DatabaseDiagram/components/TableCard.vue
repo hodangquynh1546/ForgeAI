@@ -1,6 +1,7 @@
 <template>
   <div
     class="table-card"
+    :data-table="table.name"
     :class="tableClasses"
     :style="tableStyles"
     @mouseenter="$emit('mouseenter', $event)"
@@ -32,6 +33,7 @@
       <div
         v-for="column in table.columns || []"
         :key="column.name"
+        :data-col="column.name"
         class="table-column"
         :class="{
           primary: column.is_primary_key,
@@ -125,7 +127,7 @@ export default {
   width: 320px;
   min-height: 200px;
   max-height: 500px;
-  background: white;
+  background: var(--surface);
   border: 2px solid var(--border);
   border-radius: var(--radius);
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08), 0 1px 3px rgba(0, 0, 0, 0.1);
@@ -238,7 +240,7 @@ export default {
   margin: 0;
   font-size: 15px;
   font-weight: 700;
-  color: white;
+  color: var(--ink-text);
   letter-spacing: -0.01em;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
   display: flex;
@@ -276,7 +278,7 @@ export default {
   background: rgba(255, 255, 255, 0.15);
   border: 1px solid rgba(255, 255, 255, 0.2);
   border-radius: var(--radius-sm);
-  color: white;
+  color: var(--ink-text);
   cursor: pointer;
   transition: all 0.2s ease;
   backdrop-filter: blur(10px);
@@ -388,6 +390,7 @@ export default {
 
 .column-badge.fk {
   background: var(--ink);
+  color: var(--ink-text);
 }
 
 .column-badge.nn {
@@ -413,7 +416,7 @@ export default {
   width: 12px;
   height: 12px;
   background: var(--ink);
-  border: 2px solid white;
+  border: 2px solid var(--surface);
   border-radius: 50%;
   opacity: 0;
   transition: opacity 0.2s ease;
@@ -449,47 +452,7 @@ export default {
   opacity: 1;
 }
 
-/* Dark mode support */
-@media (prefers-color-scheme: dark) {
-  .table-card {
-    background: var(--ink);
-    border-color: var(--ink);
-    color: var(--muted);
-  }
-
-  .table-header {
-    background: var(--ink);
-    border-color: var(--ink);
-    color: var(--muted);
-  }
-
-  .table-header h4 {
-    color: var(--muted);
-  }
-
-  .table-description {
-    background: var(--ink);
-    border-color: var(--ink);
-    color: var(--muted);
-  }
-
-  .table-column {
-    border-color: var(--ink);
-    color: var(--muted);
-  }
-
-  .table-column:hover {
-    background: var(--ink);
-  }
-
-  .column-name {
-    color: var(--muted);
-  }
-
-  .column-type {
-    color: var(--muted);
-  }
-}
+/* Nền tối: theo token của theme (data-theme), không theo cài đặt hệ điều hành */
 
 /* Thêm style cho table được highlight */
 .table-card.table-highlighted {

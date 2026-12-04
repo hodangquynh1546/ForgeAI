@@ -10,6 +10,7 @@ import User from "../../../../../internal/model/user";
 import { VersionService } from "../../version/domain/service";
 import { LogService } from "../../log/domain/service";
 import { TableValidationService } from "../../database/domain/TableValidationService";
+import { viDbMessage } from "../../database/domain/messages";
 import { AuthError } from "../../auth/domain/errors";
 import { UsecaseService } from "../../usecase/domain/service";
 
@@ -20,6 +21,12 @@ import { UsecaseService } from "../../usecase/domain/service";
  * Artifacts are keyed by name, so sending the same name again replaces it (safe to retry).
  */
 type Json = Record<string, any>;
+
+/** Tên loại tài liệu trong câu nhật ký (không để lộ tên collection). */
+const TARGET_VI: Record<string, string> = {
+  databases: "thiết kế CSDL", usecase_diagrams: "sơ đồ use case", sequence_diagrams: "sơ đồ tuần tự", activity_diagrams: "sơ đồ hoạt động",
+  testcases: "test case", usecases: "use case",
+};
 
 export class ImportError extends AuthError {
   constructor(message: string, public errors: string[]) {
@@ -64,7 +71,7 @@ export class ImportService {
     await this.logs.createLog({
       project_id: v.project, user_id: userId, action: "generate_output", target_id: String(doc._id), target_type: target, version_number: v.number,
       affects_requirement: true, level: "info", performed_by_ai: true,
-      details: { message: `${user?.name ?? "Người dùng"} đã nhập ${target} "${doc.name}" (do Claude/MCP ghi)` },
+      details: { message: `${user?.name ?? "Người dùng"} đã nhập ${TARGET_VI[target] ?? target} "${doc.name}" (do Claude ghi)` },
     } as any);
   }
 
@@ -130,7 +137,7 @@ export class ImportService {
       try {
         this.tableRules.validateTableStructure(table as any);
       } catch (e: any) {
-        errors.push(`bảng "${table.name || ti}": ${e.message}`);
+        errors.push(`bảng "${table.name || ti}": ${viDbMessage(e.message)}`);
       }
       if (names.has(table.name.toLowerCase())) errors.push(`tên bảng trùng: ${table.name}`);
       names.add(table.name.toLowerCase());

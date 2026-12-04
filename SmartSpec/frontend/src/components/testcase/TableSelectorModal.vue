@@ -428,7 +428,7 @@ export default {
 }
 
 .modal-content.large {
-  background: white;
+  background: var(--surface);
   border-radius: var(--radius-field);
   width: 100%;
   max-width: 1000px;
@@ -526,7 +526,7 @@ export default {
 .filter-btn {
   padding: 0.5rem 1rem;
   border: 1px solid var(--border-strong);
-  background: white;
+  background: var(--surface);
   border-radius: 999px;
   cursor: pointer;
   font-size: 0.875rem;
@@ -543,7 +543,7 @@ export default {
 .filter-btn.active {
   background: var(--ink);
   border-color: var(--ink);
-  color: white;
+  color: var(--ink-text);
 }
 
 .tables-grid {
@@ -588,7 +588,7 @@ export default {
   padding: 1rem;
   cursor: pointer;
   transition: all 0.2s;
-  background: white;
+  background: var(--surface);
 }
 
 .table-card:hover {
@@ -655,7 +655,7 @@ export default {
 
 .table-checkbox input:checked + .checkmark::after {
   content: '✓';
-  color: white;
+  color: var(--ink-text);
   font-size: 0.75rem;
   font-weight: bold;
 }
@@ -873,7 +873,7 @@ export default {
 .btn-primary {
   background: var(--ink);
   border-color: var(--ink);
-  color: white;
+  color: var(--ink-text);
 }
 
 .btn-primary:hover:not(:disabled) {
@@ -888,7 +888,7 @@ export default {
 }
 
 .btn-secondary {
-  background: white;
+  background: var(--surface);
   border-color: var(--border-strong);
   color: var(--text);
 }

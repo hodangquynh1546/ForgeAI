@@ -1,4 +1,5 @@
 <script setup>
+import { appConfirm } from '@/utils/dialog'
 import { computed, ref, watch } from 'vue'
 import axiosClient from '@/utils/axiosClient'
 import { wh } from './client'
@@ -76,8 +77,8 @@ const saveLink = () =>
     })
     picking.value = false
   })
-const decide = (decision) => {
-  if (decision === 'REWORK' && !window.confirm('Làm lại: task nhận yêu cầu mới và quay về "Cần làm". Tiếp tục?')) return
+const decide = async (decision) => {
+  if (decision === 'REWORK' && !await appConfirm('Làm lại: task nhận yêu cầu mới và quay về "Cần làm". Tiếp tục?')) return
   return act(() => wh(`/api/issues/${props.issue.id}/requirement-change/ack`, { method: 'POST', body: { decision } }))
 }
 

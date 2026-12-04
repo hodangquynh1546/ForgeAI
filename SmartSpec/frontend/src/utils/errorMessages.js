@@ -24,104 +24,105 @@ export const API_KEY_ERROR_TYPES = {
  */
 export function translateErrorMessage(errorMessage) {
   if (!errorMessage) {
-    return 'An unexpected error occurred. Please try again.'
+    return 'Đã có lỗi không mong muốn. Vui lòng thử lại.'
   }
 
   const message = String(errorMessage).toLowerCase()
+  if (/[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i.test(message)) return String(errorMessage)
 
   // API Key errors - prioritize handling first
   if (message.includes('all gemini api keys failed') || message.includes('api keys failed')) {
-    return 'LLM service is temporarily unavailable. Please check your API key or try again later.'
+    return 'Dịch vụ AI tạm thời không khả dụng. Vui lòng thử lại sau.'
   }
   if (message.includes('googlegenerativeai error') || message.includes('404 not found')) {
-    return 'LLM service is unavailable. Please try again later or contact support.'
+    return 'Dịch vụ AI không khả dụng. Vui lòng thử lại sau hoặc liên hệ quản trị viên.'
   }
 
   // ✅ LLM Generation errors - check BEFORE generic "invalid" check
   if (message.includes('failed to generate') && (message.includes('gemini') || message.includes('ai') || message.includes('diagram'))) {
-    return 'LLM service failed to generate the requested content. Please try again later.'
+    return 'AI chưa tạo được nội dung yêu cầu. Vui lòng thử lại sau.'
   }
   if (message.includes('invalid') && (message.includes('gemini') || message.includes('ai response') || message.includes('diagram json'))) {
-    return 'LLM service returned invalid data. Please try again later.'
+    return 'AI trả về dữ liệu không hợp lệ. Vui lòng thử lại sau.'
   }
   if (message.includes('empty response') && (message.includes('gemini') || message.includes('ai'))) {
-    return 'LLM service returned an empty response. Please try again later.'
+    return 'AI không trả về nội dung. Vui lòng thử lại sau.'
   }
   if (message.includes('failed to parse ai response') || message.includes('failed to parse json')) {
-    return 'LLM service returned invalid data format. Please try again later.'
+    return 'AI trả về dữ liệu sai định dạng. Vui lòng thử lại sau.'
   }
   if (message.includes('no nodes') && message.includes('generated')) {
-    return 'LLM service failed to generate diagram content. Please try again later.'
+    return 'AI chưa tạo được nội dung sơ đồ. Vui lòng thử lại sau.'
   }
 
   if (message.includes('quota') && (message.includes('exceeded') || message.includes('hết'))) {
-    return 'API key quota has been exceeded. Please check and add more quota or use a different API key.'
+    return 'Dịch vụ AI đã hết hạn mức. Vui lòng thử lại sau hoặc liên hệ quản trị viên.'
   }
   if (message.includes('rate limit') || message.includes('giới hạn số lượng request')) {
-    return 'API key has exceeded the rate limit. Please try again in a few minutes.'
+    return 'Đang có quá nhiều yêu cầu tới AI. Vui lòng thử lại sau vài phút.'
   }
   if (message.includes('invalid api key') || message.includes('không hợp lệ')) {
-    return 'Invalid API key. Please check your API key.'
+    return 'Khoá kết nối dịch vụ AI không hợp lệ. Vui lòng liên hệ quản trị viên.'
   }
   if (message.includes('resource exhausted') || message.includes('hết tài nguyên')) {
-    return 'API key resources have been exhausted. Please check quota or use a different API key.'
+    return 'Dịch vụ AI đã hết tài nguyên. Vui lòng thử lại sau hoặc liên hệ quản trị viên.'
   }
   if (message.includes('permission') || message.includes('không có quyền')) {
-    return 'API key does not have permission to perform this operation.'
+    return 'Dịch vụ AI không có quyền thực hiện thao tác này.'
   }
   if (message.includes('billing') || message.includes('thanh toán')) {
-    return 'There is an issue with the API key billing. Please check your account.'
+    return 'Dịch vụ AI đang gặp vấn đề thanh toán. Vui lòng liên hệ quản trị viên.'
   }
   if (message.includes('unavailable') || message.includes('không khả dụng')) {
-    return 'API service is temporarily unavailable. Please try again later.'
+    return 'Dịch vụ tạm thời không khả dụng. Vui lòng thử lại sau.'
   }
   // Chunk errors - format more friendly
   if (message.includes('all database schema generation chunks failed') || message.includes('all chunks failed')) {
-    return 'Failed to generate database schema. Please try again later.'
+    return 'Chưa sinh được lược đồ cơ sở dữ liệu. Vui lòng thử lại sau.'
   }
   if (message.includes('chunk') && message.includes('failed')) {
-    return 'Some parts of the database generation process encountered errors. Please try again.'
+    return 'Một số phần khi sinh cơ sở dữ liệu bị lỗi. Vui lòng thử lại.'
   }
 
   // Database errors
   if (message.includes('duplicate') || message.includes('already exists')) {
-    return 'This item already exists. Please use a different name or identifier.'
+    return 'Mục này đã tồn tại. Vui lòng dùng tên hoặc mã khác.'
   }
   if (message.includes('not found')) {
-    return 'The requested item was not found. It may have been deleted or moved.'
+    return 'Không tìm thấy mục yêu cầu. Có thể nó đã bị xoá hoặc di chuyển.'
   }
   // ✅ Generic "invalid" check - only after LLM-specific checks
   if (message.includes('validation') || (message.includes('invalid') && !message.includes('api key'))) {
-    return 'Please check your input data. Some fields may be missing or contain invalid data.'
+    return 'Vui lòng kiểm tra dữ liệu nhập: có trường bị thiếu hoặc không hợp lệ.'
   }
   if (message.includes('unauthorized') || message.includes('forbidden')) {
-    return 'You do not have permission to perform this operation.'
+    return 'Bạn không có quyền thực hiện thao tác này.'
   }
   if (message.includes('network') || message.includes('timeout')) {
-    return 'Connection issue. Please check your internet connection and try again.'
+    return 'Mất kết nối. Vui lòng kiểm tra mạng và thử lại.'
   }
   if (message.includes('server error') || message.includes('internal server')) {
-    return 'A server error occurred. Please try again later or contact support if the issue persists.'
+    return 'Máy chủ gặp lỗi. Vui lòng thử lại sau, nếu vẫn lỗi hãy liên hệ quản trị viên.'
   }
 
   // Specific business logic errors
   if (message.includes('primary key')) {
-    return 'A record with this identifier already exists. Please use a different value.'
+    return 'Đã có bản ghi với mã này. Vui lòng dùng giá trị khác.'
   }
   if (message.includes('foreign key')) {
-    return 'This item is referenced by other items and cannot be deleted or modified.'
+    return 'Mục này đang được mục khác tham chiếu nên không thể xoá hoặc sửa.'
   }
   if (message.includes('composite')) {
-    return 'This combination of values already exists. Please use different values.'
+    return 'Tổ hợp giá trị này đã tồn tại. Vui lòng dùng giá trị khác.'
   }
   if (message.includes('nullable')) {
-    return 'This field is required and cannot be empty.'
+    return 'Trường này bắt buộc, không được để trống.'
   }
 
   // If no specific translation found, return a sanitized version
   // Remove technical details but keep the core message if it's user-friendly
   if (message.length > 100) {
-    return 'An error occurred while processing your request. Please try again or contact support.'
+    return 'Có lỗi khi xử lý yêu cầu. Vui lòng thử lại hoặc liên hệ quản trị viên.'
   }
 
   // Capitalize first letter and return
@@ -135,7 +136,7 @@ export function translateErrorMessage(errorMessage) {
  */
 export function extractErrorMessage(error) {
   if (!error) {
-    return 'An unexpected error occurred. Please try again.'
+    return 'Đã có lỗi không mong muốn. Vui lòng thử lại.'
   }
 
   // Kiểm tra xem có phải lỗi API key không (từ backend response)
@@ -165,7 +166,7 @@ export function extractErrorMessage(error) {
     } else if (message.error) {
       message = message.error
     } else {
-      message = 'An unexpected error occurred. Please try again.'
+      message = 'Đã có lỗi không mong muốn. Vui lòng thử lại.'
     }
   }
 
@@ -179,19 +180,19 @@ export function extractErrorMessage(error) {
  */
 export function getApiKeyErrorMessage(errorCode) {
   if (!errorCode) {
-    return 'An error occurred with the API key. Please try again or contact support.'
+    return 'Dịch vụ AI gặp lỗi. Vui lòng thử lại hoặc liên hệ quản trị viên.'
   }
 
   const errorMessages = {
-    [API_KEY_ERROR_TYPES.QUOTA_EXCEEDED]: 'API key quota has been exceeded. Please check and add more quota or use a different API key.',
-    [API_KEY_ERROR_TYPES.RATE_LIMIT]: 'API key has exceeded the rate limit. Please try again in a few minutes.',
-    [API_KEY_ERROR_TYPES.INVALID_KEY]: 'Invalid API key. Please check your API key.',
-    [API_KEY_ERROR_TYPES.UNAUTHORIZED]: 'API key does not have access permission. Please check the API key permissions.',
-    [API_KEY_ERROR_TYPES.RESOURCE_EXHAUSTED]: 'API key resources have been exhausted. Please check quota or use a different API key.',
-    [API_KEY_ERROR_TYPES.PERMISSION_DENIED]: 'API key does not have permission to perform this operation.',
-    [API_KEY_ERROR_TYPES.BILLING_ISSUE]: 'There is an issue with the API key billing. Please check your account.',
-    [API_KEY_ERROR_TYPES.SERVICE_UNAVAILABLE]: 'API service is temporarily unavailable. Please try again later.',
-    [API_KEY_ERROR_TYPES.UNKNOWN]: 'An unknown error occurred with the API key. Please try again or contact support.'
+    [API_KEY_ERROR_TYPES.QUOTA_EXCEEDED]: 'Dịch vụ AI đã hết hạn mức. Vui lòng thử lại sau hoặc liên hệ quản trị viên.',
+    [API_KEY_ERROR_TYPES.RATE_LIMIT]: 'Đang có quá nhiều yêu cầu tới AI. Vui lòng thử lại sau vài phút.',
+    [API_KEY_ERROR_TYPES.INVALID_KEY]: 'Khoá kết nối dịch vụ AI không hợp lệ. Vui lòng liên hệ quản trị viên.',
+    [API_KEY_ERROR_TYPES.UNAUTHORIZED]: 'Dịch vụ AI không có quyền truy cập. Vui lòng liên hệ quản trị viên.',
+    [API_KEY_ERROR_TYPES.RESOURCE_EXHAUSTED]: 'Dịch vụ AI đã hết tài nguyên. Vui lòng thử lại sau hoặc liên hệ quản trị viên.',
+    [API_KEY_ERROR_TYPES.PERMISSION_DENIED]: 'Dịch vụ AI không có quyền thực hiện thao tác này.',
+    [API_KEY_ERROR_TYPES.BILLING_ISSUE]: 'Dịch vụ AI đang gặp vấn đề thanh toán. Vui lòng liên hệ quản trị viên.',
+    [API_KEY_ERROR_TYPES.SERVICE_UNAVAILABLE]: 'Dịch vụ tạm thời không khả dụng. Vui lòng thử lại sau.',
+    [API_KEY_ERROR_TYPES.UNKNOWN]: 'Dịch vụ AI gặp lỗi không xác định. Vui lòng thử lại hoặc liên hệ quản trị viên.'
   }
 
   return errorMessages[errorCode] || errorMessages[API_KEY_ERROR_TYPES.UNKNOWN]

@@ -1,4 +1,5 @@
 <script setup>
+import { appConfirm } from '@/utils/dialog'
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import axiosClient from '@/utils/axiosClient'
 
@@ -63,7 +64,7 @@ async function loadEvents() {
   }
 }
 async function resync() {
-  if (!window.confirm('Gửi lại toàn bộ người dùng và dự án sang module Công việc?')) return
+  if (!await appConfirm('Gửi lại toàn bộ người dùng và dự án sang module Công việc?')) return
   resyncing.value = true
   resyncNote.value = ''
   try {
@@ -193,7 +194,7 @@ const PENDING = [
 .svc { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg); }
 .svc-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .svc-body strong { font-size: 13px; color: var(--text); }
-.svc-body .muted { overflow-wrap: anywhere; }
+.svc-body .muted { overflow-wrap: break-word; }
 .dot { width: 10px; height: 10px; border-radius: 50%; margin-top: 4px; flex: none; background: var(--muted); }
 .svc.up .dot { background: var(--success); }
 .svc.down .dot { background: var(--danger); }
@@ -201,7 +202,7 @@ const PENDING = [
 .svc.off .dot { background: var(--border); }
 .box p { margin: 0 0 8px; font-size: 13px; }
 .box li.bad { color: var(--danger); }
-.box .errs { font-size: 12px; overflow-wrap: anywhere; }
+.box .errs { font-size: 12px; overflow-wrap: break-word; }
 .box code { font-size: 12px; }
 .platform-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
 .box h3 { display: flex; align-items: center; gap: 8px; font-size: 13px; margin: 0 0 8px; color: var(--text); }

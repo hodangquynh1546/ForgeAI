@@ -8,6 +8,11 @@ import { onRealtime, realtimeStatus, subscribeProject } from './realtime'
 import { WORK_KEY } from './context'
 import { METHODOLOGY_LABELS, PROJECT_STATUS_LABELS, STATUS_LABELS } from './labels'
 import './work.css'
+import { useStickyHeight } from '@/utils/stickyStack'
+
+// header Công việc (mã dự án + tab) đứng yên dưới header dự án; bộ lọc của trang con dính ngay dưới (`--wk-top`)
+const headEl = ref(null)
+useStickyHeight(headEl, '--wk-head-h')
 
 /**
  * Khung phân hệ Công việc trong ứng dụng chung (thay cho việc mở WorkHub ở tab khác).
@@ -205,7 +210,7 @@ const subTabs = computed(() => tabs.value.find((t) => t.children && isActive(t))
     <template v-else>
       <div v-if="waitingAccess" class="wk-card wk-muted">Đang chuẩn bị quyền truy cập phần Công việc cho bạn… (thường mất vài giây sau khi vừa được thêm vào dự án)</div>
       <div v-else-if="projectError" class="wk-card wk-alert">{{ projectError }}</div>
-      <div v-else-if="project" class="wk-head">
+      <div v-else-if="project" ref="headEl" class="wk-head">
         <div class="wk-head-main">
           <span class="wk-key">{{ project.key }}</span>
           <span class="wk-muted wk-small">{{ METHODOLOGY_LABELS[project.methodology] }} · {{ project.memberCount }} thành viên</span>

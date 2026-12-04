@@ -1,4 +1,5 @@
 <script setup>
+import { appConfirm } from '@/utils/dialog'
 import { computed, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { wh } from './client'
@@ -77,7 +78,7 @@ const removePicture = () => pictureRun(() => wh(`${projectPath.value}/avatar`, {
 const statusMsg = ref(null)
 async function changeStatus(status) {
   if (status === project.value.status) return
-  if (status === 'ARCHIVED' && !window.confirm('Lưu trữ dự án? Dự án sẽ chuyển sang chế độ chỉ xem cho đến khi đổi trạng thái.')) return void reloadProject()
+  if (status === 'ARCHIVED' && !await appConfirm('Lưu trữ dự án? Dự án sẽ chuyển sang chế độ chỉ xem cho đến khi đổi trạng thái.')) return void reloadProject()
   statusMsg.value = null
   try {
     await wh(`${projectPath.value}/status`, { method: 'PUT', body: { status } })

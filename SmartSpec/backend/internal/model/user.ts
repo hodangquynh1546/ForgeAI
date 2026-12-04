@@ -18,6 +18,10 @@ const userSchema = new Schema({
   password_changed_at: { type: Date, default: null },
   // Mật khẩu tạm do Admin cấp/đặt lại: đăng nhập xong phải đổi mới dùng được hệ thống (token mang pwd_change).
   must_change_password: { type: Boolean, default: false },
+  // Admin đặt: số dự án tối đa được làm việc cùng lúc (tự tạo + được chia sẻ; null = không giới hạn) và giá thuê bao/tháng
+  // (null = theo giá mặc định ở cài đặt doanh thu). Xem shared/projectQuota.ts, features/admin/domain/finance.ts.
+  max_projects: { type: Number, default: null },
+  monthly_price: { type: Number, default: null },
   status: {
     type: String,
     enum: ["ACTIVE", "INACTIVE"],

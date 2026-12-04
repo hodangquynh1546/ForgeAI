@@ -1,6 +1,15 @@
 import express from "express";
 import { UserController } from "./controller";
 import { requireAuthorizedUser, requireInteractiveSession, requireRole } from "../../../middlewares/auth";
+import User from "../../../../../internal/model/user";
+import { projectQuotaOf } from "../../../shared/projectQuota";
+
+const THEMES = ["light", "dark", "system"];
+const LANGS = ["vi", "en", "ja"];
+const prefsOf = (u: any) => ({
+  theme: THEMES.includes(u?.setting?.theme) ? u.setting.theme : "light",
+  language: LANGS.includes(u?.setting?.language) ? u.setting.language : "vi",
+});
 
 const initUserRoute: (controller: UserController) => express.Router = (
   controller
@@ -8,6 +17,29 @@ const initUserRoute: (controller: UserController) => express.Router = (
   const router = express.Router();
 
    //for admin
+  // Giới hạn dự án của chính tôi (trang chủ hiện "đang dùng x/y", chặn nút tạo khi đã đủ).
+  router.get("/me/project-quota", requireAuthorizedUser, async (req: any, res) => {
+    res.json({ success: true, data: await projectQuotaOf(String(req.getSubject())) });
+  });
+  // Cài đặt cá nhân: giao diện sáng/tối/theo hệ thống, ngôn ngữ (vi/en/ja). Lưu theo tài khoản (cả quản trị viên).
+  router.get("/me/preferences", requireAuthorizedUser, async (req: any, res) => {
+    const u: any = await User.findById(req.getSubject()).select("setting").lean();
+    res.json({ success: true, data: prefsOf(u) });
+  });
+  router.put("/me/preferences", requireAuthorizedUser, async (req: any, res) => {
+    const $set: any = {};
+    if (req.body?.theme !== undefined) {
+      if (!THEMES.includes(req.body.theme)) return void res.status(400).json({ success: false, message: "Giao diện phải là light, dark hoặc system" });
+      $set["setting.theme"] = req.body.theme;
+    }
+    if (req.body?.language !== undefined) {
+      if (!LANGS.includes(req.body.language)) return void res.status(400).json({ success: false, message: "Ngôn ngữ phải là vi, en hoặc ja" });
+      $set["setting.language"] = req.body.language;
+    }
+    const u: any = await User.findByIdAndUpdate(req.getSubject(), { $set }, { new: true }).select("setting").lean();
+    res.json({ success: true, data: prefsOf(u) });
+  });
+
   router.route("/bulk-action").post(requireAuthorizedUser, requireRole("ADMIN"), controller.bulk.bind(controller));
   router.route("/:id/status").patch(requireAuthorizedUser, requireRole("ADMIN"), controller.setStatus.bind(controller));
   router
@@ -64,7 +96,7 @@ const initUserRoute: (controller: UserController) => express.Router = (
   router.route("/me").delete(requireAuthorizedUser, requireInteractiveSession, async (req: any, res) => {
     const r = await (controller as any).service.deleteOwnAccount(req.getSubject(), req.body?.password);
     if (r.ok) return void res.status(204).end();
-    res.status(r.code === "WRONG_PASSWORD" ? 403 : r.code === "OWNS_PROJECTS" ? 409 : 404).json({ status: "Error", code: r.code, message: r.message });
+    res.status(r.code === "WRONG_PASSWORD" || r.code === "ADMIN_ACCOUNT" ? 403 : r.code === "OWNS_PROJECTS" ? 409 : 404).json({ status: "Error", code: r.code, message: r.message });
   });
 
   router

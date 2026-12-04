@@ -64,7 +64,6 @@ export default {
     linear-gradient(rgba(148, 163, 184, 0.1) 1px, transparent 1px),
     linear-gradient(90deg, rgba(148, 163, 184, 0.1) 1px, transparent 1px);
   background-size: 20px 20px;
-  animation: gridMove 20s linear infinite;
 }
 
 @keyframes gridMove {

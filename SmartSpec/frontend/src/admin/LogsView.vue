@@ -3,7 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useToast } from 'vue-toastification'
 import axiosClient from '@/utils/axiosClient'
-import { ACTION_LABELS, LEVEL_LABELS, TARGET_LABELS, apiError, fmtDateTime } from './shared'
+import { LEVEL_LABELS, TARGET_LABELS, actionLabel, targetLabel, apiError, fmtDateTime, logChanges, logMessage } from './shared'
 import { displayIp } from '@/work/auditLabels'
 
 /** Nhật ký toàn hệ thống: tìm, lọc theo mức/loại/khoảng ngày, phân trang, xem chi tiết thay đổi, xuất CSV/JSON. */
@@ -44,8 +44,7 @@ watch(page, load)
 const pages = computed(() => Math.max(1, Math.ceil((result.value?.total ?? 0) / PAGE)))
 const who = (l) => l.user_id?.name || l.user_id?.email || 'Hệ thống'
 const reset = () => { filters.value = { q: '', level: '', target_type: '', from: '', to: '' } }
-const hasDiff = (l) => l.details && (l.details.before != null || l.details.after != null)
-const json = (v) => JSON.stringify(v, null, 2)
+const changes = (l) => logChanges(l)
 
 const exporting = ref(false)
 async function exportAs(format) {
@@ -88,10 +87,10 @@ async function exportAs(format) {
     <button class="wk-btn wk-btn-small wk-btn-secondary" type="button" @click="clearUser">Bỏ lọc</button>
   </div>
 
-  <div class="ad-toolbar">
+  <div class="ad-toolbar ad-sticky">
     <input v-model="filters.q" type="search" placeholder="Tìm theo người, hành động, nội dung…" aria-label="Tìm trong nhật ký" />
     <select v-model="filters.level" aria-label="Mức"><option value="">Mọi mức</option><option v-for="(l, k) in LEVEL_LABELS" :key="k" :value="k">{{ l }}</option></select>
-    <select v-model="filters.target_type" aria-label="Loại"><option value="">Mọi loại</option><option v-for="t in ['system', 'project', 'member', 'version', 'input', 'output', 'requirement_model']" :key="t" :value="t">{{ TARGET_LABELS[t] }}</option></select>
+    <select v-model="filters.target_type" aria-label="Loại"><option value="">Mọi loại</option><option v-for="t in ['system', 'project', 'member', 'version', 'input', 'output', 'requirement_model', 'usecase_diagrams', 'sequence_diagrams', 'activity_diagrams', 'databases', 'testcases']" :key="t" :value="t">{{ TARGET_LABELS[t] }}</option></select>
     <label class="wk-small wk-muted">Từ <input v-model="filters.from" type="date" /></label>
     <label class="wk-small wk-muted">đến <input v-model="filters.to" type="date" /></label>
     <button class="wk-link" type="button" @click="reset">Xoá lọc</button>
@@ -108,23 +107,25 @@ async function exportAs(format) {
           <tr style="cursor: pointer" @click="openId = openId === l._id ? null : l._id">
             <td style="white-space: nowrap">{{ fmtDateTime(l.created_at) }}</td>
             <td><div class="ad-person"><div><strong>{{ who(l) }}</strong><small v-if="l.user_id?.email && l.user_id?.name">{{ l.user_id.email }}</small></div></div></td>
-            <td>{{ ACTION_LABELS[l.action] ?? l.action }} <span class="wk-muted wk-small">· {{ TARGET_LABELS[l.target_type] ?? l.target_type }}</span></td>
-            <td>{{ l.details?.message || '—' }}</td>
+            <td>{{ actionLabel(l.action) }} <span class="wk-muted wk-small">· {{ targetLabel(l.target_type) }}</span></td>
+            <td>{{ logMessage(l) || '—' }}<span v-if="l.project_name" class="wk-muted wk-small"> · {{ l.project_name }}</span></td>
             <td><span class="ad-pill" :class="{ bad: l.level === 'error', warn: l.level === 'warning' }">{{ LEVEL_LABELS[l.level] ?? l.level }}</span></td>
           </tr>
           <tr v-if="openId === l._id">
             <td colspan="5">
               <dl class="wk-facts wk-small">
-                <dt>Mã nhật ký</dt><dd><code>{{ l._id }}</code></dd>
-                <template v-if="l.project_id"><dt>Dự án</dt><dd><code>{{ l.project_id }}</code></dd></template>
+                <dt>Thời gian</dt><dd>{{ fmtDateTime(l.created_at) }}</dd>
+                <template v-if="l.project_id"><dt>Dự án</dt><dd>{{ l.project_name || 'Dự án đã xoá' }}</dd></template>
                 <template v-if="l.ip"><dt>IP</dt><dd>{{ displayIp(l.ip) }}</dd></template>
                 <template v-if="l.user_agent"><dt>Trình duyệt</dt><dd>{{ l.user_agent }}</dd></template>
                 <template v-if="l.performed_by_ai"><dt>Thực hiện</dt><dd>Bởi AI</dd></template>
               </dl>
-              <div v-if="hasDiff(l)" class="wk-two" style="margin-top: 8px">
-                <div><p class="wk-small wk-muted">Trước</p><pre class="ad-pre">{{ json(l.details.before) }}</pre></div>
-                <div><p class="wk-small wk-muted">Sau</p><pre class="ad-pre">{{ json(l.details.after) }}</pre></div>
-              </div>
+              <table v-if="changes(l).length" class="ad-table ad-diff">
+                <thead><tr><th>Mục</th><th>Trước</th><th>Sau</th></tr></thead>
+                <tbody>
+                  <tr v-for="c in changes(l)" :key="c.label"><td>{{ c.label }}</td><td class="wk-muted">{{ c.before }}</td><td>{{ c.after }}</td></tr>
+                </tbody>
+              </table>
             </td>
           </tr>
         </template>

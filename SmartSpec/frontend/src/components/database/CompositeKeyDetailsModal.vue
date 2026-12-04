@@ -196,6 +196,7 @@
 </template>
 
 <script>
+import { appConfirm } from '@/utils/dialog'
 export default {
   name: 'CompositeKeyDetailsModal',
   props: {
@@ -263,9 +264,9 @@ export default {
       return texts[classes] || 'Good'
     },
 
-    convertToSingleKey() {
+    async convertToSingleKey() {
       if (
-        confirm(
+        await appConfirm(
           `Convert table "${this.table.name}" from composite key to single key? This will require selecting a primary column.`
         )
       ) {
@@ -319,7 +320,7 @@ export default {
 }
 
 .modal-content {
-  background: white;
+  background: var(--surface);
   border-radius: var(--radius-field);
   width: 90%;
   max-width: 900px;
@@ -500,7 +501,7 @@ export default {
 
 .order-badge {
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
   width: 28px;
   height: 28px;
   border-radius: 50%;
@@ -542,7 +543,7 @@ export default {
 }
 
 .data-type {
-  font-family: 'Courier New', monospace;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 0.875rem;
   color: var(--text);
 }
@@ -581,7 +582,7 @@ export default {
 
 .attribute.default {
   background: var(--muted);
-  color: white;
+  color: var(--ink-text);
 }
 
 .col-relations {
@@ -628,7 +629,7 @@ export default {
   padding: 16px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: white;
+  background: var(--surface);
   transition: all 0.2s ease;
 }
 
@@ -732,7 +733,7 @@ export default {
   padding: 16px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: white;
+  background: var(--surface);
   transition: all 0.2s ease;
 }
 
@@ -833,7 +834,7 @@ export default {
 .btn-primary {
   padding: 10px 20px;
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
   border: none;
   border-radius: 999px;
   font-weight: 600;

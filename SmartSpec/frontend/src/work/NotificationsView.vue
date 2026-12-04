@@ -93,7 +93,7 @@ const group = (alert) => (prefs.data.value ?? []).filter((p) => p.alert === aler
     </div>
     <div class="wk-two">
       <section class="wk-col">
-        <div class="wk-filters">
+        <div class="wk-filters wk-sticky-bar">
           <span class="wk-segmented" role="group" aria-label="Nguồn">
             <button v-for="s in ['all', 'spec', 'work']" :key="s" type="button" :class="{ on: source === s }" @click="source = s">
               {{ s === 'all' ? 'Tất cả nguồn' : SOURCE_LABELS[s] }}{{ unreadOf(s) > 0 ? ` (${unreadOf(s)})` : '' }}

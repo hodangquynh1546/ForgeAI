@@ -141,6 +141,24 @@ export function firstExceeded(limits: Limits, used: Record<Period, Used>, adding
 export interface PolicyDecision { allowed: boolean; code?: "AI_DISABLED" | "AI_PROJECT_NOT_ALLOWED" | "AI_USER_LIMIT"; reason?: string }
 
 /**
+ * Chỉ phần "được phép" của chính sách (AI bật/tắt, phạm vi dự án), không đếm hạn mức: dùng cho Claude của người dùng ghi qua
+ * MCP (token ssp_). Claude chạy bằng tài khoản Claude của chính họ nên không tiêu hạn mức AI của hệ thống, nhưng vẫn phải
+ * theo luật Admin đặt: tắt AI = Claude không được đọc/ghi dự án; phạm vi danh sách = chỉ những dự án được chọn.
+ * `projectId = null` (ví dụ tạo dự án mới): chỉ xét AI bật/tắt.
+ */
+export async function checkPolicyScope(userId: string | null | undefined, projectId: string | null | undefined): Promise<PolicyDecision> {
+  if (!userId || !Types.ObjectId.isValid(userId)) return { allowed: true };
+  const doc: any = await UserAiPolicy.findOne({ user_id: userId }).lean();
+  if (!doc) return { allowed: true };
+  const p = toPolicy(doc);
+  if (!p.aiEnabled) return { allowed: false, code: "AI_DISABLED", reason: "Quản trị viên đã tắt AI cho tài khoản này: Claude không được truy cập dự án" };
+  if (p.projectScope === "list" && projectId && !p.projectIds.includes(String(projectId))) {
+    return { allowed: false, code: "AI_PROJECT_NOT_ALLOWED", reason: "Tài khoản này không được dùng AI (kể cả Claude) trong dự án này" };
+  }
+  return { allowed: true };
+}
+
+/**
  * Được gọi AI không? `kind = "run"` khi sắp tạo một lượt chạy AI (đếm thêm 1 task). Lệnh gọi không gắn dự án (null) không
  * bị chặn bởi phạm vi dự án. Không có chính sách = luôn cho phép (không đọc thêm gì).
  */

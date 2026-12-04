@@ -153,11 +153,12 @@
           </div>
         </div>
 
-        <div class="security-section danger-zone">
+        <!-- Tài khoản quản trị là duy nhất của hệ thống: không có chức năng tự xoá -->
+        <div v-if="!isAdminAccount" class="security-section danger-zone">
           <h3>Xoá tài khoản</h3>
           <div class="security-item">
             <div class="security-info">
-              <h4>Xoá vĩnh viễn tài khoản SmartSpec</h4>
+              <h4>Xoá vĩnh viễn tài khoản ForgeAI</h4>
               <p>Bạn phải xoá hoặc chuyển giao các dự án mình sở hữu trước. Không thể hoàn tác.</p>
             </div>
             <button class="btn btn-danger" @click="showDelete = !showDelete">{{ showDelete ? 'Huỷ' : 'Xoá' }}</button>
@@ -185,6 +186,7 @@
 </template>
 
 <script>
+import { appConfirm } from '@/utils/dialog'
 import axiosClient from '@/utils/axiosClient'
 import MyAiUsage from './MyAiUsage.vue'
 
@@ -226,6 +228,10 @@ export default {
     }
   },
   computed: {
+    isAdminAccount() {
+      if (this.localUser?.system_role) return this.localUser.system_role === 'ADMIN'
+      try { return JSON.parse(atob((localStorage.getItem('accessToken') || '').split('.')[1])).system_role === 'ADMIN' } catch { return false }
+    },
     notificationIcon() {
       switch (this.notification.type) {
         case 'error':
@@ -392,7 +398,7 @@ export default {
         this.showNotification({
           type: 'error',
           title: 'Lỗi',
-          message: 'Could not load user information.',
+          message: 'Không tải được thông tin tài khoản.',
         })
       }
     },
@@ -418,7 +424,7 @@ export default {
         this.showNotification({
           type: 'error',
           title: 'Tệp không hợp lệ',
-          message: 'Only JPEG, PNG, GIF, and WebP images are allowed.',
+          message: 'Chỉ nhận ảnh JPEG, PNG, GIF hoặc WebP.',
         })
         return
       }
@@ -429,7 +435,7 @@ export default {
         this.showNotification({
           type: 'error',
           title: 'Tệp quá lớn',
-          message: 'File size must be less than 5MB.',
+          message: 'Ảnh phải nhỏ hơn 5MB.',
         })
         return
       }
@@ -468,7 +474,7 @@ export default {
         this.showNotification({
           type: 'error',
           title: 'Tải lên thất bại',
-          message: err.response?.data?.message || 'Failed to upload avatar.',
+          message: err.response?.data?.message || 'Tải ảnh đại diện thất bại.',
         })
       } finally {
         this.isUploadingAvatar = false
@@ -493,7 +499,7 @@ export default {
         this.showNotification({
           type: 'error',
           title: 'Lỗi',
-          message: 'Failed to toggle 2FA.',
+          message: 'Không đổi được xác thực hai bước.',
         })
       } finally {
         this.isToggling2FA = false
@@ -525,7 +531,7 @@ export default {
         this.showNotification({
           type: 'error',
           title: 'Lỗi',
-          message: err.response?.data?.message || 'Update failed.',
+          message: err.response?.data?.message || 'Cập nhật thất bại.',
         })
       } finally {
         this.isSavingProfile = false
@@ -570,7 +576,7 @@ export default {
     },
 
     async deleteAccount() {
-      if (!window.confirm('Xoá vĩnh viễn tài khoản này? Không thể hoàn tác.')) return
+      if (!await appConfirm('Xoá vĩnh viễn tài khoản này? Không thể hoàn tác.')) return
       this.isDeleting = true
       try {
         await axiosClient.delete('/api/users/me', { data: { password: this.deletePassword } })
@@ -597,16 +603,16 @@ export default {
 /* FIXED: CSS variables and syntax correction */
 .modal-overlay {
   --primary-color: var(--ink);
-  --primary-hover-color: #2a2a2a;
+  --primary-hover-color: var(--text);
   --secondary-color: var(--sunken);
   --secondary-hover-color: var(--border);
   --danger-color: #ef4444;
   --danger-hover-color: #dc2626;
-  --text-primary: #1f2937;
-  --text-secondary: #6b7280;
-  --background-color: #ffffff;
-  --form-control-bg: #f9fafb;
-  --border-color: #d1d5db;
+  --text-primary: var(--text);
+  --text-secondary: var(--muted);
+  --background-color: var(--surface);
+  --form-control-bg: var(--bg);
+  --border-color: var(--border-strong);
   --border-radius-md: 8px;
   --border-radius-lg: 16px;
 
@@ -937,7 +943,7 @@ export default {
 }
 .btn-primary {
   background: var(--primary-color);
-  color: #fff;
+  color: var(--ink-text);
   box-shadow: var(--shadow);
   position: relative;
   overflow: hidden;

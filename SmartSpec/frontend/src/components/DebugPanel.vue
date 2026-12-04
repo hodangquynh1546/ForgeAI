@@ -116,11 +116,11 @@ onMounted(() => {
   right: 20px;
   width: 400px;
   background: var(--ink);
-  color: #fff;
+  color: var(--ink-text);
   border-radius: var(--radius-sm);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
   z-index: 9999;
-  font-family: 'Courier New', monospace;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 12px;
 }
 
@@ -214,7 +214,7 @@ onMounted(() => {
 
 .btn-refresh {
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
 }
 
 .btn-refresh:hover {
@@ -226,7 +226,7 @@ onMounted(() => {
   top: 20px;
   right: 20px;
   background: var(--ink);
-  color: #fff;
+  color: var(--ink-text);
   border: none;
   padding: 8px 12px;
   border-radius: var(--radius-sm);

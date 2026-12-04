@@ -9,6 +9,9 @@ import ActivityDiagram from "../../../internal/model/activity_diagram";
 import SequenceDiagram from "../../../internal/model/sequence_diagram";
 import UsecaseDiagram from "../../../internal/model/usecase_diagram";
 import { HttpRequest } from "../types";
+import { io } from "../socket";
+import { checkPolicyScope } from "../features/ai_gateway/domain/userPolicy";
+import { markClaudeActivity } from "../shared/projectActivity";
 
 type Role = "owner" | "editor" | "viewer";
 
@@ -79,13 +82,80 @@ const evaluate = async (
   const projectId = await resolveProjectId(param, id);
   if (!projectId) return null;
 
-  const project: any = await Project.findById(projectId).select("owner_id members").lean();
+  const project: any = await Project.findById(projectId).select("owner_id members status").lean();
   if (!project) return null;
 
   const role = roleInProject(project, userId);
   if (!role) return { status: 403, message: "Access denied" };
   if (role === "viewer" && needsWrite(req)) {
     return { status: 403, message: "Viewer không có quyền chỉnh sửa" };
+  }
+  if ((req as any).viaAccessToken) return claudeRules(req, project, projectId);
+  return null;
+};
+
+/** Thực thể bị đổi, suy từ đường dẫn: giao diện dùng để biết tab nào cần tải lại. */
+const entityOf = (url: string): string => {
+  if (/approve/i.test(url)) return "version";
+  if (/testcase/i.test(url)) return "testcase";
+  if (/(usecase-diagram|sequence-diagram|activity-diagram|uml)/i.test(url)) return "uml";
+  if (/database/i.test(url)) return "database";
+  if (/usecase/i.test(url)) return "usecase";
+  return "spec";
+};
+
+/**
+ * Luật riêng cho Claude của người dùng (token ssp_ qua MCP):
+ *  - chỉ trong dự án người đó có quyền (đã kiểm ở trên) và không phải dự án đang ở thùng rác;
+ *  - theo chính sách AI Admin đặt cho tài khoản (tắt AI, phạm vi dự án);
+ *  - mỗi lần ghi: đánh dấu dự án đang có Claude làm việc (chặn xoá) và báo giao diện tải lại ngay (realtime).
+ */
+const claudeRules = async (req: HttpRequest, project: any, projectId: string): Promise<Denial> => {
+  if (project.status?.is_trashed) {
+    return { status: 409, message: "Dự án đang ở thùng rác: Claude không được đọc hoặc ghi. Khôi phục dự án trước." };
+  }
+  const scope = await checkPolicyScope(req.getSubject?.(), projectId);
+  if (!scope.allowed) return { status: 403, message: scope.reason ?? "Không được dùng AI trong dự án này" };
+  if (!needsWrite(req) || (req as any).claudeTracked) return null;
+  (req as any).claudeTracked = true;
+  markClaudeActivity(projectId);
+  const res = (req as any).res as Response | undefined;
+  res?.on("finish", () => {
+    if (res.statusCode >= 400) return;
+    markClaudeActivity(projectId);
+    try {
+      io.to(`project_${projectId}`).emit("spec_changed", { projectId, entity: entityOf(req.originalUrl ?? req.url), by: "claude", at: Date.now() });
+    } catch { /* socket chưa khởi tạo (test) */ }
+  });
+  return null;
+};
+
+const OBJECT_ID = /^[a-f0-9]{24}$/i;
+const GATE_MODELS: readonly Resolver[] = [PROJECT_SELF, Version, Testcase, Database, Usecase, UsecaseDiagram, SequenceDiagram, ActivityDiagram];
+
+/**
+ * Cổng chung cho mọi request bằng token Claude (ssp_), kể cả các route không gắn guardProjectResources (dự án, use case…):
+ *  - AI bị Admin tắt cho tài khoản → chặn hết;
+ *  - đường dẫn chứa id thuộc một dự án → dự án đó phải không ở thùng rác và nằm trong phạm vi AI được phép.
+ * Quyền thành viên vẫn do từng route kiểm như khi dùng web. Trả về lý do từ chối hoặc null.
+ */
+export const claudeTokenGate = async (req: HttpRequest, userId: string): Promise<Denial> => {
+  const base = await checkPolicyScope(userId, null);
+  if (!base.allowed) return { status: 403, message: base.reason ?? "AI đã bị tắt cho tài khoản này" };
+  const path = String(req.originalUrl ?? req.url ?? "").split("?")[0];
+  const q: any = req.query ?? {};
+  const ids = [...path.split("/").filter((seg) => OBJECT_ID.test(seg)), q.versionId, q.projectId].filter((x) => typeof x === "string" && OBJECT_ID.test(x));
+  for (const id of ids) {
+    for (const m of GATE_MODELS) {
+      const doc = await m.findById(id).select("project_id").lean();
+      if (!doc) continue;
+      const projectId = String(m === PROJECT_SELF ? doc._id : doc.project_id);
+      const project: any = await Project.findById(projectId).select("status").lean();
+      if (!project) return null;
+      if (project.status?.is_trashed) return { status: 409, message: "Dự án đang ở thùng rác: Claude không được đọc hoặc ghi. Khôi phục dự án trước." };
+      const scope = await checkPolicyScope(userId, projectId);
+      return scope.allowed ? null : { status: 403, message: scope.reason ?? "Không được dùng AI trong dự án này" };
+    }
   }
   return null;
 };

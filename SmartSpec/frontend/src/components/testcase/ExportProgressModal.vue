@@ -125,18 +125,18 @@ export default {
         error: 'Xuất thất bại',
         idle: 'Ready',
       }
-      return titleMap[props.progress.status] || 'Processing'
+      return titleMap[props.progress.status] || 'Đang xử lý'
     }
 
     const getStatusDescription = () => {
       const descMap = {
-        preparing: 'Collecting and formatting test case data...',
-        exporting: 'Creating Excel file with multiple sheets...',
-        completed: 'Your report has been successfully generated and downloaded.',
-        error: 'An error occurred during export. Please try again.',
-        idle: 'Click export to begin the process.',
+        preparing: 'Đang thu thập và định dạng dữ liệu test case…',
+        exporting: 'Đang tạo tệp Excel nhiều trang tính…',
+        completed: 'Đã tạo và tải báo cáo xuống.',
+        error: 'Xuất tệp bị lỗi. Vui lòng thử lại.',
+        idle: 'Bấm Xuất để bắt đầu.',
       }
-      return descMap[props.progress.status] || 'Processing your request...'
+      return descMap[props.progress.status] || 'Đang xử lý yêu cầu…'
     }
 
     return {
@@ -174,7 +174,7 @@ export default {
 }
 
 .export-progress-modal {
-  background: white;
+  background: var(--surface);
   border-radius: var(--radius);
   width: 90%;
   max-width: 500px;
@@ -360,7 +360,7 @@ export default {
   align-items: center;
   justify-content: center;
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
   flex-shrink: 0;
   box-shadow: 0 4px 12px rgba(10, 10, 10, 0.25);
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
@@ -443,7 +443,7 @@ export default {
 
 .action-section .btn-primary {
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
   box-shadow: 0 4px 12px rgba(10, 10, 10, 0.25);
 }
 
@@ -453,7 +453,7 @@ export default {
 }
 
 .action-section .btn-secondary {
-  background: white;
+  background: var(--surface);
   border: 1.5px solid var(--border);
   color: var(--ink);
 }

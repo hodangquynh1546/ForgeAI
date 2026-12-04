@@ -38,7 +38,7 @@ input[type='date'], select, textarea {
 
 /* Cuộn mượt, chữ không tràn */
 html { scroll-behavior: smooth; }
-h1, h2, h3, h4 { overflow-wrap: anywhere; }
+h1, h2, h3, h4 { overflow-wrap: break-word; }
 img { max-width: 100%; }
 
 @media (prefers-reduced-motion: reduce) {
@@ -81,6 +81,8 @@ select, textarea {
 input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']):not([type='file']):not(.search-input),
 select, textarea { padding-inline: 10px !important; }
 .search-input { padding-block: 8px !important; font-size: 13px !important; }
+/* ô tìm kiếm có kính lúp đặt tuyệt đối bên trái: chừa chỗ cho biểu tượng (luật padding-inline phía trên mạnh hơn CSS của từng trang) */
+.search-input.compact > input:not(#_) { padding-left: 40px !important; }
 select { height: 36px; padding-right: 28px !important; }
 textarea { line-height: 1.5 !important; }
 /* điều khiển trần (không class) trong form tự dựng: cho một nét viền rõ ràng thay cho kiểu mặc định của trình duyệt */
@@ -124,9 +126,16 @@ td { font-size: 13px; }
 .log-line:hover { background: var(--sunken); }
 .log-line.highlighted { background: var(--warning-soft); }
 .log-line-time { flex: 0 0 auto; width: 92px; color: var(--muted); font-size: 12px; white-space: nowrap; }
-.log-line-text { flex: 1; min-width: 0; overflow-wrap: anywhere; color: var(--text); }
+.log-line-text { flex: 1; min-width: 0; overflow-wrap: break-word; color: var(--text); }
 .log-line-tag { flex: 0 0 auto; font-size: 11px; padding: 1px 8px; border-radius: 999px; background: var(--sunken); color: var(--muted); }
 .log-line-tag.bad { background: var(--danger-soft); color: var(--danger); }
+/* dòng gộp thao tác hàng loạt (OutputManagement) */
+.log-line.log-group { cursor: pointer; font-weight: 500; }
+.log-group .log-line-text { display: inline-flex; align-items: baseline; gap: 4px; }
+.log-group-caret { font-size: 18px !important; align-self: center; color: var(--muted); transition: transform .15s; }
+.log-group-caret.open { transform: rotate(90deg); }
+.log-line.log-child { padding-left: 28px; background: var(--bg); }
+.log-line.log-child .log-line-time { width: 68px; }
 
 /* ==========================================================================
    Thanh đầu dự án (tên + phiên bản + thành viên) và thanh tab luôn cố định trên cùng khi cuộn, gọn để nhường chỗ cho nội dung.

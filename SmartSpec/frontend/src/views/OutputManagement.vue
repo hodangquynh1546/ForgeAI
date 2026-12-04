@@ -262,17 +262,39 @@
 
               <!-- Logs List -->
               <div v-else class="logs-list">
-                <div
-                  v-for="activity in paginatedActivities"
-                  :key="activity._id"
-                  class="log-line"
-                  :class="{ highlighted: isHighlighted(activity) }"
-                >
-                  <span class="log-line-time" :title="formatFullTime(activity.created_at)">{{ formatTime(activity.created_at) }}</span>
-                  <span class="log-line-text" v-html="highlightKeywords(formatActivityText(activity))"></span>
-                  <span v-if="activity.performed_by_ai" class="log-line-tag" title="Thực hiện bởi AI">AI</span>
-                  <span v-if="activity.version_number" class="log-line-tag" :title="`Phiên bản ${activity.version_number}`">v{{ activity.version_number }}</span>
-                </div>
+                <template v-for="row in paginatedActivities" :key="row.key">
+                  <div
+                    v-if="row.items.length > 1"
+                    class="log-line log-group"
+                    role="button"
+                    tabindex="0"
+                    :aria-expanded="!!openGroups[row.key]"
+                    :title="openGroups[row.key] ? 'Thu gọn' : 'Xem từng mục'"
+                    @click="toggleGroup(row.key)"
+                    @keydown.enter.prevent="toggleGroup(row.key)"
+                  >
+                    <span class="log-line-time" :title="formatFullTime(row.items[0].created_at)">{{ formatTime(row.items[0].created_at) }}</span>
+                    <span class="log-line-text">
+                      <span class="material-symbols-outlined log-group-caret" :class="{ open: openGroups[row.key] }">chevron_right</span>
+                      <span v-html="highlightKeywords(row.summary)"></span>
+                    </span>
+                    <span class="log-line-tag log-group-count">{{ row.items.length }} mục</span>
+                    <span v-if="row.items[0].version_number" class="log-line-tag" :title="`Phiên bản ${row.items[0].version_number}`">v{{ row.items[0].version_number }}</span>
+                  </div>
+                  <template v-if="row.items.length === 1 || openGroups[row.key]">
+                    <div
+                      v-for="activity in row.items"
+                      :key="activity._id"
+                      class="log-line"
+                      :class="{ highlighted: isHighlighted(activity), 'log-child': row.items.length > 1 }"
+                    >
+                      <span class="log-line-time" :title="formatFullTime(activity.created_at)">{{ formatTime(activity.created_at) }}</span>
+                      <span class="log-line-text" v-html="highlightKeywords(formatActivityText(activity))"></span>
+                      <span v-if="activity.performed_by_ai" class="log-line-tag" title="Thực hiện bởi AI">AI</span>
+                      <span v-if="activity.version_number" class="log-line-tag" :title="`Phiên bản ${activity.version_number}`">v{{ activity.version_number }}</span>
+                    </div>
+                  </template>
+                </template>
               </div>
             </div>
 
@@ -280,7 +302,7 @@
             <div v-if="filteredActivities.length > 0 && !logsLoading" class="pagination-controls">
               <div class="pagination-info">
                 Hiển thị {{ pagination.startIndex + 1 }}-{{ pagination.endIndex }} /
-                {{ filteredActivities.length }} logs
+                {{ activityRows.length }} dòng<template v-if="activityRows.length !== filteredActivities.length"> ({{ filteredActivities.length }} mục)</template>
               </div>
 
               <div class="pagination-buttons">
@@ -333,7 +355,7 @@
 <script>
 import { getProjectDetail } from '@/api/project'
 import { escapeHtml, escapeRegExp, sanitizeHtml } from '@/utils/sanitize'
-import { actionLabel, targetLabel } from '@/utils/logLabels'
+import { actionLabel, humanizeCodes, targetLabel } from '@/utils/logLabels'
 import { getTestStatistics } from '@/api/testcase'
 import { getDatabasesByVersion } from '@/api/project'
 import { getProjectLogs } from '@/api/output'
@@ -363,6 +385,7 @@ export default {
   },
   data() {
     return {
+      openGroups: {},
       workAuditNote: null,
       project: {},
       versions: [],
@@ -480,10 +503,30 @@ export default {
     },
 
     // Paginated activities
+    // Thao tác hàng loạt (nhập 12 use case, sinh 20 sơ đồ…) gộp thành một dòng: liên tiếp, cùng người, cùng hành động
+    // và đối tượng, cách nhau không quá 15 phút, từ 3 mục trở lên. Bấm dòng gộp để xem từng mục.
+    activityRows() {
+      const rows = []
+      const keyOf = (a) => `${a.source || 'spec'}|${a.user_id?._id || a.user_id || ''}|${a.action}|${a.target_type}|${a.version_number || ''}`
+      let run = []
+      const flush = () => {
+        if (run.length >= 3) rows.push({ key: `g-${run[0]._id}`, items: run, summary: this.groupSummary(run) })
+        else run.forEach((a) => rows.push({ key: a._id, items: [a] }))
+        run = []
+      }
+      for (const a of this.filteredActivities) {
+        const prev = run[run.length - 1]
+        const near = prev && Math.abs(new Date(prev.created_at) - new Date(a.created_at)) <= 15 * 60 * 1000
+        if (prev && (keyOf(prev) !== keyOf(a) || !near || a.source === 'work')) flush()
+        run.push(a)
+      }
+      flush()
+      return rows
+    },
     paginatedActivities() {
       const start = (this.pagination.currentPage - 1) * this.pagination.pageSize
       const end = start + parseInt(this.pagination.pageSize)
-      return this.filteredActivities.slice(start, end)
+      return this.activityRows.slice(start, end)
     },
 
     // Calculate visible pages for pagination
@@ -516,7 +559,7 @@ export default {
     },
   },
   watch: {
-    filteredActivities: {
+    activityRows: {
       handler() {
         this.updatePagination()
       },
@@ -831,7 +874,7 @@ export default {
       if (activity.source === 'work') return activity.details.message
       // Use details.message if available (preferred)
       // Câu đã lưu chỉ dùng khi là tiếng Việt và không chứa mã nội bộ; còn lại dựng lại từ hành động/đối tượng
-      const stored = activity.details?.message
+      const stored = humanizeCodes(activity.details?.message)
       if (stored && / (đã|vừa) /.test(stored) && !/[0-9a-f]{24}/.test(stored) && !/\b(created|imported|saved|updated|deleted|generated)\b/i.test(stored)) {
         return stored
       }
@@ -1056,8 +1099,30 @@ export default {
     },
 
     // Pagination methods
+    toggleGroup(key) {
+      this.openGroups = { ...this.openGroups, [key]: !this.openGroups[key] }
+    },
+    /** Câu tóm tắt cho dòng gộp: phần chung đầu câu + số mục + vài tên đầu ("… đã tạo use case (12): A, B, C…"). */
+    groupSummary(items) {
+      const texts = items.map((a) => this.formatActivityText(a) || '')
+      let prefix = texts[0]
+      for (const t of texts) while (prefix && !t.startsWith(prefix)) prefix = prefix.slice(0, -1)
+      prefix = prefix.slice(0, prefix.lastIndexOf(' ') + 1)
+      if (!/ (đã|vừa) /.test(prefix)) {
+        const who = items[0].user_id?.name || 'Hệ thống'
+        return `${who} đã thực hiện ${items.length} thao tác: ${actionLabel(items[0].action).toLowerCase()}`
+      }
+      let suffix = texts[0].slice(prefix.length)
+      for (const t of texts) while (suffix && !t.endsWith(suffix)) suffix = suffix.slice(1)
+      // chỉ cắt đuôi chung khi đó là cụm bổ nghĩa (" ở phiên bản 1.0"), tránh cắt mất chữ cuối của tên ("… sách")
+      const cut = suffix.search(/ (ở|trong|tại|vào) /)
+      suffix = cut >= 0 ? suffix.slice(cut) : ''
+      const names = texts.map((t) => t.slice(prefix.length, t.length - suffix.length).trim()).filter(Boolean)
+      const shown = names.slice(0, 3).join(', ') + (names.length > 3 ? '…' : '')
+      return `${prefix.trim()} (${items.length})${shown ? ': ' + shown : ''}${suffix.trimEnd()}`
+    },
     updatePagination() {
-      const totalItems = this.filteredActivities.length
+      const totalItems = this.activityRows.length
       const pageSize = parseInt(this.pagination.pageSize)
 
       this.pagination.totalPages = Math.ceil(totalItems / pageSize)
@@ -1329,7 +1394,7 @@ export default {
 }
 
 .log-card {
-  background: white;
+  background: var(--surface);
   border-radius: var(--radius-field);
   padding: 24px;
   display: flex;
@@ -1403,7 +1468,7 @@ export default {
 
 /* Enhanced Activity Logs Section */
 .activity-logs-section {
-  background: white;
+  background: var(--surface);
   border-radius: var(--radius);
   padding: 32px;
   box-shadow: var(--shadow);
@@ -1487,7 +1552,7 @@ export default {
   padding: 6px 10px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
-  background: white;
+  background: var(--surface);
   color: var(--text);
   font-size: 0.8rem;
   cursor: pointer;
@@ -1530,7 +1595,7 @@ export default {
   padding: 8px;
   border: 1.5px solid var(--border);
   border-radius: 999px;
-  background: white;
+  background: var(--surface);
   color: var(--muted);
   cursor: pointer;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
@@ -1572,7 +1637,7 @@ export default {
   position: absolute;
   top: calc(100% + 8px);
   left: 0;
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-field);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
@@ -1621,7 +1686,7 @@ export default {
   width: 100%;
   padding: 12px 18px;
   border: none;
-  background: white;
+  background: var(--surface);
   color: var(--text);
   font-size: 0.875rem;
   text-align: left;
@@ -1702,7 +1767,7 @@ export default {
   border-radius: var(--radius-field);
   font-size: 0.875rem;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  background: white;
+  background: var(--surface);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
 }
 
@@ -1721,7 +1786,7 @@ export default {
   padding: 8px;
   border: 1.5px solid var(--border);
   border-radius: 999px;
-  background: white;
+  background: var(--surface);
   color: var(--muted);
   cursor: pointer;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
@@ -1767,7 +1832,7 @@ export default {
   padding: 8px;
   border: 1.5px solid var(--border);
   border-radius: 999px;
-  background: white;
+  background: var(--surface);
   color: var(--muted);
   cursor: pointer;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
@@ -1982,7 +2047,7 @@ export default {
   border-bottom: 1px solid var(--border);
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   position: relative;
-  background: white;
+  background: var(--surface);
   border-left: 5px solid transparent;
   overflow: hidden;
   word-wrap: break-word;
@@ -2134,7 +2199,7 @@ export default {
 }
 
 .log-icon.version {
-  background: #fef3c7;
+  background: var(--warning-soft);
   color: var(--danger);
 }
 
@@ -2215,7 +2280,7 @@ export default {
   align-items: center;
   gap: 4px;
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
   padding: 2px 8px;
   border-radius: var(--radius-field);
   font-size: 0.65rem;
@@ -2238,7 +2303,7 @@ export default {
 
 .log-action-badge {
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
   padding: 6px 12px;
   border-radius: var(--radius-sm);
   font-size: 0.75rem;
@@ -2287,7 +2352,7 @@ export default {
 }
 
 .log-version-badge:hover {
-  background: #fde68a;
+  background: var(--warning-soft);
   transform: translateY(-1px);
   box-shadow: 0 4px 12px rgba(217, 119, 6, 0.3);
 }
@@ -2327,7 +2392,7 @@ export default {
 }
 
 .log-message :deep(.highlight) {
-  background: #fef3c7;
+  background: var(--warning-soft);
   padding: 1px 2px;
   border-radius: var(--radius-sm);
   font-weight: 600;
@@ -2379,7 +2444,7 @@ export default {
 
 
 .log-level.error {
-  background: #fecaca;
+  background: var(--danger-soft);
   color: var(--danger);
 }
 
@@ -2389,7 +2454,7 @@ export default {
 }
 
 .log-level.warning {
-  background: #fed7aa;
+  background: var(--warning-soft);
   color: var(--danger);
 }
 
@@ -2434,7 +2499,7 @@ export default {
   height: 36px;
   border: 1.5px solid var(--border);
   border-radius: var(--radius-field);
-  background: white;
+  background: var(--surface);
   color: var(--muted);
   cursor: pointer;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
@@ -2483,7 +2548,7 @@ export default {
   height: 36px;
   border: 1.5px solid var(--border);
   border-radius: var(--radius-field);
-  background: white;
+  background: var(--surface);
   color: var(--muted);
   cursor: pointer;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
@@ -2517,7 +2582,7 @@ export default {
 .page-btn.active {
   background: var(--ink);
   border-color: var(--ink);
-  color: white;
+  color: var(--ink-text);
   box-shadow: var(--shadow);
   transform: translateY(-2px);
 }
@@ -2541,7 +2606,7 @@ export default {
   padding: 4px 8px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
-  background: white;
+  background: var(--surface);
   color: var(--text);
   font-size: 0.8rem;
   cursor: pointer;
@@ -2553,7 +2618,7 @@ export default {
   border: none;
   border-radius: 999px;
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
   cursor: pointer;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   font-size: 0.875rem;

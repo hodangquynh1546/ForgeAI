@@ -29,6 +29,11 @@ watch(
   },
 )
 const groupByEpic = ref(false)
+// Bộ lọc ít dùng nằm trong hàng mở rộng; số trên nút = số bộ lọc đang bật trong hàng đó (kể cả khi hàng đang đóng).
+const moreCount = computed(
+  () => ['priority', 'epicId', 'refinement', 'label'].filter((k) => filters[k]).length + (filters.unplanned ? 1 : 0) + (filters.showSubtasks ? 0 : 1),
+)
+const moreOpen = ref(false)
 
 function buildQuery(f) {
   const p = new URLSearchParams({ size: String(PAGE_SIZE) })
@@ -145,7 +150,10 @@ async function quickCreate() {
   <section class="wk-card wk-stack">
     <div class="wk-between">
       <h2>Product Backlog <span v-if="items" class="wk-muted wk-small">({{ total }} công việc)</span></h2>
-      <label class="wk-check"><input v-model="groupByEpic" type="checkbox" /> Nhóm theo Epic</label>
+      <div class="wk-row">
+        <label class="wk-check"><input v-model="groupByEpic" type="checkbox" /> Nhóm theo Epic</label>
+        <ExportMenu :options="[{ label: 'Công việc (theo bộ lọc hiện tại)', path: `/api/projects/${whId}/export/issues?${exportQuery}` }]" :print="false" />
+      </div>
     </div>
 
     <form v-if="can('EDIT_ISSUES')" class="wk-row" @submit.prevent="quickCreate">
@@ -157,41 +165,53 @@ async function quickCreate() {
       <span v-if="quick.error" class="wk-error-line">{{ quick.error }}</span>
     </form>
 
-    <div class="wk-filters">
-      <ExportMenu :options="[{ label: 'Công việc (theo bộ lọc hiện tại)', path: `/api/projects/${whId}/export/issues?${exportQuery}` }]" :print="false" />
-      <input v-model="filters.q" type="search" :placeholder="`Tìm theo tiêu đề hoặc mã (${project?.key || 'ABC'}-12)…`" aria-label="Tìm kiếm" />
-      <select v-model="filters.type" aria-label="Loại">
-        <option value="">Mọi loại</option>
-        <option v-for="t in ISSUE_TYPES" :key="t" :value="t">{{ TYPE_LABELS[t] }}</option>
-      </select>
-      <select v-model="filters.status" aria-label="Trạng thái">
-        <option value="">Mọi trạng thái</option>
-        <option v-for="s in workflow.enabled" :key="s" :value="s">{{ workflow.names[s] }}</option>
-      </select>
-      <select v-model="filters.priority" aria-label="Độ ưu tiên">
-        <option value="">Mọi độ ưu tiên</option>
-        <option v-for="p in ISSUE_PRIORITIES" :key="p" :value="p">{{ PRIORITY_LABELS[p] }}</option>
-      </select>
-      <select v-model="filters.assignee" aria-label="Người phụ trách">
-        <option value="">Mọi người</option>
-        <option value="UNASSIGNED">Chưa giao</option>
-        <option v-for="m in members ?? []" :key="m.userId" :value="m.userId">{{ m.fullName }}</option>
-      </select>
-      <select v-model="filters.epicId" aria-label="Epic">
-        <option value="">Mọi Epic</option>
-        <option v-for="e in epics?.items ?? []" :key="e.id" :value="e.id">{{ e.key }} · {{ e.title }}</option>
-      </select>
-      <select v-model="filters.refinement" aria-label="Làm rõ">
-        <option value="">Mọi mức làm rõ</option>
-        <option v-for="r in REFINEMENTS" :key="r" :value="r">{{ REFINEMENT_LABELS[r] }}</option>
-      </select>
-      <select v-model="filters.label" aria-label="Nhãn">
-        <option value="">Mọi nhãn</option>
-        <option v-for="l in labels ?? []" :key="l" :value="l">{{ l }}</option>
-      </select>
-      <label class="wk-check"><input v-model="filters.unplanned" type="checkbox" /> Chưa vào Sprint</label>
-      <label class="wk-check"><input v-model="filters.showSubtasks" type="checkbox" /> Hiện Sub-task</label>
-      <button v-if="filtered" type="button" class="wk-btn wk-btn-secondary wk-btn-small" @click="clearFilters">Xóa bộ lọc</button>
+    <div class="wk-sticky-bar bl-filters">
+      <div class="wk-filters">
+        <input v-model="filters.q" type="search" :placeholder="`Tìm theo tiêu đề hoặc mã (${project?.key || 'ABC'}-12)…`" aria-label="Tìm kiếm" />
+        <select v-model="filters.type" aria-label="Loại">
+          <option value="">Mọi loại</option>
+          <option v-for="t in ISSUE_TYPES" :key="t" :value="t">{{ TYPE_LABELS[t] }}</option>
+        </select>
+        <select v-model="filters.status" aria-label="Trạng thái">
+          <option value="">Mọi trạng thái</option>
+          <option v-for="s in workflow.enabled" :key="s" :value="s">{{ workflow.names[s] }}</option>
+        </select>
+        <select v-model="filters.assignee" aria-label="Người phụ trách">
+          <option value="">Mọi người</option>
+          <option value="UNASSIGNED">Chưa giao</option>
+          <option v-for="m in members ?? []" :key="m.userId" :value="m.userId">{{ m.fullName }}</option>
+        </select>
+        <button
+          type="button"
+          class="wk-btn wk-btn-secondary wk-btn-small bl-more"
+          :class="{ on: moreOpen }"
+          :aria-expanded="moreOpen"
+          @click="moreOpen = !moreOpen"
+        >
+          Bộ lọc khác<span v-if="moreCount" class="bl-count">{{ moreCount }}</span> <span aria-hidden="true">{{ moreOpen ? '▴' : '▾' }}</span>
+        </button>
+        <button v-if="filtered" type="button" class="wk-btn wk-btn-secondary wk-btn-small" @click="clearFilters">Xóa bộ lọc</button>
+      </div>
+      <div v-if="moreOpen" class="wk-filters bl-more-row">
+        <select v-model="filters.priority" aria-label="Độ ưu tiên">
+          <option value="">Mọi độ ưu tiên</option>
+          <option v-for="p in ISSUE_PRIORITIES" :key="p" :value="p">{{ PRIORITY_LABELS[p] }}</option>
+        </select>
+        <select v-model="filters.epicId" aria-label="Epic">
+          <option value="">Mọi Epic</option>
+          <option v-for="e in epics?.items ?? []" :key="e.id" :value="e.id">{{ e.key }} · {{ e.title }}</option>
+        </select>
+        <select v-model="filters.refinement" aria-label="Làm rõ">
+          <option value="">Mọi mức làm rõ</option>
+          <option v-for="r in REFINEMENTS" :key="r" :value="r">{{ REFINEMENT_LABELS[r] }}</option>
+        </select>
+        <select v-model="filters.label" aria-label="Nhãn">
+          <option value="">Mọi nhãn</option>
+          <option v-for="l in labels ?? []" :key="l" :value="l">{{ l }}</option>
+        </select>
+        <label class="wk-check"><input v-model="filters.unplanned" type="checkbox" /> Chưa vào Sprint</label>
+        <label class="wk-check"><input v-model="filters.showSubtasks" type="checkbox" /> Hiện Sub-task</label>
+      </div>
     </div>
 
     <p v-if="loadError || actionError" class="wk-error-line">{{ loadError || actionError }}</p>
@@ -216,3 +236,12 @@ async function quickCreate() {
     </div>
   </section>
 </template>
+
+<style scoped>
+.bl-filters { display: flex; flex-direction: column; gap: 6px; }
+.bl-filters .wk-filters input[type='search'] { flex: 1 1 260px; }
+.bl-filters .wk-btn-small { height: 32px; }
+.bl-more { display: inline-flex; align-items: center; gap: 6px; }
+.bl-more.on { background: var(--sunken); }
+.bl-count { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--ink); color: var(--ink-text); font-size: 11px; line-height: 18px; text-align: center; }
+</style>

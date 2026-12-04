@@ -1,4 +1,5 @@
 <script setup>
+import { appConfirm } from '@/utils/dialog'
 import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { wh, whUser } from '../client'
@@ -83,7 +84,7 @@ async function run(action) {
   }
 }
 const changeRole = (m, role) => run(() => wh(memberPath(m.userId), { method: 'PUT', body: { role } }))
-const removeMember = (m) => window.confirm(`Xóa ${m.fullName} khỏi team?`) && run(() => wh(memberPath(m.userId), { method: 'DELETE' }))
+const removeMember = async (m) => await appConfirm(`Xóa ${m.fullName} khỏi team?`) && run(() => wh(memberPath(m.userId), { method: 'DELETE' }))
 const candidates = computed(() => (wsMembers.data.value ?? []).filter((wm) => !(members.data.value ?? []).some((m) => m.userId === wm.userId)))
 const add = reactive({ userId: '', role: 'MEMBER' })
 const addMember = () =>
@@ -92,7 +93,7 @@ const addMember = () =>
     add.userId = ''
   })
 async function leave() {
-  if (!me.value || !window.confirm(`Rời team ${team.value.name}?`)) return
+  if (!me.value || !await appConfirm(`Rời team ${team.value.name}?`)) return
   try {
     await wh(memberPath(me.value.id), { method: 'DELETE' })
     router.push(`/org/workspaces/${team.value.workspaceId}`)
@@ -115,9 +116,9 @@ async function settingsRun(action, success) {
   }
 }
 const saveSettings = () => settingsRun(() => wh(`/api/teams/${id.value}`, { method: 'PUT', body: { name: settings.name, description: settings.description } }), 'Đã lưu thay đổi.')
-function toggleArchive() {
+async function toggleArchive() {
   if (team.value.archived) return settingsRun(() => wh(`/api/teams/${id.value}/unarchive`, { method: 'POST' }), 'Đã khôi phục team.')
-  if (window.confirm('Lưu trữ team này? Team sẽ chuyển sang chế độ chỉ xem.')) settingsRun(() => wh(`/api/teams/${id.value}/archive`, { method: 'POST' }), 'Đã lưu trữ team.')
+  if (await appConfirm('Lưu trữ team này? Team sẽ chuyển sang chế độ chỉ xem.')) settingsRun(() => wh(`/api/teams/${id.value}/archive`, { method: 'POST' }), 'Đã lưu trữ team.')
 }
 </script>
 

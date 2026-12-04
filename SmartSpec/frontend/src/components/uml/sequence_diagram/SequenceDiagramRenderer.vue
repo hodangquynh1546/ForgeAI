@@ -833,6 +833,7 @@
 </template>
 
 <script>
+import { appAlert, appConfirm } from '@/utils/dialog'
 import {
   createMessage,
   updateMessage,
@@ -2089,7 +2090,7 @@ export default {
         this.isExporting = true
         const allElements = [...this.computedLifelines, ...this.computedFragments]
         if (allElements.length === 0) {
-          alert('Không có nội dung để xuất!')
+          appAlert('Không có nội dung để xuất!')
           return
         }
 
@@ -2161,7 +2162,7 @@ export default {
         })
       } catch (err) {
         console.error('Error exporting PNG:', err)
-        alert('Lỗi khi xuất PNG:' + err.message)
+        appAlert('Lỗi khi xuất PNG:' + err.message)
       } finally {
         this.isExporting = false
       }
@@ -2170,7 +2171,7 @@ export default {
     exportAsSVG() {
       const allElements = [...this.computedLifelines, ...this.computedFragments]
       if (allElements.length === 0) {
-        alert('Không có nội dung để xuất!')
+        appAlert('Không có nội dung để xuất!')
         return
       }
 
@@ -2380,7 +2381,7 @@ export default {
     async saveForm() {
       const diagramId = this.diagramId || this.diagramData?.id || this.diagramData?._id
       if (!diagramId) {
-        alert('Không tìm thấy mã sơ đồ')
+        appAlert('Không tìm thấy mã sơ đồ')
         return
       }
 
@@ -2392,7 +2393,7 @@ export default {
 
         if (this.formModal.type === 'lifeline') {
           if (!this.formModal.data.name.trim()) {
-            alert('Cần nhập tên đường sống')
+            appAlert('Cần nhập tên đường sống')
             this.isCrudLoading = false
             this.hideSavingIndicator()
             return
@@ -2404,14 +2405,14 @@ export default {
             })
           } else {
             // Note: Creating lifelines might need special handling
-            alert('Chưa hỗ trợ tạo đường sống mới qua API')
+            appAlert('Chưa hỗ trợ tạo đường sống mới qua API')
             this.isCrudLoading = false
             this.hideSavingIndicator()
             return
           }
         } else if (this.formModal.type === 'message') {
           if (!this.formModal.data.from || !this.formModal.data.to || !this.formModal.data.content) {
-            alert('Cần có nguồn, đích và nội dung')
+            appAlert('Cần có nguồn, đích và nội dung')
             this.isCrudLoading = false
             this.hideSavingIndicator()
             return
@@ -2433,7 +2434,7 @@ export default {
           }
         } else if (this.formModal.type === 'fragment') {
           if (!this.formModal.data.type) {
-            alert('Cần chọn loại khối')
+            appAlert('Cần chọn loại khối')
             this.isCrudLoading = false
             this.hideSavingIndicator()
             return
@@ -2469,19 +2470,19 @@ export default {
         this.isCrudLoading = false
       } catch (error) {
         console.error('Error saving:', error)
-        alert('Lưu thất bại:' + (error.response?.data?.message || error.message))
+        appAlert('Lưu thất bại:' + (error.response?.data?.message || error.message))
         this.hideSavingIndicator()
         this.isCrudLoading = false
       }
     },
     async confirmDelete(type, element) {
-      if (!confirm(`Bạn có chắc muốn xoá ${type} này?`)) {
+      if (!await appConfirm(`Bạn có chắc muốn xoá ${type} này?`)) {
         return
       }
 
       const diagramId = this.diagramId || this.diagramData?.id || this.diagramData?._id
       if (!diagramId) {
-        alert('Không tìm thấy mã sơ đồ')
+        appAlert('Không tìm thấy mã sơ đồ')
         return
       }
 
@@ -2517,7 +2518,7 @@ export default {
         this.deletingElementId = null
       } catch (error) {
         console.error('Error deleting:', error)
-        alert('Xoá thất bại:' + (error.response?.data?.message || error.message))
+        appAlert('Xoá thất bại:' + (error.response?.data?.message || error.message))
         this.hideSavingIndicator()
         this.isCrudLoading = false
         this.deletingElementId = null

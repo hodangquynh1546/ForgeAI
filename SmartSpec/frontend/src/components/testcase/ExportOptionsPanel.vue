@@ -788,7 +788,7 @@ export default {
 }
 
 .export-modal {
-  background: white;
+  background: var(--surface);
   border-radius: var(--radius-field);
   width: 90%;
   max-width: 500px;
@@ -868,7 +868,7 @@ export default {
   padding: 1rem;
   border: 2px solid var(--border);
   border-radius: var(--radius-sm);
-  background: white;
+  background: var(--surface);
   transition: all 0.2s ease;
   cursor: pointer;
 }
@@ -890,7 +890,7 @@ export default {
   align-items: center;
   justify-content: center;
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
   flex-shrink: 0;
 }
 
@@ -946,7 +946,7 @@ export default {
 
 .checkbox-option input:checked + .checkmark::after {
   content: '✓';
-  color: white;
+  color: var(--ink-text);
   font-size: 12px;
   font-weight: bold;
 }
@@ -1004,7 +1004,7 @@ export default {
 
 .btn-primary {
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
 }
 
 .btn-primary:hover:not(:disabled) {
@@ -1018,7 +1018,7 @@ export default {
 }
 
 .btn-secondary {
-  background: white;
+  background: var(--surface);
   color: var(--text);
   border: 1px solid var(--border-strong);
 }
@@ -1037,7 +1037,7 @@ export default {
   width: 16px;
   height: 16px;
   border: 2px solid transparent;
-  border-top: 2px solid white;
+  border-top: 2px solid var(--surface);
   border-radius: 50%;
   animation: spin 1s linear infinite;
 }
@@ -1065,7 +1065,7 @@ export default {
   padding: 0.75rem;
   border: 2px solid var(--border);
   border-radius: var(--radius-sm);
-  background: white;
+  background: var(--surface);
   cursor: pointer;
   transition: all 0.2s ease;
 }
@@ -1155,7 +1155,7 @@ export default {
   gap: 0.5rem;
   padding: 0.5rem;
   border-radius: var(--radius-sm);
-  background: white;
+  background: var(--surface);
   margin-bottom: 0.25rem;
 }
 
@@ -1222,7 +1222,7 @@ export default {
   margin-bottom: 0.5rem;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: white;
+  background: var(--surface);
   overflow: hidden;
 }
 
@@ -1319,7 +1319,7 @@ export default {
 .testcase-option.nested {
   margin-bottom: 0.5rem;
   padding: 0.5rem;
-  background: white;
+  background: var(--surface);
   border-radius: var(--radius-sm);
   border: 1px solid var(--border);
 }
@@ -1427,7 +1427,7 @@ export default {
 }
 
 .field-option:hover {
-  background: white;
+  background: var(--surface);
 }
 
 .field-option input[type="checkbox"] {
@@ -1473,7 +1473,7 @@ export default {
   gap: 0.5rem;
   padding: 0.5rem 1rem;
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
   border: none;
   border-radius: 999px;
   font-size: 0.875rem;
@@ -1519,7 +1519,7 @@ export default {
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   padding: 1rem;
-  background: white;
+  background: var(--surface);
 }
 
 .sheet-header {
@@ -1625,7 +1625,7 @@ export default {
 
 /* Test Case Selector Modal */
 .testcase-selector-modal {
-  background: white;
+  background: var(--surface);
   border-radius: var(--radius-field);
   width: 90%;
   max-width: 600px;
@@ -1655,7 +1655,7 @@ export default {
   cursor: pointer;
   transition: background-color 0.2s;
   margin-bottom: 0.25rem;
-  background: white;
+  background: var(--surface);
   border: 1px solid transparent;
 }
 

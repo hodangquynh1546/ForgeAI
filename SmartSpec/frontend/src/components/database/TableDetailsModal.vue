@@ -205,15 +205,15 @@ export default {
 
       const descriptions = {
         'one-to-one': isOutgoing
-          ? `One record in this table relates to exactly one record in ${to_table}`
-          : `One record in ${from_table} relates to exactly one record in this table`,
+          ? `Một bản ghi ở bảng này ứng với đúng một bản ghi ở ${to_table}`
+          : `Một bản ghi ở ${from_table} ứng với đúng một bản ghi ở bảng này`,
         'one-to-many': isOutgoing
-          ? `One record in this table can relate to many records in ${to_table}`
-          : `Many records in ${from_table} can relate to one record in this table`,
+          ? `Một bản ghi ở bảng này có thể ứng với nhiều bản ghi ở ${to_table}`
+          : `Nhiều bản ghi ở ${from_table} có thể ứng với một bản ghi ở bảng này`,
         'many-to-one': isOutgoing
-          ? `Many records in this table can relate to one record in ${to_table}`
-          : `One record in ${from_table} can relate to many records in this table`,
-        'many-to-many': `Many records in ${from_table} relate to many records in ${to_table}`,
+          ? `Nhiều bản ghi ở bảng này có thể ứng với một bản ghi ở ${to_table}`
+          : `Một bản ghi ở ${from_table} có thể ứng với nhiều bản ghi ở bảng này`,
+        'many-to-many': `Nhiều bản ghi ở ${from_table} ứng với nhiều bản ghi ở ${to_table}`,
       }
 
       return descriptions[type] || 'Quan hệ giữa các bảng'
@@ -291,7 +291,7 @@ export default {
 }
 
 .modal-content {
-  background: white;
+  background: var(--surface);
   border-radius: var(--radius-field);
   width: 90%;
   max-width: 900px;
@@ -508,7 +508,7 @@ export default {
 }
 
 .data-type {
-  font-family: 'Courier New', monospace;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 0.875rem;
   color: var(--text);
 }
@@ -547,7 +547,7 @@ export default {
 
 .attribute.default {
   background: var(--muted);
-  color: white;
+  color: var(--ink-text);
 }
 
 .col-relations {
@@ -594,7 +594,7 @@ export default {
   padding: 16px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: white;
+  background: var(--surface);
   transition: all 0.2s ease;
 }
 
@@ -694,7 +694,7 @@ export default {
 .sql-preview pre {
   margin: 0;
   color: var(--muted);
-  font-family: 'Courier New', monospace;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 0.875rem;
   line-height: 1.4;
 }
@@ -734,7 +734,7 @@ export default {
 .btn-primary {
   padding: 10px 20px;
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
   border: none;
   border-radius: 999px;
   font-weight: 600;

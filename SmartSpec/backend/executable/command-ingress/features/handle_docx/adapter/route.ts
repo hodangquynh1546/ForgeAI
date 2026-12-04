@@ -1,8 +1,13 @@
 import { Router } from 'express';
 import { ReadDocxController } from './controller'; // Giả sử controller ở cùng thư mục
+import { guardProjectResources } from "../../../middlewares/projectAccess";
+import { requireAuthorizedUser } from "../../../middlewares/auth";
 
 export default function initReadDocxRoute(controller: ReadDocxController): Router {
     const router = Router();
+    // chỉ thành viên dự án (không phải người xem) được thêm đầu vào cho phiên bản
+    router.use(requireAuthorizedUser);
+    guardProjectResources(router, ["project_id", "version_id"]);
     const processDocxHandler = controller.processDocx.bind(controller);
 
     /**

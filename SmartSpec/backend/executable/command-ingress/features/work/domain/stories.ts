@@ -1,3 +1,4 @@
+import env from "../../../utils/env";
 import { callWorkAs } from "../../core/workClient";
 import { latestSpecVersion, lineageOf, usecaseLines, usecasesOf } from "./requirements";
 import { usecaseIssues } from "./progress";
@@ -24,7 +25,10 @@ export function storyFromUsecase(uc: any, version: string): { type: "USER_STORY"
 }
 
 export class StoryError extends Error {
-  constructor(public status: number, public code: string, message: string) { super(message); }
+  constructor(public status: number, public code: string, message: string) {
+    super(message);
+    Object.setPrototypeOf(this, StoryError.prototype); // giữ instanceof (nếu không route trả 500 thay vì mã lỗi)
+  }
 }
 
 export async function createMissingStories(userId: string, bearer: string, projectId: string, only?: string[]) {
@@ -33,7 +37,11 @@ export async function createMissingStories(userId: string, bearer: string, proje
   const spec = await latestSpecVersion(projectId);
   if (!spec) throw new StoryError(409, "NO_SPEC", "Chưa có phiên bản đặc tả hoàn tất");
   const issues = await usecaseIssues(projectId);
-  if (!issues) throw new StoryError(502, "WORK_UNAVAILABLE", "Không đọc được task của use case ở mục Công việc");
+  if (!issues) {
+    // Chế độ Bridge: ForgeBridge tự tạo story cho mỗi use case (vài giây sau khi ghi), API này của Công việc chỉ có ở chế độ Lõi.
+    if (env.WORKHUB_ENABLED) throw new StoryError(409, "BRIDGE_MODE", "Hệ thống đang chạy chế độ Bridge: mỗi use case tự có story ở mục Công việc vài giây sau khi ghi, không cần tạo thêm. Xem bằng danh sách task.");
+    throw new StoryError(502, "WORK_UNAVAILABLE", "Không đọc được task của use case ở mục Công việc");
+  }
   const covered = new Set(issues.map((i: any) => i.spec?.usecaseId).filter(Boolean));
   const created: Array<{ usecaseId: string; key: string; id: string }> = [];
   const failed: Array<{ usecaseId: string; error: string }> = [];

@@ -971,6 +971,7 @@
 </template>
 
 <script>
+import { appConfirm } from '@/utils/dialog'
 import { getProjectDetail } from '@/api/project'
 import { usecaseApi, importUsecaseDiagram } from '@/api/project'
 import {
@@ -1813,7 +1814,7 @@ export default {
       const diagramType = diagram._type || 'usecase'
 
       if (
-        !confirm(`Are you sure you want to delete "${diagramName}"? This action cannot be undone.`)
+        !await appConfirm(`Xoá sơ đồ "${diagramName}"? Không thể hoàn tác.`)
       ) {
         return
       }
@@ -3078,7 +3079,7 @@ export default {
   gap: 8px;
   padding: 12px 24px;
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
   border: none;
   border-radius: 999px;
   font-weight: 600;
@@ -3132,7 +3133,7 @@ export default {
   align-items: center;
   gap: 8px;
   padding: 10px 20px;
-  background: white;
+  background: var(--surface);
   color: var(--text);
   border: 1.5px solid var(--border);
   border-radius: 999px;
@@ -3220,7 +3221,7 @@ export default {
 }
 
 .diagram-section {
-  background: white;
+  background: var(--surface);
   border-radius: var(--radius);
   padding: 32px;
   box-shadow: var(--shadow);
@@ -3298,7 +3299,7 @@ export default {
   width: 36px;
   height: 36px;
   padding: 0;
-  background: white;
+  background: var(--surface);
   border: 1.5px solid var(--border);
   border-radius: 999px;
   color: var(--muted);
@@ -3358,7 +3359,7 @@ export default {
   gap: 6px;
   padding: 8px 16px;
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
   border: none;
   border-radius: 999px;
   font-weight: 600;
@@ -3426,7 +3427,7 @@ export default {
   font-size: 0.875rem;
   width: 280px;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  background: white;
+  background: var(--surface);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
 }
 
@@ -3490,7 +3491,7 @@ export default {
 
 /* Diagram Cards */
 .diagram-card {
-  background: white;
+  background: var(--surface);
   border-radius: var(--radius);
   overflow: hidden;
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
@@ -3734,8 +3735,10 @@ export default {
 
 /* Empty Section */
 .empty-section {
+  grid-column: 1 / -1;
+  width: 100%;
   text-align: center;
-  padding: 60px 20px;
+  padding: 48px 20px;
   min-width: 300px;
   display: flex;
   flex-direction: column;
@@ -3873,7 +3876,7 @@ export default {
 }
 
 .modal-content {
-  background: white;
+  background: var(--surface);
   border-radius: var(--radius);
   width: 90%;
   max-width: 500px;
@@ -3978,7 +3981,7 @@ export default {
   border-radius: var(--radius-field);
   font-size: 0.875rem;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  background: white;
+  background: var(--surface);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
 }
 
@@ -4011,7 +4014,7 @@ export default {
   justify-content: center;
   padding: 100px 40px;
   color: var(--muted);
-  background: white;
+  background: var(--surface);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
   animation: fadeInUp 0.5s ease;
@@ -4061,7 +4064,7 @@ export default {
   position: absolute;
   top: calc(100% + 8px);
   left: 0;
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-field);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
@@ -4417,7 +4420,7 @@ export default {
   padding: 0;
   border: 1.5px solid var(--border);
   border-radius: 999px;
-  background: white;
+  background: var(--surface);
   color: var(--muted);
   cursor: pointer;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
@@ -4461,7 +4464,7 @@ export default {
   max-width: 300px;
   max-height: 400px;
   overflow-y: auto;
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-field);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
@@ -4506,7 +4509,7 @@ export default {
   width: 100%;
   padding: 12px 18px;
   border: none;
-  background: white;
+  background: var(--surface);
   color: var(--text);
   font-size: 0.875rem;
   text-align: left;

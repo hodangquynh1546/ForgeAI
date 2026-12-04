@@ -97,6 +97,10 @@ export class ProjectController extends BaseController {
         handleServiceResponse(new ServiceResponse(ResponseStatus.Failed, 'Project not found or access denied', null, 404), res);
         return;
       }
+      if (typeof deleted === 'object' && deleted.busy) {
+        handleServiceResponse(new ServiceResponse(ResponseStatus.Failed, deleted.busy, null, 409), res);
+        return;
+      }
       handleServiceResponse(new ServiceResponse(ResponseStatus.Success, "Project deleted successfully", null, 204), res);
     });
   };

@@ -626,6 +626,7 @@
 </template>
 
 <script setup>
+import { appAlert, appConfirm } from '@/utils/dialog'
 import { priorityLabel } from '@/utils/fieldLabels'
 import { ref, watch, computed } from 'vue'
 import { updateTableInDatabase, getDatabaseById, usecaseApi } from '@/api/project'
@@ -754,8 +755,8 @@ const saveColumn = (idx) => {
   }
 }
 
-const deleteColumn = (idx) => {
-  if (confirm('Xoá cột này?')) {
+const deleteColumn = async (idx) => {
+  if (await appConfirm('Xoá cột này?')) {
     editedItem.value.columns.splice(idx, 1)
     editingColumnIdx.value = -1
   }
@@ -831,7 +832,7 @@ const saveChanges = async () => {
         }
       } catch (error) {
         console.error('Error saving column:', error)
-        alert('Lưu cột thất bại:' + (error.response?.data?.message || error.message))
+        appAlert('Lưu cột thất bại:' + (error.response?.data?.message || error.message))
       }
     } else {
       // For other types, just emit
@@ -841,7 +842,7 @@ const saveChanges = async () => {
     editingColumnIdx.value = -1
   } catch (error) {
     console.error('Error saving changes:', error)
-    alert('Lưu thay đổi thất bại:' + (error.response?.data?.message || error.message))
+    appAlert('Lưu thay đổi thất bại:' + (error.response?.data?.message || error.message))
   }
 }
 
@@ -880,7 +881,7 @@ const persist = async () => {
   } catch (error) {
     console.error('Error saving field:', error)
     const errorMsg = error.response?.data?.message || error.response?.data?.error || error.message
-    alert('Lưu thay đổi thất bại: ' + errorMsg)
+    appAlert('Lưu thay đổi thất bại: ' + errorMsg)
     editedItem.value = clone(props.item)
     return false
   }
@@ -1047,12 +1048,12 @@ const addStepItem = () => {
 
 .badge.primary {
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
 }
 
 .badge.foreign {
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
 }
 
 .viz-section {
@@ -1162,7 +1163,7 @@ const addStepItem = () => {
 .add-btn {
   background: var(--ink);
   border: none;
-  color: white;
+  color: var(--ink-text);
   padding: 6px 12px;
   border-radius: 999px;
   cursor: pointer;
@@ -1296,7 +1297,7 @@ const addStepItem = () => {
 
 .save-btn {
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
 }
 
 .save-btn:hover {
@@ -1437,7 +1438,7 @@ const addStepItem = () => {
 
 .tag-edit:hover {
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
 }
 
 .tag-input {
@@ -1477,7 +1478,7 @@ const addStepItem = () => {
 
 .task-edit:hover {
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
 }
 
 .task-remove,
@@ -1509,7 +1510,7 @@ const addStepItem = () => {
 .step-add {
   background: var(--ink);
   border: none;
-  color: white;
+  color: var(--ink-text);
   cursor: pointer;
   padding: 4px 12px;
   border-radius: var(--radius-sm);
@@ -1551,7 +1552,7 @@ const addStepItem = () => {
 
 .step-edit:hover {
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
 }
 
 .step-input {
@@ -1600,12 +1601,12 @@ const addStepItem = () => {
 
 .badge.primary {
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
 }
 
 .badge.foreign {
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
 }
 
 .plain-list, .flow-list { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 13px; color: var(--text); }

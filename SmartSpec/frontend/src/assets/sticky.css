@@ -1,0 +1,55 @@
+/*
+ * Tiêu đề và bộ lọc đứng yên, chỉ nội dung cuộn (nạp sau polish.css).
+ * - Khung dự án: header + thanh tab dính ở ProjectLayout, chiều cao ghi vào --pl-top (utils/stickyStack.js);
+ *   phân hệ Công việc thêm --wk-top (lớp .wk-sticky-bar trong work.css).
+ * - Trang quản trị, trang chủ: useStickyChain tự tính `top` cho từng thanh.
+ * `position: sticky` mất tác dụng khi một phần tử cha có overflow khác visible/clip, nên các khung
+ * cũ dùng overflow: hidden/auto ở đây đổi sang clip (vẫn cắt phần tràn, không thành vùng cuộn riêng).
+ */
+
+/* Trang chủ */
+.homepage, .app-container { overflow: visible !important; overflow-x: clip !important; }
+.app-container > .main-content, .main-content > .content-area { overflow: visible !important; overflow-x: clip !important; }
+.main-content > .page-header { position: sticky; top: 0; z-index: 25; }
+.main-content > .content-area > .filter-section { position: sticky; top: 0; z-index: 24; }
+
+/* Các tab Đặc tả trong dự án */
+.project-detail-view .view-body, .view-body > .main-content, .log-management-view .log-content { overflow: visible !important; overflow-x: clip !important; }
+.usecase-content > .toolbar,
+.testcase-content > .tc-sticky,
+.database-content > .content-header,
+.uml-content > .content-header,
+.activity-logs-section > .section-header {
+  position: sticky;
+  top: var(--pl-top);
+  z-index: 12;
+  background: var(--bg);
+  padding-block: 10px;
+  margin-block: -10px 0;
+}
+/* thanh tiêu đề nằm trong thẻ trắng: nền thẻ, không phải nền trang */
+.activity-logs-section > .section-header { background: var(--surface); }
+.testcase-content > .tc-sticky { display: flex; flex-direction: column; gap: 12px; }
+.testcase-content > .tc-sticky > * { margin-bottom: 0 !important; }
+/* khung nhập nguồn bên phải trang Use case: đứng yên, tự cuộn bên trong */
+.view-body > .input-sidebar { position: sticky; top: calc(var(--pl-top) + 12px); max-height: calc(100vh - var(--pl-top) - 24px); align-self: flex-start; }
+
+/* Danh sách dài trong tab Đặc tả: một vùng cuộn duy nhất (trang). Trước đây bảng tự cuộn trong khung 600px nên
+   lăn chuột trên bảng không cuộn trang (hai lớp cuộn). Màn hình rộng: bỏ khung cuộn riêng, dòng tiêu đề cột dính
+   ngay dưới thanh lọc (`top` do useStickyChain ở ProjectLayout tính). Màn hình hẹp giữ khung cuộn để bảng rộng
+   vẫn cuộn ngang được. */
+@media (min-width: 1200px) {
+  .usecase-content .table-container,
+  .testcase-content .table-container,
+  .activity-logs-section .logs-container { max-height: none !important; overflow: visible !important; overflow-x: clip !important; }
+  /* khung bo góc bọc bảng (overflow: hidden) cũng chặn sticky: clip vẫn cắt góc mà không thành vùng cuộn */
+  .usecase-content *:has(> .table-container),
+  .testcase-content *:has(> .table-container) { overflow: clip !important; }
+  .usecase-content .table-container thead,
+  .testcase-content .table-container thead { position: sticky; z-index: 11; }
+}
+
+/* Nhãn ngắn không xuống dòng giữa chữ ("Trung bình", "Cần làm") */
+.priority-badge, .status-badge, .wk-badge, .ad-pill { white-space: nowrap; }
+/* nhãn đã viết đúng chính tả ("Trung bình"): không viết hoa từng chữ */
+.priority-badge, .status-badge { text-transform: none !important; }

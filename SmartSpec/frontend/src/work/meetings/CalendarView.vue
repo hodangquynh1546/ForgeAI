@@ -78,7 +78,7 @@ function describe(e) {
 
 <template>
   <div class="wk-stack">
-    <div class="wk-filters">
+    <div class="wk-filters wk-sticky-bar">
       <button type="button" class="wk-btn wk-btn-secondary wk-btn-small" aria-label="Tháng trước" @click="shift(-1)">‹</button>
       <h2 style="text-transform: capitalize; min-width: 140px; text-align: center">{{ title }}</h2>
       <button type="button" class="wk-btn wk-btn-secondary wk-btn-small" aria-label="Tháng sau" @click="shift(1)">›</button>

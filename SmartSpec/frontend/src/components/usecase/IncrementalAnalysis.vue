@@ -110,7 +110,7 @@ export default {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  color: white;
+  color: var(--ink-text);
   box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
   -webkit-user-select: none;
   -moz-user-select: none;
@@ -182,7 +182,7 @@ export default {
   width: 24px;
   height: 24px;
   border: 3px solid rgba(255, 255, 255, 0.3);
-  border-top: 3px solid white;
+  border-top: 3px solid var(--surface);
   border-radius: 50%;
   animation: spin 1s linear infinite;
 }

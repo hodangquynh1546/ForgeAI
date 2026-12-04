@@ -52,9 +52,9 @@ onBeforeUnmount(close)
 .app-select .material-symbols-outlined { font-size: 18px; color: var(--muted); }
 </style>
 <style>
-.app-select-menu { position: fixed; z-index: 3000; margin: 0; padding: 4px; list-style: none; background: var(--surface, #fff); border: 1px solid var(--border, #e4e4e2); border-radius: 12px; box-shadow: 0 12px 32px rgb(0 0 0 / 0.16); }
-.app-select-menu li { display: flex; align-items: center; gap: 6px; padding: 6px 10px 6px 4px; font-size: 12.5px; border-radius: 8px; cursor: pointer; color: var(--text, #0a0a0a); }
-.app-select-menu li:hover { background: var(--sunken, #efefee); }
+.app-select-menu { position: fixed; z-index: 3000; margin: 0; padding: 4px; list-style: none; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 12px 32px rgb(0 0 0 / 0.16); }
+.app-select-menu li { display: flex; align-items: center; gap: 6px; padding: 6px 10px 6px 4px; font-size: 12.5px; border-radius: 8px; cursor: pointer; color: var(--text); }
+.app-select-menu li:hover { background: var(--sunken); }
 .app-select-menu li.on { font-weight: 600; }
 .app-select-menu li .material-symbols-outlined { width: 18px; font-size: 16px; }
 </style>

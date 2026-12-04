@@ -1160,7 +1160,7 @@ export default {
 }
 
 .modal-container {
-  background: white;
+  background: var(--surface);
   border-radius: var(--radius-field);
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
   width: 100%;
@@ -1183,7 +1183,7 @@ export default {
   padding: 24px 32px;
   border-bottom: 1px solid var(--border);
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
 }
 
 .header-content {
@@ -1260,7 +1260,7 @@ export default {
 
 .step.active .step-number {
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
   box-shadow: 0 4px 12px rgba(10, 10, 10, 0.4);
 }
 
@@ -1319,7 +1319,7 @@ export default {
 
 /* Requirements Selection */
 .requirements-selection {
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   overflow: hidden;
@@ -1356,7 +1356,7 @@ export default {
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   font-size: 0.875rem;
-  background: white;
+  background: var(--surface);
 }
 
 .selection-actions {
@@ -1453,7 +1453,7 @@ export default {
   border-radius: var(--radius-field);
   font-size: 0.75rem;
   font-weight: 500;
-  text-transform: capitalize;
+  text-transform: none; /* nhãn tiếng Việt đã đúng chính tả */
 }
 
 .meta-tag.type {
@@ -1462,7 +1462,7 @@ export default {
 }
 
 .meta-tag.priority {
-  background: #fef3c7;
+  background: var(--warning-soft);
   color: var(--danger);
 }
 
@@ -1489,7 +1489,7 @@ export default {
 }
 
 .testcase-count.none {
-  background: #fef3c7;
+  background: var(--warning-soft);
   color: var(--danger);
 }
 
@@ -1521,7 +1521,7 @@ export default {
   align-items: center;
   gap: 12px;
   padding: 16px;
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
 }
@@ -1552,7 +1552,7 @@ export default {
 
 /* Generation Options */
 .generation-options {
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   padding: 20px;
@@ -1609,7 +1609,7 @@ export default {
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  color: white;
+  color: var(--ink-text);
   font-size: 12px;
   font-weight: bold;
 }
@@ -1639,7 +1639,7 @@ export default {
   height: 60px;
   border-radius: var(--radius-field);
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1726,7 +1726,7 @@ export default {
 
 /* Comparison Tabs */
 .comparison-tabs {
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   overflow: hidden;
@@ -1757,7 +1757,7 @@ export default {
 .tab-button.active {
   color: var(--ink);
   border-bottom-color: var(--ink);
-  background: white;
+  background: var(--surface);
 }
 
 .tab-button:hover:not(.active) {
@@ -1789,7 +1789,7 @@ export default {
 }
 
 .testcase-preview-item {
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   padding: 16px;
@@ -1836,7 +1836,7 @@ export default {
   border-radius: var(--radius-field);
   font-size: 0.75rem;
   font-weight: 500;
-  text-transform: capitalize;
+  text-transform: none; /* nhãn tiếng Việt đã đúng chính tả */
 }
 
 .testcase-type {
@@ -1850,7 +1850,7 @@ export default {
 }
 
 .testcase-priority.medium {
-  background: #fef3c7;
+  background: var(--warning-soft);
   color: var(--danger);
 }
 
@@ -2045,7 +2045,7 @@ export default {
 }
 
 .comparison-testcase {
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   padding: 12px;
@@ -2123,7 +2123,7 @@ export default {
 }
 
 .coverage-summary-compact {
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   padding: 12px;
@@ -2197,7 +2197,7 @@ export default {
 .overview-card {
   text-align: center;
   padding: 16px;
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   min-width: 120px;
@@ -2224,7 +2224,7 @@ export default {
 }
 
 .coverage-card {
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   padding: 16px;
@@ -2505,7 +2505,7 @@ export default {
 }
 
 .result-card.warning {
-  background: #fef3c7;
+  background: var(--warning-soft);
   border: 1px solid var(--warning);
 }
 
@@ -2525,7 +2525,7 @@ export default {
 
 .result-card.info .result-icon {
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
 }
 
 .result-card.warning .result-icon {
@@ -2588,7 +2588,7 @@ export default {
 
 .btn-primary {
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
 }
 
 .btn-primary:hover:not(:disabled) {
@@ -2604,7 +2604,7 @@ export default {
 }
 
 .btn-secondary {
-  background: white;
+  background: var(--surface);
   color: var(--text);
   border: 1px solid var(--border);
 }
@@ -2646,7 +2646,7 @@ export default {
   width: 16px;
   height: 16px;
   border: 2px solid transparent;
-  border-top: 2px solid white;
+  border-top: 2px solid var(--surface);
   margin: 0;
 }
 
@@ -2757,7 +2757,7 @@ export default {
 
 .comparison-testcase.enhanced {
   border-left: 3px solid var(--warning);
-  background: #fef3c7;
+  background: var(--warning-soft);
 }
 
 .testcase-requirements.enhanced {
@@ -2778,7 +2778,7 @@ export default {
 }
 
 .type-tag.enhanced {
-  background: #fef3c7;
+  background: var(--warning-soft);
   color: var(--danger);
 }
 
@@ -2832,7 +2832,7 @@ export default {
 
 .comparison-testcase.enhanced {
   border-left: 3px solid var(--warning);
-  background: #fef3c7;
+  background: var(--warning-soft);
 }
 
 .testcase-requirements.enhanced {
@@ -2853,7 +2853,7 @@ export default {
 }
 
 .type-tag.enhanced {
-  background: #fef3c7;
+  background: var(--warning-soft);
   color: var(--danger);
 }
 

@@ -35,9 +35,11 @@
           @refresh="handleRefreshUsecases"
           @find-conflicts="findAndHandleConflicts"
           @remove-highlight="handleRemoveHighlight"
+          @add-input="$refs.inputSidebar?.openAddForm()"
         />
         <!-- Trong template của UsecaseManagement.vue -->
         <InputSidebar
+          ref="inputSidebar"
           :inputs="inputs"
           :is-deleting-input="isDeletingInput"
           :is-processing-incremental="effectiveProcessingState.isProcessingIncremental"
@@ -1227,7 +1229,7 @@ export default {
         await this.fetchProjectData(this.project._id)
       } catch (error) {
         console.error('Error finding conflicts:', error)
-        this.toast.error(error.response?.data?.error || 'Failed to scan for duplicates.')
+        this.toast.error(error.response?.data?.error || 'Quét trùng lặp thất bại.')
       } finally {
         this.isFindingConflicts = false
       }
@@ -1519,7 +1521,7 @@ export default {
         console.error('Error resolving conflicts:', error)
         this.toast.error(
           error.response?.data?.error ||
-            `Failed to resolve conflicts after ${resolvedCount} successes.`
+            `Xử lý xung đột bị lỗi sau khi đã xong ${resolvedCount} mục.`
         )
       } finally {
         this.isResolvingConflicts = false
@@ -1870,7 +1872,7 @@ export default {
       this.fetchProjectData(this.project._id)
 
       const message =
-        mode === 'incremental' ? 'Incremental analysis failed.' : 'Retry failed. Please try again.'
+        mode === 'incremental' ? 'Phân tích bổ sung thất bại.' : 'Thử lại thất bại. Vui lòng thử lần nữa.'
       this.toast.error(message)
     },
 
@@ -1913,7 +1915,7 @@ export default {
         this.startPolling(this.failedVersion._id, 'retry')
       } catch (error) {
         console.error('Error retrying analysis:', error)
-        this.handleRetryError('Failed to start retry process')
+        this.handleRetryError('Không bắt đầu lại được quá trình phân tích')
       }
     },
 
@@ -2015,7 +2017,7 @@ export default {
               this.inputs[index]._isError = true
             }
           })
-          this.toast.error(formatErrorForDisplay({ response: { data: response.data } }, 'Failed to add input. Please try again.'))
+          this.toast.error(formatErrorForDisplay({ response: { data: response.data } }, 'Thêm đầu vào thất bại. Vui lòng thử lại.'))
           
           // Xóa inputs lỗi sau 5 giây
           setTimeout(() => {
@@ -2077,7 +2079,7 @@ export default {
 
     openDeleteSpecificModal(inputId) {
       this.modalTitle = 'Confirm Delete'
-      this.modalMessage = 'Are you sure you want to delete this input?'
+      this.modalMessage = 'Xoá đầu vào này?'
       this.showModal = true
       this.confirmAction = () => this.deleteSpecificInput(inputId)
     },
@@ -2105,7 +2107,7 @@ export default {
           this.toast.success('Đã xoá đầu vào!')
           await this.fetchProjectData(this.project._id)
         } else {
-          this.toast.error(formatErrorForDisplay({ response: { data: response.data } }, 'Failed to delete input. Please try again.'))
+          this.toast.error(formatErrorForDisplay({ response: { data: response.data } }, 'Xoá đầu vào thất bại. Vui lòng thử lại.'))
         }
       } catch (err) {
         console.error(err)

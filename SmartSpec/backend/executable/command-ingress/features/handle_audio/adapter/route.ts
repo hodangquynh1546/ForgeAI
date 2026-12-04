@@ -2,9 +2,13 @@
 import { Router } from 'express';
 import { SpeechController } from './controller';
 import {requireAuthorizedUser} from '../../../middlewares/auth'; // Giả sử bạn có middleware xác thực
+import { guardProjectResources } from "../../../middlewares/projectAccess";
 
 export default function initSpeechRoute(controller: SpeechController): Router {
     const router = Router();
+    // chỉ thành viên dự án (không phải người xem) được thêm đầu vào cho phiên bản
+    router.use(requireAuthorizedUser);
+    guardProjectResources(router, ["project_id", "version_id"]);
     const uploadAudioHandler = controller.uploadAudio.bind(controller);
 
     /**

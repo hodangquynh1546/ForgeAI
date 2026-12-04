@@ -1,4 +1,5 @@
 <script setup>
+import { appConfirm } from '@/utils/dialog'
 import { computed, onMounted, reactive, ref } from 'vue'
 import axiosClient from '@/utils/axiosClient'
 
@@ -102,7 +103,7 @@ async function save() {
   }
 }
 async function remove(g) {
-  if (!window.confirm(`Xoá nhóm "${g.name}"? Người dùng và dự án của nhóm sẽ dùng nhóm mặc định.`)) return
+  if (!await appConfirm(`Xoá nhóm "${g.name}"? Người dùng và dự án của nhóm sẽ dùng nhóm mặc định.`)) return
   try {
     await axiosClient.delete(`/api/ai/admin/groups/${g._id}`)
     await load()

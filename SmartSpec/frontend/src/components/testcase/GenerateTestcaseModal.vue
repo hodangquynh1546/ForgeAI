@@ -415,7 +415,7 @@ export default {
 }
 
 .modal-content.large {
-  background: white;
+  background: var(--surface);
   border-radius: var(--radius);
   width: 100%;
   max-width: 900px;
@@ -438,7 +438,7 @@ export default {
 }
 
 .modal-content.medium {
-  background: white;
+  background: var(--surface);
   border-radius: var(--radius-field);
   width: 100%;
   max-width: 500px;
@@ -547,7 +547,7 @@ export default {
   justify-content: space-between;
   align-items: center;
   padding: 1rem 1.5rem;
-  background: #fff3cd;
+  background: var(--ink-soft);
   border: 1px solid #ffeaa7;
   border-radius: var(--radius-sm);
 }
@@ -746,7 +746,7 @@ export default {
   display: flex;
   gap: 1rem;
   padding: 0.75rem;
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
 }
@@ -755,7 +755,7 @@ export default {
   width: 2rem;
   height: 2rem;
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
   border-radius: 50%;
   display: flex;
   align-items: center;
@@ -791,7 +791,7 @@ export default {
 
 .expected-results > div {
   padding: 0.75rem;
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
 }
@@ -812,7 +812,7 @@ export default {
   overflow: hidden;
   box-shadow: 0 4px 12px rgba(10, 10, 10, 0.1);
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  background: white;
+  background: var(--surface);
 }
 
 .selection-container:hover {
@@ -857,7 +857,7 @@ export default {
   display: flex;
   align-items: center;
   padding: 0.75rem 1rem;
-  background: white;
+  background: var(--surface);
   border-bottom: 1px solid var(--border);
   transition: all 0.2s ease;
 }
@@ -899,7 +899,7 @@ export default {
 .search-input:focus {
   outline: none;
   border-color: var(--ink);
-  background: white;
+  background: var(--surface);
   box-shadow: 0 0 0 4px rgba(10, 10, 10, 0.1), 0 4px 12px rgba(10, 10, 10, 0.15);
   transform: translateY(-1px);
 }
@@ -942,7 +942,7 @@ export default {
   cursor: pointer;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   position: relative;
-  background: white;
+  background: var(--surface);
 }
 
 .selection-item::before {
@@ -1058,12 +1058,12 @@ export default {
 }
 
 .meta-tag.priority.high {
-  background: #fed7aa;
+  background: var(--warning-soft);
   color: var(--danger);
 }
 
 .meta-tag.priority.medium {
-  background: #fef3c7;
+  background: var(--warning-soft);
   color: var(--danger);
 }
 
@@ -1115,7 +1115,7 @@ export default {
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
   font-size: 0.875rem;
-  background: white;
+  background: var(--surface);
   transition: all 0.2s ease;
   cursor: pointer;
 }
@@ -1166,7 +1166,7 @@ export default {
 .btn-primary {
   background: var(--ink);
   border-color: var(--ink);
-  color: white;
+  color: var(--ink-text);
   box-shadow: 0 4px 12px rgba(10, 10, 10, 0.25);
   border-radius: var(--radius-field);
 }
@@ -1191,7 +1191,7 @@ export default {
 }
 
 .btn-secondary {
-  background: white;
+  background: var(--surface);
   border-color: var(--border-strong);
   color: var(--text);
 }
@@ -1277,7 +1277,7 @@ export default {
   border-radius: var(--radius);
   font-size: 0.75rem;
   font-weight: 600;
-  text-transform: capitalize;
+  text-transform: none; /* nhãn tiếng Việt đã đúng chính tả */
 }
 
 .badge.type.unit {
@@ -1296,7 +1296,7 @@ export default {
 }
 
 .badge.type.ui {
-  background: #fef3c7;
+  background: var(--warning-soft);
   color: var(--danger);
 }
 
@@ -1316,12 +1316,12 @@ export default {
 }
 
 .badge.priority.high {
-  background: #fed7aa;
+  background: var(--warning-soft);
   color: var(--danger);
 }
 
 .badge.priority.medium {
-  background: #fef3c7;
+  background: var(--warning-soft);
   color: var(--danger);
 }
 

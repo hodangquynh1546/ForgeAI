@@ -1,4 +1,5 @@
 <script setup>
+import { appConfirm } from '@/utils/dialog'
 import { computed, onMounted } from 'vue'
 import { useToast } from 'vue-toastification'
 import { ref } from 'vue'
@@ -50,7 +51,7 @@ async function togglePause() {
 }
 async function unlink() {
   menuOpen.value = false
-  if (!window.confirm(`Huỷ liên kết tài khoản WorkHub${workhub.email ? ' ' + workhub.email : ''}?\n\nCác task và tài liệu đã tạo vẫn nằm trong WorkHub nhưng SmartSpec sẽ không đồng bộ cho tới khi bạn liên kết lại.`)) return
+  if (!await appConfirm(`Huỷ liên kết tài khoản WorkHub${workhub.email ? ' ' + workhub.email : ''}?\n\nCác task và tài liệu đã tạo vẫn nằm trong WorkHub nhưng SmartSpec sẽ không đồng bộ cho tới khi bạn liên kết lại.`)) return
   try {
     await unlinkAccount()
     toast.info('Đã huỷ liên kết WorkHub.')
@@ -80,9 +81,10 @@ async function resync() {
         <button type="button" role="menuitem" class="danger" @click="unlink">Huỷ liên kết tài khoản WorkHub</button>
       </div>
     </span>
-    <button type="button" class="open" :disabled="!workhub.bridge && !workhub.core" @click="open">
-      {{ workhub.linked ? 'Công việc' : 'Liên kết WorkHub' }}
-      <span class="material-symbols-outlined">{{ workhub.linked ? 'view_kanban' : 'north_east' }}</span>
+    <!-- Tab "Công việc" ngay dưới đã mở bảng việc trong app; nút này chỉ để mở ứng dụng WorkHub riêng (chế độ Bridge) -->
+    <button v-if="!workhub.core" type="button" class="open" :disabled="!workhub.bridge" :title="workhub.linked ? 'Mở dự án trong ứng dụng WorkHub (tab mới)' : ''" @click="open">
+      {{ workhub.linked ? 'Mở WorkHub' : 'Liên kết WorkHub' }}
+      <span class="material-symbols-outlined">north_east</span>
     </button>
   </div>
 </template>
@@ -94,7 +96,8 @@ async function resync() {
 .ok .dot { background: var(--success); }
 .busy .dot { background: var(--warning); animation: pulse 1s infinite; }
 .bad .dot { background: var(--danger); }
-.open { display: inline-flex; align-items: center; gap: 4px; font: inherit; font-weight: 500; font-size: 0.85rem; padding: 7px 16px; border-radius: 999px; border: 1px solid var(--ink); background: var(--ink); color: var(--ink-text); cursor: pointer; }
+.open { display: inline-flex; align-items: center; gap: 4px; font: inherit; font-weight: 500; font-size: 0.85rem; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); cursor: pointer; }
+.open:hover:not(:disabled) { background: var(--sunken); }
 .open:disabled { opacity: 0.4; cursor: not-allowed; }
 .open .material-symbols-outlined { font-size: 16px; }
 .icon { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); cursor: pointer; }

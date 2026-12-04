@@ -1,4 +1,5 @@
 <script setup>
+import { appConfirm } from '@/utils/dialog'
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { wh } from './client'
@@ -47,7 +48,7 @@ async function run(call) {
   }
 }
 const start = () => run(() => wh(`/api/sprints/${sprint.value.id}/start`, { method: 'POST' }))
-const cancel = () => window.confirm('Hủy Sprint này? Mọi công việc sẽ quay về Backlog.') && run(() => wh(`/api/sprints/${sprint.value.id}/cancel`, { method: 'POST' }))
+const cancel = async () => await appConfirm('Hủy Sprint này? Mọi công việc sẽ quay về Backlog.') && run(() => wh(`/api/sprints/${sprint.value.id}/cancel`, { method: 'POST' }))
 const removeIssue = (issue) => run(() => wh(`/api/sprints/${sprint.value.id}/issues/${issue.id}?includeChildren=${issue.childCount > 0}`, { method: 'DELETE' }))
 const changed = () => {
   reload()
@@ -95,7 +96,7 @@ const changed = () => {
           <div class="wk-stat"><strong>{{ d.doneIssues }}</strong><span class="wk-muted wk-small">Hoàn thành</span></div>
           <div v-if="!closed" class="wk-stat" :class="{ 'wk-stat-warn': d.blockedIssues > 0 }"><strong>{{ d.blockedIssues }}</strong><span class="wk-muted wk-small">Bị chặn</span></div>
           <div v-if="!closed" class="wk-stat" :class="{ 'wk-stat-warn': d.overdueIssues > 0 }"><strong>{{ d.overdueIssues }}</strong><span class="wk-muted wk-small">Quá hạn</span></div>
-          <div class="wk-stat"><strong>{{ d.donePoints }}/{{ d.scopePoints }}</strong><span class="wk-muted wk-small">Story Points xong</span></div>
+          <div class="wk-stat"><strong>{{ d.donePoints }}/{{ d.scopePoints }}</strong><span class="wk-muted wk-small">Story Points đã xong</span></div>
           <div class="wk-stat"><strong>{{ d.remainingPoints }}</strong><span class="wk-muted wk-small">Còn lại (SP)</span></div>
         </div>
         <p class="wk-muted wk-small wk-prewrap">

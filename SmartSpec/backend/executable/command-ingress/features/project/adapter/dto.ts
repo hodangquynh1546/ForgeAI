@@ -30,9 +30,9 @@ export class CreateProjectDto {
   @IsNotEmpty()
   name!: string;
 
+  @IsOptional()
   @IsString()
-  @IsNotEmpty() // Description nên là bắt buộc khi tạo mới
-  description!: string;
+  description?: string;
 
   // BỔ SUNG: Thêm các trường còn thiếu
   @IsOptional()

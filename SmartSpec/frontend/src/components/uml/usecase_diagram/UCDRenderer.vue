@@ -835,6 +835,7 @@
 </template>
 
 <script>
+import { appAlert, appConfirm } from '@/utils/dialog'
 import {
   createActor,
   updateActor,
@@ -1936,7 +1937,7 @@ export default {
 
         const allElements = [...this.computedActors, ...this.computedUsecases]
         if (allElements.length === 0) {
-          alert('Không có nội dung để xuất!')
+          appAlert('Không có nội dung để xuất!')
           return
         }
 
@@ -2003,7 +2004,7 @@ export default {
         })
       } catch (err) {
         console.error('Error exporting PNG:', err)
-        alert('Lỗi khi xuất PNG:' + err.message)
+        appAlert('Lỗi khi xuất PNG:' + err.message)
       } finally {
         this.isExporting = false
       }
@@ -2012,7 +2013,7 @@ export default {
     exportAsSVG() {
       const allElements = [...this.computedActors, ...this.computedUsecases]
       if (allElements.length === 0) {
-        alert('Không có nội dung để xuất!')
+        appAlert('Không có nội dung để xuất!')
         return
       }
 
@@ -2190,7 +2191,7 @@ export default {
     async saveForm() {
       const diagramId = this.diagramId || this.diagramData?.id || this.diagramData?._id;
       if (!diagramId) {
-        alert('Không tìm thấy mã sơ đồ');
+        appAlert('Không tìm thấy mã sơ đồ');
         return;
       }
 
@@ -2202,7 +2203,7 @@ export default {
 
         if (this.formModal.type === 'actor') {
           if (!this.formModal.data.name.trim()) {
-            alert('Cần nhập tên tác nhân');
+            appAlert('Cần nhập tên tác nhân');
             this.isCrudLoading = false
             this.hideSavingIndicator();
             return;
@@ -2225,7 +2226,7 @@ export default {
           }
         } else if (this.formModal.type === 'usecase') {
           if (!this.formModal.data.title.trim()) {
-            alert('Cần nhập tên use case');
+            appAlert('Cần nhập tên use case');
             this.isCrudLoading = false
             this.hideSavingIndicator();
             return;
@@ -2248,7 +2249,7 @@ export default {
           }
         } else if (this.formModal.type === 'association') {
           if (!this.formModal.data.actor_id || !this.formModal.data.usecase_id) {
-            alert('Cần có tác nhân và use case');
+            appAlert('Cần có tác nhân và use case');
             this.isCrudLoading = false
             this.hideSavingIndicator();
             return;
@@ -2266,7 +2267,7 @@ export default {
           }
         } else if (this.formModal.type === 'relationship') {
           if (!this.formModal.data.source || !this.formModal.data.target || !this.formModal.data.type) {
-            alert('Cần có nguồn, đích và loại');
+            appAlert('Cần có nguồn, đích và loại');
             this.isCrudLoading = false
             this.hideSavingIndicator();
             return;
@@ -2307,19 +2308,19 @@ export default {
         this.isCrudLoading = false
       } catch (error) {
         console.error('Error saving:', error);
-        alert('Lưu thất bại:' + (error.response?.data?.message || error.message));
+        appAlert('Lưu thất bại:' + (error.response?.data?.message || error.message));
         this.hideSavingIndicator();
         this.isCrudLoading = false
       }
     },
     async confirmDelete(type, element) {
-      if (!confirm(`Bạn có chắc muốn xoá ${type} này?`)) {
+      if (!await appConfirm(`Bạn có chắc muốn xoá ${type} này?`)) {
         return;
       }
 
       const diagramId = this.diagramId || this.diagramData?.id || this.diagramData?._id;
       if (!diagramId) {
-        alert('Không tìm thấy mã sơ đồ');
+        appAlert('Không tìm thấy mã sơ đồ');
         return;
       }
 
@@ -2358,7 +2359,7 @@ export default {
         this.hideSavingIndicator();
       } catch (error) {
         console.error('Error deleting:', error);
-        alert('Xoá thất bại:' + (error.response?.data?.message || error.message));
+        appAlert('Xoá thất bại:' + (error.response?.data?.message || error.message));
         this.hideSavingIndicator();
       }
     },

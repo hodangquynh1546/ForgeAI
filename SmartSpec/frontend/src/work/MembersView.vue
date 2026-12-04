@@ -1,4 +1,5 @@
 <script setup>
+import { appConfirm } from '@/utils/dialog'
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { wh } from './client'
@@ -30,14 +31,14 @@ async function run(action) {
 }
 
 /** Đổi vai trò: mỗi lần tick là lưu ngay, phải còn ít nhất một vai trò; vai trò một người giữ thì hỏi trước khi chuyển. */
-function toggleRole(member, role, on) {
+async function toggleRole(member, role, on) {
   const next = on ? [...member.roles, role] : member.roles.filter((r) => r !== role)
   if (next.length === 0) return
   const holder = on ? members.value.find((h) => h.userId !== member.userId && h.roles.includes(role)) : null
-  if (holder && ['PROJECT_MANAGER', 'SCRUM_MASTER'].includes(role) && !window.confirm(`${PROJECT_ROLE_LABELS[role]} hiện là ${holder.fullName}. Chuyển vai trò này sang ${member.fullName}?`)) return
+  if (holder && ['PROJECT_MANAGER', 'SCRUM_MASTER'].includes(role) && !await appConfirm(`${PROJECT_ROLE_LABELS[role]} hiện là ${holder.fullName}. Chuyển vai trò này sang ${member.fullName}?`)) return
   run(() => wh(memberPath(member.userId), { method: 'PUT', body: { roles: next } }))
 }
-const removeMember = (m) => window.confirm(`Xóa ${m.fullName} khỏi dự án?`) && run(() => wh(memberPath(m.userId), { method: 'DELETE' }))
+const removeMember = async (m) => await appConfirm(`Xóa ${m.fullName} khỏi dự án?`) && run(() => wh(memberPath(m.userId), { method: 'DELETE' }))
 
 // Thêm người đã có trong workspace
 const { data: workspaceMembers } = useResource(computed(() => (canManage.value && project.value ? `/api/workspaces/${project.value.workspaceId}/members` : null)))
@@ -51,7 +52,7 @@ const add = () =>
   })
 
 async function leave() {
-  if (!me.value || !window.confirm(`Rời dự án ${project.value.name}?`)) return
+  if (!me.value || !await appConfirm(`Rời dự án ${project.value.name}?`)) return
   try {
     await wh(memberPath(me.value.id), { method: 'DELETE' })
     router.push('/dashboard')

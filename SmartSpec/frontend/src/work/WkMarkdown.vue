@@ -20,7 +20,7 @@ async function drawDiagrams() {
   let mermaid
   try {
     mermaid = (await import('mermaid')).default
-    const dark = window.matchMedia('(prefers-color-scheme: dark)').matches
+    const dark = document.documentElement.dataset.theme === 'dark' // theo lựa chọn nền của app
     mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: dark ? 'dark' : 'neutral' })
   } catch {
     return

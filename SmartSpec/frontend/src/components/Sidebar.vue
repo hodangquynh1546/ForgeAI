@@ -6,7 +6,7 @@
         <span class="material-symbols-outlined">menu</span>
       </button>
       <div class="mobile-brand">
-        <h2>SMART SPEC</h2>
+        <h2><img class="brand-logo" src="/logo-mark.png" alt="" width="26" height="26" /> ForgeAI</h2>
       </div>
     </div>
 
@@ -15,9 +15,9 @@
         <div class="brand">
           <h2>
             <router-link class="logo-link" to="/dashboard" aria-label="Trang dự án">
-              <img src="/logo-mark.svg" alt="" width="28" height="28" />
+              <img class="brand-logo" src="/logo-mark.png" alt="" width="30" height="30" />
             </router-link>
-            SMART SPEC
+            ForgeAI
           </h2>
           <p>Tạo tài liệu đặc tả phần mềm chuyên nghiệp bằng AI</p>
         </div>
@@ -75,49 +75,7 @@
         </ul>
       </nav>
 
-      <div @click="toggleUserMenu" class="user-account">
-        <div class="avatar">
-          <img
-            v-if="user && user.avatar_url"
-            :src="getFullAvatarUrl(user.avatar_url)"
-            @error="handleAvatarError"
-            alt="Ảnh đại diện"
-          />
-          <div v-else class="avatar-placeholder">
-            {{ userInitials }}
-          </div>
-        </div>
-
-        <div v-if="user" class="user-info">
-          <div class="user-name">{{ user.name || 'User' }}</div>
-          <div class="user-email">{{ user.email || 'user@example.com' }}</div>
-        </div>
-        <div v-else class="user-info">
-          <div class="user-name">Đang tải...</div>
-          <div class="user-email">...</div>
-        </div>
-
-        <transition name="fade-slide">
-          <div v-if="showUserMenu" class="user-menu">
-            <ul class="menu-list">
-              <li><span class="material-symbols-outlined">help</span> Trợ giúp</li>
-              <li @click.stop="$emit('open-personal')">
-                <span class="material-symbols-outlined">settings</span> Tài khoản
-              </li>
-              <li @click.stop="$router.push('/connect-claude')">
-                <span class="material-symbols-outlined">hub</span> Kết nối Claude
-              </li>
-              <li @click.stop="openModelSelection">
-                <span class="material-symbols-outlined">smart_toy</span> Chọn mô hình AI
-              </li>
-              <hr />
-              <li @click.stop="handleLogout">
-                <span class="material-symbols-outlined">logout</span> Đăng xuất
-              </li>
-            </ul>
-          </div>
-        </transition>
-      </div>
+      <!-- Thông tin tài khoản nằm ở AccountMenu (góc trên), không lặp lại ở thanh bên -->
     </div>
 
     <!-- Model Selection Modal -->
@@ -299,6 +257,11 @@ export default {
 .logo-link img {
   display: block;
 }
+.brand-logo {
+  border-radius: 8px;
+  object-fit: cover;
+  vertical-align: middle;
+}
 
 .sidebar {
   position: fixed;
@@ -357,7 +320,7 @@ export default {
   justify-content: center;
   align-items: center;
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
   border: none;
   padding: 14px 16px;
   border-radius: 999px;
@@ -520,7 +483,7 @@ export default {
   align-items: center;
   justify-content: center;
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
   font-size: 14px;
   font-weight: 600;
 }
@@ -647,7 +610,7 @@ export default {
     justify-content: space-between;
     padding: 0 16px;
     height: 60px;
-    background: white;
+    background: var(--surface);
     border-bottom: 1px solid var(--border);
   }
 
@@ -672,7 +635,7 @@ export default {
     left: 0;
     width: 280px;
     height: calc(100vh - 60px);
-    background: white;
+    background: var(--surface);
     transform: translateX(-100%);
     transition: transform 0.3s ease;
     padding: 20px 16px;

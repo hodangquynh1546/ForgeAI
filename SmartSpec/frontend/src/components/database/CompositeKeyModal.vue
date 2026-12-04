@@ -324,7 +324,7 @@ export default {
       this.validationError = ''
 
       if (this.selectedColumns.length < 2) {
-        this.validationError = 'Select at least 2 columns for composite key'
+        this.validationError = 'Chọn ít nhất 2 cột cho khoá phức hợp'
         return
       }
 
@@ -334,7 +334,7 @@ export default {
 
       const hasForeignKey = selectedColumnObjects.some((col) => col.is_foreign_key)
       if (hasForeignKey) {
-        this.validationError = 'Foreign key columns are not recommended for composite primary keys'
+        this.validationError = 'Không nên dùng cột khoá ngoại trong khoá chính phức hợp'
         return
       }
 
@@ -342,7 +342,7 @@ export default {
         ['TEXT', 'LONGTEXT', 'BLOB', 'LONGBLOB'].includes(col.type)
       )
       if (hasTextTypes) {
-        this.validationError = 'Text/BLOB types are not suitable for primary keys'
+        this.validationError = 'Kiểu TEXT/BLOB không phù hợp làm khoá chính'
         return
       }
     },
@@ -383,7 +383,7 @@ export default {
 }
 
 .modal-content {
-  background: white;
+  background: var(--surface);
   border-radius: var(--radius-field);
   width: 90%;
   max-width: 900px;
@@ -587,7 +587,7 @@ export default {
   top: 2px;
   width: 4px;
   height: 8px;
-  border: solid white;
+  border: solid var(--surface);
   border-width: 0 2px 2px 0;
   transform: rotate(45deg);
 }
@@ -610,7 +610,7 @@ export default {
 }
 
 .data-type {
-  font-family: 'Courier New', monospace;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 0.875rem;
   color: var(--text);
 }
@@ -677,7 +677,7 @@ export default {
   align-items: center;
   gap: 12px;
   padding: 12px;
-  background: white;
+  background: var(--surface);
   border-radius: var(--radius-sm);
   border: 1px solid var(--border);
 }
@@ -689,7 +689,7 @@ export default {
 
 .order-badge {
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
   width: 24px;
   height: 24px;
   border-radius: 50%;
@@ -715,7 +715,7 @@ export default {
 .column-details .column-type {
   font-size: 0.75rem;
   color: var(--muted);
-  font-family: 'Courier New', monospace;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 .column-actions {
@@ -787,7 +787,7 @@ export default {
   gap: 8px;
   padding: 10px 20px;
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
   border: none;
   border-radius: 999px;
   font-weight: 600;
@@ -836,7 +836,7 @@ export default {
   padding: 16px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: white;
+  background: var(--surface);
   transition: all 0.2s ease;
 }
 
@@ -870,7 +870,7 @@ export default {
 
 .key-badge {
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
   padding: 4px 8px;
   border-radius: var(--radius-field);
   font-size: 0.7rem;

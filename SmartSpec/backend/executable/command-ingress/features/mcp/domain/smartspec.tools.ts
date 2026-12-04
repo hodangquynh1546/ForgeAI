@@ -4,6 +4,7 @@
  */
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
+import { registerWorkTools } from "./work.tools";
 
 /** Thin client for SmartSpec's REST API, acting as the owner of a personal access token (ssp_…). */
 export class SmartSpecClient {
@@ -34,7 +35,7 @@ const json = (v: unknown) => ok("```json\n" + JSON.stringify(v, null, 2) + "\n``
 
 export const SCHEMA_GUIDE = `# Định dạng dữ liệu SmartSpec
 
-**Quy trình đề xuất:** smartspec_create_project → smartspec_add_usecases → các sơ đồ → smartspec_import_database → smartspec_add_testcases.
+**Quy trình đề xuất:** smartspec_create_project → smartspec_add_usecases → các sơ đồ → smartspec_import_database → smartspec_add_testcases → (phân việc) smartspec_create_stories_from_usecases / smartspec_create_tasks → smartspec_create_sprint. Phần sprint/task: xem smartspec_work_guide.
 Mọi thay đổi vào bản nháp hiện tại; bản đã chốt tự được nhân bản thành bản nháp. Chủ dự án duyệt (approve) sau. Gửi lại cùng \`name\` sẽ **thay thế** (an toàn khi thử lại). Lỗi trả về danh sách vấn đề cụ thể: hãy sửa rồi gửi lại.
 
 ## use case (smartspec_add_usecases)
@@ -170,5 +171,6 @@ export function buildSmartSpecServer(client: SmartSpecClient): McpServer {
     versionId, changeType: z.enum(["minor", "major"]), comment: z.string().optional(),
   }, (a) => run(() => client.call("POST", `/api/versions/${encodeURIComponent(a.versionId)}/approve`, { changeType: a.changeType, comment: a.comment ?? "" })));
 
+  registerWorkTools(server, client);
   return server;
 }

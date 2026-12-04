@@ -51,6 +51,7 @@
           <div
             v-if="!isTrashed && pendingChangesCount > 0"
             class="changes-indicator"
+            :title="`${pendingChangesCount} thay đổi chưa duyệt vào phiên bản. Bấm để xem.`"
             @click.stop="openPreview"
           >
             <span class="material-symbols-outlined">sync_alt</span>
@@ -128,6 +129,7 @@
 </template>
 
 <script>
+import { appAlert } from '@/utils/dialog'
 // Custom directive for click outside
 const clickOutside = {
   beforeMount(el, binding) {
@@ -440,7 +442,7 @@ export default {
       }
 
       if (!this.editForm.name.trim()) {
-        alert('Cần nhập tên dự án')
+        appAlert('Cần nhập tên dự án')
         return
       }
 
@@ -456,7 +458,7 @@ export default {
         this.isEditing = false
       } catch (error) {
         console.error('Error updating project:', error)
-        alert('Cập nhật dự án thất bại')
+        appAlert('Cập nhật dự án thất bại')
       }
     },
 
@@ -540,9 +542,9 @@ export default {
 .project-card {
   background: var(--surface);
   border-radius: var(--radius);
-  padding: 20px 24px;
-  margin-bottom: 64px;
-  margin-right: 36px;
+  padding: 20px 22px;
+  margin: 0;
+  min-width: 0;
   box-shadow: 0 4px 16px rgba(10, 10, 10, 0.12), 0 0 0 1px rgba(0, 0, 0, 0.05);
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   cursor: pointer;
@@ -636,7 +638,9 @@ export default {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 10px;
   margin-bottom: 8px;
+  min-width: 0;
 }
 
 .project-header h3 {
@@ -649,7 +653,8 @@ export default {
   margin: 0;
   cursor: pointer;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  max-width: 200px;
+  flex: 1;
+  min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -662,12 +667,12 @@ export default {
 }
 
 .project-type {
+  flex: none;
   padding: 2px 8px;
-  border-radius: var(--radius-sm);
-  font-size: 8px;
+  border-radius: 999px;
+  font-size: 11px;
   font-weight: 500;
-  text-transform: uppercase;
-  letter-spacing: 0.3px;
+  white-space: nowrap;
 }
 .project-type.my {
   background-color: var(--sunken);
@@ -695,6 +700,7 @@ export default {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 10px;
   font-size: 12px;
   color: var(--muted);
 }
@@ -727,8 +733,10 @@ export default {
 .meta-right {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
+  flex: none;
 }
+.update-time { white-space: nowrap; }
 
 .project-members {
   display: flex;
@@ -748,14 +756,14 @@ export default {
   gap: 4px;
   background: var(--warning-soft);
   color: var(--danger);
-  padding: 6px 12px;
-  border-radius: var(--radius-field);
+  padding: 4px 10px;
+  border-radius: 999px;
   font-size: 11px;
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   border: 1px solid rgba(245, 158, 11, 0.3);
-  box-shadow: 0 2px 8px rgba(245, 158, 11, 0.2);
   position: relative;
   overflow: hidden;
 }
@@ -776,9 +784,7 @@ export default {
 }
 
 .changes-indicator:hover {
-  background: #fde68a;
-  transform: translateY(-2px) scale(1.05);
-  box-shadow: 0 4px 16px rgba(245, 158, 11, 0.3);
+  background: var(--warning-soft);
   border-color: rgba(245, 158, 11, 0.5);
 }
 
@@ -945,7 +951,7 @@ export default {
 }
 .fab-btn.fab-share:hover {
   background: var(--ink);
-  color: #fff;
+  color: var(--ink-text);
 }
 
 .fab-btn.fab-palette {
@@ -954,7 +960,7 @@ export default {
 }
 .fab-btn.fab-palette:hover {
   background: var(--ink);
-  color: #fff;
+  color: var(--ink-text);
 }
 
 .fab-btn.fab-leave {

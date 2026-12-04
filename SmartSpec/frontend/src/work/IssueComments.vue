@@ -1,4 +1,5 @@
 <script setup>
+import { appConfirm } from '@/utils/dialog'
 import { computed, ref, watch } from 'vue'
 import { wh, whUser } from './client'
 import { errorMessage } from './errors'
@@ -55,7 +56,7 @@ const saveEdit = (id) =>
     await wh(`/api/comments/${id}`, { method: 'PUT', body: { body: editBody.value } })
     editingId.value = null
   })
-const remove = (id) => window.confirm('Xóa bình luận này?') && run(() => wh(`/api/comments/${id}`, { method: 'DELETE' }))
+const remove = async (id) => await appConfirm('Xóa bình luận này?') && run(() => wh(`/api/comments/${id}`, { method: 'DELETE' }))
 </script>
 
 <template>

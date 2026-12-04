@@ -34,31 +34,17 @@
       <div v-else-if="database" class="database-main-content">
         <div class="content-header">
           <div class="header-left">
-            <!-- <h2>Quản lý cơ sở dữ liệu</h2>
-            <p class="description">{{ database.description }}</p> -->
-            <div class="database-meta">
-              <span class="meta-item">
-                <span class="material-symbols-outlined">table</span>
-                {{ databaseStats.tables }} bảng
-              </span>
-              <span class="meta-item">
-                <span class="material-symbols-outlined">key</span>
-                {{ databaseStats.compositeKeys }} khoá phức hợp
-              </span>
-              <span class="meta-item">
-                <span class="material-symbols-outlined">link</span>
-                {{ databaseStats.relationships }} quan hệ
-              </span>
-            </div>
+            <!-- Số bảng/quan hệ/cột đã có ở các thẻ số liệu ngay dưới: đầu trang chỉ ghi tên CSDL -->
+            <h2 class="db-title" :title="database.description || ''">{{ database.name || 'Cơ sở dữ liệu' }}</h2>
           </div>
           <div class="header-actions">
             <button class="btn-secondary" @click="showCompositeKeyModal = true">
               <span class="material-symbols-outlined">key</span>
-              Quản lý khoá phức hợp
+              Khoá phức hợp ({{ databaseStats.compositeKeys }})
             </button>
             <button class="btn-secondary" @click="showRelationshipModal = true">
               <span class="material-symbols-outlined">link</span>
-              Quản lý quan hệ
+              Quan hệ ({{ databaseStats.relationships }})
             </button>
             <button
               class="btn-secondary"
@@ -265,6 +251,7 @@
 </template>
 
 <script>
+import { appConfirm } from '@/utils/dialog'
 import { getProjectDetail } from '@/api/project'
 import {
   generateDatabaseSchema,
@@ -507,7 +494,7 @@ export default {
       
       // Tự động refresh database data
       await this.loadDatabaseData()
-      this.toast.success('Database schema đã được cập nhật!')
+      this.toast.success('Đã cập nhật lược đồ cơ sở dữ liệu')
     },
 
     /**
@@ -671,19 +658,19 @@ export default {
 
     async generateDatabaseSchema() {
       if (!this.selectedVersionId) {
-        this.toast.error('Vui lòng chọn version trước')
+        this.toast.error('Vui lòng chọn phiên bản trước')
         return
       }
 
       // Nếu đã có database, cần xác nhận trước khi regenerate
       if (this.database) {
         const confirmMessage = 
-          'Are you sure you want to regenerate the database schema?\n\n' +
-          'This action will replace the current database schema with a new one generated from your use cases. ' +
-          'All existing tables, relationships, and data will be replaced.\n\n' +
-          'This action cannot be undone.'
+          'Sinh lại lược đồ cơ sở dữ liệu?\n\n' +
+          'Lược đồ hiện tại sẽ được thay bằng lược đồ mới sinh từ use case. ' +
+          'Toàn bộ bảng và quan hệ đang có sẽ bị thay thế.\n\n' +
+          'Không thể hoàn tác.'
         
-        if (!confirm(confirmMessage)) {
+        if (!await appConfirm(confirmMessage)) {
           return
         }
       }
@@ -1192,7 +1179,7 @@ export default {
       const suggestedColumn = table.columns.find((col) => col.name === 'id') || firstPKColumn
 
       if (
-        confirm(
+        await appConfirm(
           `Convert table "${table.name}" from composite key to single key using "${suggestedColumn.name}"?`
         )
       ) {
@@ -1314,7 +1301,7 @@ export default {
         return
       }
 
-      if (!confirm(`Xóa bảng "${tableName}"?`)) return
+      if (!await appConfirm(`Xóa bảng "${tableName}"?`)) return
 
       try {
         await deleteTableFromDatabase(this.database._id, tableName)
@@ -1636,6 +1623,7 @@ export default {
 </script>
 
 <style scoped>
+.db-title { margin: 0; font-size: 18px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 360px; }
 .database-management-view {
   padding: 24px;
   background: var(--bg);
@@ -1657,7 +1645,7 @@ export default {
   align-items: flex-start;
   margin-bottom: 24px;
   padding: 24px;
-  background: white;
+  background: var(--surface);
   border-radius: var(--radius);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
   border: 1px solid rgba(0, 0, 0, 0.06);
@@ -1724,7 +1712,7 @@ export default {
   gap: 8px;
   padding: 12px 24px;
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
   border: none;
   border-radius: 999px;
   font-weight: 600;
@@ -1773,7 +1761,7 @@ export default {
   align-items: center;
   gap: 8px;
   padding: 10px 20px;
-  background: white;
+  background: var(--surface);
   color: var(--text);
   border: 1.5px solid var(--border);
   border-radius: 999px;
@@ -1825,7 +1813,7 @@ export default {
   padding: 8px 12px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
-  background: white;
+  background: var(--surface);
   color: var(--text);
   font-size: 0.9rem;
   cursor: pointer;
@@ -1850,7 +1838,7 @@ export default {
   padding: 8px;
   border: 1.5px solid var(--border);
   border-radius: 999px;
-  background: white;
+  background: var(--surface);
   color: var(--muted);
   cursor: pointer;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
@@ -1875,7 +1863,7 @@ export default {
   position: absolute;
   top: calc(100% + 12px);
   right: 0;
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-field);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
@@ -1903,7 +1891,7 @@ export default {
   width: 100%;
   padding: 12px 20px;
   border: none;
-  background: white;
+  background: var(--surface);
   color: var(--text);
   font-size: 0.875rem;
   font-weight: 500;
@@ -1966,7 +1954,7 @@ export default {
 
 .dialect-badge {
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
   padding: 6px 16px;
   border-radius: var(--radius);
   font-size: 0.75rem;
@@ -1988,7 +1976,7 @@ export default {
 
 /* Quick Actions Panel */
 .quick-actions-panel {
-  background: white;
+  background: var(--surface);
   border-radius: var(--radius-field);
   margin-bottom: 24px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
@@ -2150,7 +2138,7 @@ export default {
   justify-content: center;
   padding: 100px 40px;
   text-align: center;
-  background: white;
+  background: var(--surface);
   border-radius: var(--radius);
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.08);
   border: 1px solid rgba(0, 0, 0, 0.06);
@@ -2234,7 +2222,7 @@ export default {
 
 /* Schema Section */
 .schema-section {
-  background: white;
+  background: var(--surface);
   border-radius: var(--radius);
   margin-bottom: 24px;
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06);
@@ -2272,14 +2260,14 @@ export default {
 
 .btn-secondary.active {
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
   border-color: var(--ink);
   box-shadow: 0 2px 8px rgba(10, 10, 10, 0.2);
 }
 
 /* SQL Preview */
 .sql-preview-section {
-  background: white;
+  background: var(--surface);
   border-radius: var(--radius);
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06);
   border: 1px solid rgba(0, 0, 0, 0.08);
@@ -2320,7 +2308,7 @@ export default {
 .sql-preview pre {
   margin: 0;
   color: var(--muted);
-  font-family: 'Fira Code', 'Courier New', monospace;
+  font-family: 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 0.875rem;
   line-height: 1.8;
   padding: 24px;

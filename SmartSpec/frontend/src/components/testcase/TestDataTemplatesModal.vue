@@ -166,8 +166,8 @@ export default {
               message: 'Đăng ký thành công',
             },
             validation_rules: [
-              'Username must be unique',
-              'Email must be valid format',
+              'Tên đăng nhập không được trùng',
+              'Email phải đúng định dạng',
               'Password must meet complexity requirements',
             ],
           },
@@ -275,7 +275,7 @@ export default {
 }
 
 .modal-content.large {
-  background: white;
+  background: var(--surface);
   border-radius: var(--radius-field);
   width: 100%;
   max-width: 1000px;
@@ -351,7 +351,7 @@ export default {
   padding: 1.25rem;
   cursor: pointer;
   transition: all 0.2s;
-  background: white;
+  background: var(--surface);
 }
 
 .template-card:hover {
@@ -587,7 +587,7 @@ export default {
 .btn-primary {
   background: var(--ink);
   border-color: var(--ink);
-  color: white;
+  color: var(--ink-text);
 }
 
 .btn-primary:hover:not(:disabled) {
@@ -602,7 +602,7 @@ export default {
 }
 
 .btn-secondary {
-  background: white;
+  background: var(--surface);
   border-color: var(--border-strong);
   color: var(--text);
 }
@@ -637,7 +637,7 @@ export default {
 
 .category-btn.active {
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
 }
 
 @media (max-width: 768px) {

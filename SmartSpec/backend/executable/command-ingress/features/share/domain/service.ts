@@ -1,4 +1,5 @@
 import logger from "../../../../../lib/logger";
+import { projectQuotaError } from "../../../shared/projectQuota";
 import Project from "../../../../../internal/model/project";
 import User from "../../../../../internal/model/user";
 import {
@@ -49,7 +50,7 @@ export class ShareProjectService {
     }
 
     // tìm user theo email
-    const user = await User.findOne({ email });
+    const user = await User.findOne({ email, system_role: { $ne: "ADMIN" } }); // tài khoản quản trị không tham gia dự án
     if (!user)
       return new ServiceResponse(
         ResponseStatus.Failed,
@@ -541,6 +542,10 @@ export class ShareProjectService {
         null,
         400
       );
+
+    // Giới hạn số dự án của tài khoản (Admin đặt): lời mời vẫn giữ, nhận lại được sau khi rời bớt dự án
+    const full = await projectQuotaError(userId);
+    if (full) return new ServiceResponse(ResponseStatus.Failed, full, { status: "PROJECT_LIMIT" }, 403);
 
     // Cập nhật trạng thái
     member.status = "accepted";
@@ -1049,6 +1054,7 @@ export class ShareProjectService {
 
       const users = await User.find({
         _id: { $ne: new mongoose.Types.ObjectId(userId) }, // Loại bỏ chính mình
+        system_role: { $ne: "ADMIN" },
         $or: [
           { name: { $regex: trimmedTerm, $options: 'i' } },
           { email: { $regex: trimmedTerm, $options: 'i' } }

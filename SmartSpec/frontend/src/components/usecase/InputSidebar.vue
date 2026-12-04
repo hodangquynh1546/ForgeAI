@@ -257,9 +257,7 @@
             <p v-if="activeFilter === 'all'">
               Chưa có đầu vào. Hãy thêm đầu vào đầu tiên để bắt đầu.
             </p>
-            <p v-else>
-              No {{ activeFilter }} đầu vào. Hãy thử bộ lọc khác hoặc thêm đầu vào mới.
-            </p>
+            <p v-else>Không có đầu vào loại này. Hãy chọn bộ lọc khác hoặc thêm đầu vào mới.</p>
             <button class="btn-secondary" @click="toggleAddForm">
               <span class="material-symbols-outlined">add</span>
               Thêm đầu vào
@@ -307,7 +305,7 @@
       
       <div 
         class="stat-item" 
-        :title="`Total inputs: ${inputs.length}. Click to expand`"
+        :title="`Tổng đầu vào: ${inputs.length}. Bấm để mở rộng`"
         @click="toggleCollapse"
       >
         <span class="material-symbols-outlined">description</span>
@@ -315,7 +313,7 @@
       </div>
       <div 
         class="stat-item" 
-        :title="`Processed: ${processedCount}. Click to expand`"
+        :title="`Đã xử lý: ${processedCount}. Bấm để mở rộng`"
         @click="toggleCollapse"
       >
         <span class="material-symbols-outlined success">check_circle</span>
@@ -323,7 +321,7 @@
       </div>
       <div 
         class="stat-item" 
-        :title="`Pending: ${pendingCount}. Click to expand`"
+        :title="`Chờ xử lý: ${pendingCount}. Bấm để mở rộng`"
         @click="toggleCollapse"
       >
         <span class="material-symbols-outlined warning">schedule</span>
@@ -613,6 +611,13 @@ export default {
       return new Date(dateString).toLocaleString('vi-VN')
     },
     // Add Input Form Methods
+    /** Mở biểu mẫu thêm đầu vào (gọi từ phần hướng dẫn bắt đầu bên trái). */
+    openAddForm() {
+      if (this.isVersionProcessing) return
+      this.isCollapsed = false
+      this.showAddForm = true
+      this.$nextTick(() => this.$el?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' }))
+    },
     toggleAddForm() {
       this.showAddForm = !this.showAddForm
       if (!this.showAddForm) {
@@ -729,7 +734,7 @@ export default {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: white;
+  background: var(--surface);
 }
 
 .input-sidebar:hover {
@@ -777,7 +782,7 @@ export default {
   width:28px;
   height: px;
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
   border-radius: var(--radius-sm);
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
 }
@@ -872,7 +877,7 @@ export default {
   gap: 6px;
   padding: 8px 14px;
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
   border: none;
   border-radius: 999px;
   font-weight: 600;
@@ -906,24 +911,19 @@ export default {
 
 /* Filter Tabs */
 .filter-tabs {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 4px;
   margin-bottom: 0;
-  padding: 10px;
+  padding: 6px;
   background: var(--bg);
   border-radius: var(--radius-field);
-  border: 2px solid var(--border);
+  border: 1px solid var(--border);
   flex-shrink: 0;
-  box-shadow: 0 2px 8px rgba(10, 10, 10, 0.08);
-  transition: box-shadow 0.3s ease;
-}
-
-.filter-tabs:hover {
-  box-shadow: 0 4px 12px rgba(10, 10, 10, 0.12);
 }
 
 .filter-tabs.compact {
+  display: flex;
   flex-direction: column;
   gap: 2px;
 }
@@ -956,7 +956,7 @@ export default {
 }
 
 .filter-tab.active {
-  background: white;
+  background: var(--surface);
   color: var(--ink);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
 }
@@ -990,7 +990,7 @@ export default {
 
 .filter-tab.active .filter-count {
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
 }
 
 /* Inputs List */
@@ -1026,7 +1026,7 @@ export default {
 }
 
 .input-card {
-  background: white;
+  background: var(--surface);
   border: 2px solid var(--border);
   border-radius: var(--radius-field);
   cursor: pointer;
@@ -1205,7 +1205,7 @@ export default {
 }
 
 .quality-badge.medium {
-  background: #fef3c7;
+  background: var(--warning-soft);
   color: var(--danger);
 }
 
@@ -1346,7 +1346,7 @@ export default {
 }
 
 .content-preview {
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   padding: 8px;
@@ -1355,7 +1355,7 @@ export default {
   color: var(--text);
   max-height: 80px;
   overflow-y: auto;
-  font-family: 'Courier New', monospace;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 /* Empty States */
@@ -1497,7 +1497,7 @@ export default {
   width: 16px;
   height: 16px;
   border: 2px solid rgba(255, 255, 255, 0.3);
-  border-top: 2px solid white;
+  border-top: 2px solid var(--surface);
   border-radius: 50%;
   animation: spin 1s linear infinite;
 }
@@ -1516,7 +1516,7 @@ export default {
   justify-content: space-between;
   align-items: center;
   gap: 12px;
-  color: white;
+  color: var(--ink-text);
   box-shadow: 0 2px 8px rgba(10, 10, 10, 0.15);
 }
 
@@ -1593,7 +1593,7 @@ export default {
   background: var(--ink);
   border-radius: var(--radius-field);
   padding: 16px;
-  color: white;
+  color: var(--ink-text);
   box-shadow: 0 2px 8px rgba(10, 10, 10, 0.15);
   margin-bottom: 12px;
 }
@@ -1892,7 +1892,7 @@ export default {
   align-items: center;
   gap: 8px;
   padding: 6px 8px;
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   font-size: 0.75rem;
@@ -1949,7 +1949,7 @@ export default {
   font-size: 0.875rem;
   resize: vertical;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  background: white;
+  background: var(--surface);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
 }
 
@@ -2001,7 +2001,7 @@ export default {
   align-items: center;
   gap: 8px;
   padding: 10px 12px;
-  background: #fef3c7;
+  background: var(--warning-soft);
   border: 1px solid var(--warning-soft);
   border-radius: var(--radius-sm);
   color: var(--danger);
@@ -2019,7 +2019,7 @@ export default {
   border: none;
   border-radius: 999px;
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
   font-weight: 600;
   font-size: 0.875rem;
   cursor: pointer;

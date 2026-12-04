@@ -1,4 +1,5 @@
 <script setup>
+import { appPrompt } from '@/utils/dialog'
 import { computed, ref, watch } from 'vue'
 import { wh } from './client'
 import { errorMessage } from './errors'
@@ -70,9 +71,9 @@ function moveTo(status, e) {
   board.value = { ...board.value, issues: board.value.issues.map((i) => (i.id === id ? { ...i, status } : i)) }
   mutate(() => wh(`/api/issues/${id}/status`, { method: 'PUT', body: { status } }))
 }
-function toggleBlocked(issue) {
+async function toggleBlocked(issue) {
   if (issue.blocked) return mutate(() => wh(`/api/issues/${issue.id}/blocked`, { method: 'PUT', body: { blocked: false } }))
-  const reason = window.prompt('Lý do bị chặn (không bắt buộc):')
+  const reason = await appPrompt('', { title: 'Đánh dấu bị chặn', label: 'Lý do bị chặn (không bắt buộc)', placeholder: 'Ví dụ: chờ API từ đội khác', confirmLabel: 'Đánh dấu' })
   if (reason === null) return
   return mutate(() => wh(`/api/issues/${issue.id}/blocked`, { method: 'PUT', body: { blocked: true, reason } }))
 }
@@ -104,7 +105,7 @@ function toggleBlocked(issue) {
       </section>
       <p v-if="!scrum" class="wk-muted wk-small">Kanban: hiện công việc đang mở và công việc vừa hoàn thành trong 14 ngày qua.</p>
 
-      <div class="wk-filters">
+      <div class="wk-filters wk-sticky-bar">
         <label class="wk-check"><input v-model="onlyMine" type="checkbox" /> Chỉ việc của tôi</label>
         <select v-model="type" aria-label="Loại">
           <option value="">Mọi loại</option>

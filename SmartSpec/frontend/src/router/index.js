@@ -151,9 +151,21 @@ function mustChangePassword() {
   try { return JSON.parse(atob(token.split('.')[1])).pwd_change === true } catch { return false }
 }
 
+// Tài khoản quản trị (duy nhất) chỉ quản lý hệ thống, không làm việc trong dự án: các trang của người dùng chuyển về /admin.
+const USER_AREA = /^\/(dashboard|project|editor|org|connect-claude|devices|notifications|invitations)(\/|$)/
+function isAdminSession() {
+  const token = localStorage.getItem('accessToken')
+  if (!token) return false
+  try { return JSON.parse(atob(token.split('.')[1])).system_role === 'ADMIN' } catch { return false }
+}
+
 router.beforeEach((to, from, next) => {
   if (mustChangePassword() && to.path !== '/change-password' && to.path !== '/login') {
     next({ path: '/change-password', query: { next: to.fullPath } })
+    return
+  }
+  if (USER_AREA.test(to.path) && isAdminSession()) {
+    next('/admin')
     return
   }
   next()

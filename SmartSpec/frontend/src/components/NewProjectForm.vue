@@ -19,7 +19,10 @@
                 >
                 <input
                   id="projectName"
+                  ref="nameInput"
                   v-model="projectData.name"
+                  maxlength="120"
+                  autocomplete="off"
                   placeholder="VD: Nền tảng thương mại điện tử"
                   required
                   @input="validateStep1"
@@ -29,17 +32,16 @@
                 </div>
               </div>
               <div class="form-group">
-                <label for="projectDescription"
-                  >Mô tả dự án <span class="required-asterisk">*</span></label
-                >
+                <label for="projectDescription">Mô tả ngắn <span class="optional-hint">(không bắt buộc)</span></label>
                 <textarea
                   id="projectDescription"
                   v-model="projectData.description"
-                  placeholder="Nền tảng bán hàng trực tuyến"
-                  rows="5"
-                  required
-                  @input="validateStep1"
+                  placeholder="VD: Nền tảng bán hàng trực tuyến cho cửa hàng thời trang"
+                  rows="4"
+                  @keydown.ctrl.enter.prevent="handleCreateProject"
+                  @keydown.meta.enter.prevent="handleCreateProject"
                 ></textarea>
+                <p class="field-hint">Tài liệu yêu cầu, tệp và mô tả tính năng thêm sau, ngay trong dự án.</p>
                 <div v-if="step1Error.description" class="error-message">
                   <!-- {{ step1Error.description }} -->
                 </div>
@@ -71,8 +73,8 @@
           <!-- FAILED -->
           <div v-if="creationStatus === 'failed'">
             <span class="status-icon fail material-symbols-outlined"> error </span>
-            <h3 class="status-title">Xử lý thất bại</h3>
-            <p class="status-text">Đã xảy ra lỗi trong quá trình phân tích.</p>
+            <h3 class="status-title">Chưa tạo được dự án</h3>
+            <p class="status-text">{{ processingError || 'Đã xảy ra lỗi, vui lòng thử lại.' }}</p>
             <div class="button-group">
               <button class="cancel-btn" @click="handleCancelInStatus">Đóng</button>
               <button class="create-btn" @click="handleRetry">Thử lại</button>
@@ -108,7 +110,8 @@
 </template>
 
 <script>
-import { ref, watch, onUnmounted, computed } from 'vue'
+import { appAlert } from '@/utils/dialog'
+import { ref, watch, onUnmounted, computed, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import { createProject, getVersionStatus, retryProjectAnalysis } from '@/api/project'
 
@@ -170,19 +173,13 @@ export default {
     })
 
     // Computed property để kiểm tra nút Next có bị disable không
-    const isNextButtonDisabled = computed(
-      () => !projectData.value.name.trim() || !projectData.value.description.trim(),
-    )
+    const isNextButtonDisabled = computed(() => !projectData.value.name.trim())
 
     const validateStep1 = () => {
       const errors = { name: '', description: '' }
 
       if (!projectData.value.name.trim()) {
         errors.name = 'Cần nhập tên dự án'
-      }
-
-      if (!projectData.value.description.trim()) {
-        errors.description = 'Project description is required'
       }
 
       step1Error.value = errors
@@ -304,11 +301,14 @@ export default {
       handleClose()
     }
 
+    const nameInput = ref(null)
     watch(
       () => props.show,
       (newVal) => {
         if (!newVal) resetForm()
-      }
+        else nextTick(() => nameInput.value?.focus())
+      },
+      { immediate: true }
     )
 
     const nextStep = () => {
@@ -322,11 +322,6 @@ export default {
           hasError = true
         }
 
-        if (!projectData.value.description.trim()) {
-          errors.description = 'Project description is required'
-          hasError = true
-        }
-
         step1Error.value = errors
 
         if (hasError) {
@@ -337,11 +332,11 @@ export default {
       // Thêm validation cho bước 2
       if (currentStep.value === 2) {
         if (sizeLimitExceeded.value) {
-          alert('Vui lòng giảm tổng dung lượng tệp dưới 150KB trước khi tiếp tục.')
+          appAlert('Vui lòng giảm tổng dung lượng tệp dưới 150KB trước khi tiếp tục.')
           return
         }
         if (!isStep2Valid.value) {
-          alert('Vui lòng nhập nội dung hoặc đính kèm ít nhất một tệp.')
+          appAlert('Vui lòng nhập nội dung hoặc đính kèm ít nhất một tệp.')
           return
         }
       }
@@ -390,7 +385,7 @@ export default {
 
       if (message) {
         if (duplicateFiles > 0 || oversizedFiles > 0) {
-          alert(message.trim())
+          appAlert(message.trim())
         }
       }
 
@@ -459,7 +454,7 @@ export default {
             currentStage.value = 'Không rõ'
             failedVersionId.value = versionId
             creationStatus.value = 'failed'
-            processingError.value = `Unexpected status: ${status}`
+            processingError.value = `Trạng thái không xác định: ${status}`
             stopLoadingMessages()
           }
         } catch (error) {
@@ -475,6 +470,7 @@ export default {
     }
 
     const handleCreateProject = async () => {
+      if (isNextButtonDisabled.value || creationStatus.value === 'creating') return
       creationStatus.value = 'creating'
       startLoadingMessages()
 
@@ -511,8 +507,10 @@ export default {
     })
 
     const handleRetry = async () => {
+      // tạo dự án lỗi (hết hạn mức, mạng…): quay lại biểu mẫu, giữ nguyên dữ liệu đã nhập
       if (!finalProjectData.value || !failedVersionId.value) {
-        alert('Không thể thử lại: thiếu mã dự án hoặc phiên bản.')
+        creationStatus.value = 'idle'
+        processingError.value = ''
         return
       }
 
@@ -533,13 +531,14 @@ export default {
       } catch (error) {
         console.error('Error retrying processing:', error)
         creationStatus.value = 'failed'
-        processingError.value = error.response?.data?.message || 'Failed to start retry process.'
+        processingError.value = error.response?.data?.message || 'Không bắt đầu lại được quá trình phân tích.'
       } finally {
         isRetrying.value = false
       }
     }
 
     return {
+      nameInput,
       router,
       currentStep,
       projectData,
@@ -699,17 +698,6 @@ export default {
   overflow: hidden;
 }
 
-.modal-content::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 4px;
-  background: var(--ink);
-  background-size: 200% 100%;
-  animation: shimmer 3s linear infinite;
-}
 
 @keyframes slideUp {
   from {
@@ -734,25 +722,15 @@ export default {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  border-bottom: 2px solid var(--border);
-  padding-bottom: 20px;
-  margin-bottom: 24px;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 16px;
+  margin-bottom: 20px;
   position: relative;
 }
 
-.modal-header::after {
-  content: '';
-  position: absolute;
-  bottom: -2px;
-  left: 0;
-  width: 60px;
-  height: 2px;
-  background: var(--ink);
-  border-radius: var(--radius-sm);
-}
 
 .modal-header h2 {
-  font-size: 24px;
+  font-size: 20px;
   background: var(--ink);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
@@ -839,6 +817,16 @@ export default {
 
 .required-asterisk {
   color: var(--danger);
+}
+.optional-hint {
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 12px;
+}
+.field-hint {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 12px;
 }
 
 /* INPUT REQUIREMENT STYLES */
@@ -945,7 +933,7 @@ export default {
   display: flex;
   align-items: center;
   justify-content: center;
-  background-color: white;
+  background-color: var(--surface);
   border: 1px solid var(--border);
 }
 .file-preview img {
@@ -1141,7 +1129,7 @@ export default {
 
 .create-btn {
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
 }
 
 .create-btn:hover:not(:disabled) {

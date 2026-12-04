@@ -92,14 +92,14 @@ export default {
 
 .btn-icon:hover {
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
 }
 
 .sort-dropdown {
   position: absolute;
   top: 100%;
   left: 0;
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
@@ -154,37 +154,5 @@ export default {
   }
 }
 
-/* Dark mode support cho sorting */
-@media (prefers-color-scheme: dark) {
-  .sort-dropdown {
-    background: var(--ink);
-    border-color: var(--ink);
-  }
-
-  .sort-option {
-    color: var(--muted);
-    border-bottom-color: var(--ink);
-  }
-
-  .sort-option:hover {
-    background: var(--ink);
-  }
-
-  .sort-option .material-symbols-outlined {
-    color: var(--muted);
-  }
-
-  .current-sort {
-    color: var(--muted);
-  }
-
-  .control-group {
-    background: var(--ink);
-    border-color: var(--ink);
-  }
-
-  .btn-icon {
-    color: var(--muted);
-  }
-}
+/* Nền tối: theo token của theme (data-theme), không theo cài đặt hệ điều hành */
 </style>

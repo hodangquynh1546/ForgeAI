@@ -73,7 +73,7 @@
                           {{ requirement.title || requirement.name || 'Yêu cầu chưa đặt tên' }}
                         </h4>
                         <span :class="['status-badge', requirement.status]">
-                          {{ requirement.status }}
+                          {{ $status(requirement.status) }}
                         </span>
                         <span :class="['priority-badge', requirement.priority]">
                           {{ $priority(requirement.priority) }}
@@ -89,7 +89,7 @@
                       </div>
                     </div>
 
-                    <h5 class="requirement-title">{{ requirement.title }}</h5>
+                    <h5 class="requirement-title">{{ requirement.title || requirement.name }}</h5>
                     <p class="requirement-description">{{ requirement.description }}</p>
 
                     <div class="requirement-meta">
@@ -129,8 +129,7 @@
                     class="selected-requirement-item"
                   >
                     <div class="selected-req-info">
-                      <span class="req-id">{{ requirement.requirement_id || requirement.id }}</span>
-                      <span class="req-title">{{ requirement.title }}</span>
+                      <span class="req-title">{{ requirement.name || requirement.title }}</span>
                     </div>
                     <button
                       type="button"
@@ -296,7 +295,7 @@ export default {
 
     const loadRequirements = async () => {
       if (!props.projectId || !props.versionId) {
-        error.value = 'Project ID and Version ID are required'
+        error.value = 'Thiếu mã dự án hoặc phiên bản'
         return
       }
 
@@ -406,7 +405,7 @@ export default {
 }
 
 .modal-content.large {
-  background: white;
+  background: var(--surface);
   border-radius: var(--radius-field);
   width: 100%;
   max-width: 1000px;
@@ -506,7 +505,7 @@ export default {
   min-width: 120px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
-  background: white;
+  background: var(--surface);
 }
 
 .requirements-grid {
@@ -552,7 +551,7 @@ export default {
   padding: 1.25rem;
   cursor: pointer;
   transition: all 0.2s;
-  background: white;
+  background: var(--surface);
 }
 
 .requirement-card:hover {
@@ -591,7 +590,7 @@ export default {
   padding: 0.25rem 0.5rem;
   border-radius: var(--radius-field);
   font-weight: 500;
-  text-transform: capitalize;
+  text-transform: none; /* nhãn tiếng Việt đã đúng chính tả */
 }
 
 .status-badge.approved {
@@ -600,7 +599,7 @@ export default {
 }
 
 .status-badge.pending {
-  background: #fef3c7;
+  background: var(--warning-soft);
   color: var(--danger);
 }
 
@@ -614,7 +613,7 @@ export default {
   padding: 0.25rem 0.5rem;
   border-radius: var(--radius-field);
   font-weight: 500;
-  text-transform: capitalize;
+  text-transform: none; /* nhãn tiếng Việt đã đúng chính tả */
 }
 
 .priority-badge.high {
@@ -623,7 +622,7 @@ export default {
 }
 
 .priority-badge.medium {
-  background: #fef3c7;
+  background: var(--warning-soft);
   color: var(--danger);
 }
 
@@ -660,7 +659,7 @@ export default {
 
 .requirement-checkbox input:checked + .checkmark::after {
   content: '✓';
-  color: white;
+  color: var(--ink-text);
   font-size: 0.75rem;
   font-weight: bold;
 }
@@ -837,7 +836,7 @@ export default {
 .btn-primary {
   background: var(--ink);
   border-color: var(--ink);
-  color: white;
+  color: var(--ink-text);
 }
 
 .btn-primary:hover:not(:disabled) {
@@ -852,7 +851,7 @@ export default {
 }
 
 .btn-secondary {
-  background: white;
+  background: var(--surface);
   border-color: var(--border-strong);
   color: var(--text);
 }

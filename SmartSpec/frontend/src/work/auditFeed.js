@@ -19,7 +19,9 @@ export async function loadWorkAudit(ssProjectId, size = 200) {
   if (!whId) return { items: [], note: null }
   try {
     const page = await wh(`/api/projects/${whId}/audit-log?size=${size}`)
-    return { items: (page.items ?? []).map(toActivity), note: null }
+    // Dự án Công việc được tạo kèm dự án Đặc tả: nhật ký Đặc tả đã có dòng "đã tạo dự án", bỏ bản trùng bên Công việc
+    const items = (page.items ?? []).filter((e) => !/^project[._]create$/i.test(String(e.action ?? '')))
+    return { items: items.map(toActivity), note: null }
   } catch (e) {
     const forbidden = e?.status === 403
     return { items: [], note: forbidden ? 'Nhật ký phần Công việc chỉ hiện với quản lý dự án.' : 'Không tải được nhật ký phần Công việc.' }

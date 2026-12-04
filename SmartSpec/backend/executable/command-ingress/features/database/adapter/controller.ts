@@ -7,6 +7,7 @@ import VersionModel from "../../../../../internal/model/version";
 import { HttpRequest } from "../../../types";
 import { handleServiceResponse } from "../../../services/httpHandlerResponse";
 import { ServiceResponse, ResponseStatus } from "../../../services/serviceResponse";
+import { viDbMessage } from "../domain/messages";
 
 export class DatabaseController {
     private databaseService: DatabaseService;
@@ -67,7 +68,7 @@ export class DatabaseController {
                     if (version) {
                         const { databaseSocketService } = await import('../domain/database.socket.service');
                         if (databaseSocketService) {
-                            const errorMessage = error.message || 'Failed to generate database schema';
+                            const errorMessage = viDbMessage(error.message) || 'Không sinh được thiết kế cơ sở dữ liệu';
                             databaseSocketService.emitProgress(
                                 version.project_id.toString(),
                                 versionId,
@@ -87,14 +88,14 @@ export class DatabaseController {
 
             if (error.message?.includes('not found')) {
                 res.status(404).json({
-                    message: error.message
+                    message: viDbMessage(error.message)
                 });
                 return;
             }
 
             if (error.message?.includes('requirements') || error.message?.includes('No requirements')) {
                 res.status(400).json({
-                    message: error.message
+                    message: viDbMessage(error.message)
                 });
                 return;
             }
@@ -102,7 +103,7 @@ export class DatabaseController {
             if (error.message?.includes('API key') || error.message?.includes('Gemini')) {
                 res.status(503).json({
                     message: "Database generation service temporarily unavailable",
-                    error: error.message
+                    error: viDbMessage(error.message)
                 });
                 return;
             }
@@ -172,7 +173,7 @@ export class DatabaseController {
             if (error.message.includes('foreign key') || error.message.includes('primary key') ||
                 error.message.includes('duplicate') || error.message.includes('invalid') ||
                 error.message.includes('composite') || error.message.includes('nullable')) {
-                res.status(400).json({ message: error.message });
+                res.status(400).json({ message: viDbMessage(error.message) });
                 return;
             }
             next(error);
@@ -262,12 +263,12 @@ export class DatabaseController {
                 error.message.includes('composite') ||
                 error.message.includes('nullable') ||
                 error.message.includes('primary_key_order')) {
-                res.status(400).json({ message: error.message });
+                res.status(400).json({ message: viDbMessage(error.message) });
                 return;
             }
 
             if (error.message.includes('not found')) {
-                res.status(404).json({ message: error.message });
+                res.status(404).json({ message: viDbMessage(error.message) });
                 return;
             }
 
@@ -337,12 +338,12 @@ export class DatabaseController {
                 error.message.includes('composite') ||
                 error.message.includes('nullable') ||
                 error.message.includes('primary_key_order')) {
-                res.status(400).json({ message: error.message });
+                res.status(400).json({ message: viDbMessage(error.message) });
                 return;
             }
 
             if (error.message.includes('not found')) {
-                res.status(404).json({ message: error.message });
+                res.status(404).json({ message: viDbMessage(error.message) });
                 return;
             }
 
@@ -378,14 +379,14 @@ export class DatabaseController {
                 error.message.includes('foreign key') ||
                 error.message.includes('constraint')) {
                 res.status(409).json({ // 409 Conflict - có ràng buộc không cho xóa
-                    message: error.message,
+                    message: viDbMessage(error.message),
                     code: 'FOREIGN_KEY_CONSTRAINT'
                 });
                 return;
             }
 
             if (error.message.includes('not found')) {
-                res.status(404).json({ message: error.message });
+                res.status(404).json({ message: viDbMessage(error.message) });
                 return;
             }
 
@@ -416,7 +417,7 @@ export class DatabaseController {
             res.status(200).json({ data: relationships });
         } catch (error: any) {
             if (error.message.includes('not found')) {
-                res.status(404).json({ message: error.message });
+                res.status(404).json({ message: viDbMessage(error.message) });
                 return;
             }
             next(error);
@@ -460,7 +461,7 @@ export class DatabaseController {
                 error.message.includes('composite')) {
                 res.status(200).json({
                     valid: false,
-                    message: error.message,
+                    message: viDbMessage(error.message),
                     data: null
                 });
                 return;
@@ -482,7 +483,7 @@ export class DatabaseController {
             res.status(200).json({ data: tables });
         } catch (error: any) {
             if (error.message.includes('not found')) {
-                res.status(404).json({ message: error.message });
+                res.status(404).json({ message: viDbMessage(error.message) });
                 return;
             }
             next(error);
@@ -512,7 +513,7 @@ export class DatabaseController {
             });
         } catch (error: any) {
             if (error.message.includes('not found')) {
-                res.status(404).json({ message: error.message });
+                res.status(404).json({ message: viDbMessage(error.message) });
                 return;
             }
             next(error);
@@ -567,7 +568,7 @@ export class DatabaseController {
             logger.error('Error in updateMultipleTablePositions controller:', error);
 
             if (error.message.includes('not found')) {
-                res.status(404).json({ message: error.message });
+                res.status(404).json({ message: viDbMessage(error.message) });
                 return;
             }
 
@@ -591,7 +592,7 @@ export class DatabaseController {
 
         } catch (error: any) {
             if (error.message.includes('not found')) {
-                res.status(404).json({ message: error.message });
+                res.status(404).json({ message: viDbMessage(error.message) });
                 return;
             }
             next(error);
@@ -632,14 +633,14 @@ export class DatabaseController {
 
         } catch (error: any) {
             if (error.message.includes('not found')) {
-                res.status(404).json({ message: error.message });
+                res.status(404).json({ message: viDbMessage(error.message) });
                 return;
             }
 
             if (error.message.includes('cannot be nullable') ||
                 error.message.includes('not found in table') ||
                 error.message.includes('requires at least')) {
-                res.status(400).json({ message: error.message });
+                res.status(400).json({ message: viDbMessage(error.message) });
                 return;
             }
 
@@ -673,13 +674,13 @@ export class DatabaseController {
 
         } catch (error: any) {
             if (error.message.includes('not found')) {
-                res.status(404).json({ message: error.message });
+                res.status(404).json({ message: viDbMessage(error.message) });
                 return;
             }
 
             if (error.message.includes('cannot be nullable') ||
                 error.message.includes('not found in table')) {
-                res.status(400).json({ message: error.message });
+                res.status(400).json({ message: viDbMessage(error.message) });
                 return;
             }
 
@@ -701,7 +702,7 @@ export class DatabaseController {
 
         } catch (error: any) {
             if (error.message.includes('not found')) {
-                res.status(404).json({ message: error.message });
+                res.status(404).json({ message: viDbMessage(error.message) });
                 return;
             }
             next(error);
@@ -739,7 +740,7 @@ export class DatabaseController {
 
         } catch (error: any) {
             if (error.message.includes('not found')) {
-                res.status(404).json({ message: error.message });
+                res.status(404).json({ message: viDbMessage(error.message) });
                 return;
             }
             next(error);
@@ -793,7 +794,7 @@ export class DatabaseController {
                 error.message.includes('primary_key_order')) {
                 res.status(200).json({
                     valid: false,
-                    message: error.message
+                    message: viDbMessage(error.message)
                 });
                 return;
             }

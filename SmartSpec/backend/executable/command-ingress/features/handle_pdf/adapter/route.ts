@@ -1,8 +1,13 @@
 import { Router } from 'express';
 import { PdfController } from './controller';
+import { guardProjectResources } from "../../../middlewares/projectAccess";
+import { requireAuthorizedUser } from "../../../middlewares/auth";
 
 export default function initPdfRoute(controller: PdfController): Router {
   const router = Router();
+  // chỉ thành viên dự án (không phải người xem) được thêm đầu vào cho phiên bản
+  router.use(requireAuthorizedUser);
+  guardProjectResources(router, ["project_id", "version_id"]);
   const processPdfHandler = controller.processPdf.bind(controller);
 
   /**

@@ -290,7 +290,7 @@ export default {
           isObjectId,
           hasName
         })
-        return `Use Case ID: ${this.getUsecaseId(uc)}`
+        return `Mã use case: ${this.getUsecaseId(uc)}`
       }
       
       return uc.name || uc.goal || 'Use case chưa đặt tên'
@@ -315,7 +315,7 @@ export default {
           isObjectId,
           hasDescription
         })
-        return 'Use case details are being loaded...'
+        return 'Đang tải chi tiết use case…'
       }
       
       return uc.description || uc.business_reason || uc.reason || 'No description provided.'
@@ -380,7 +380,7 @@ export default {
   gap: 8px;
   padding: 12px 20px;
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
   border: none;
   border-radius: 999px;
   font-weight: 600;
@@ -409,7 +409,7 @@ export default {
 }
 
 .stat-card {
-  background: white;
+  background: var(--surface);
   padding: 24px;
   border-radius: var(--radius);
   display: flex;
@@ -508,12 +508,12 @@ export default {
 
 .stat-card.pending .stat-icon {
   background: var(--muted);
-  color: white;
+  color: var(--ink-text);
 }
 
 .stat-card.progress .stat-icon {
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
 }
 
 .stat-info h3 {
@@ -536,7 +536,7 @@ export default {
 
 /* Conflicts Section */
 .conflicts-section {
-  background: white;
+  background: var(--surface);
   border-radius: var(--radius);
   padding: 30px;
   box-shadow: var(--shadow);
@@ -717,7 +717,7 @@ export default {
 .conflict-id {
   font-size: 0.75rem;
   color: var(--muted);
-  font-family: 'Courier New', monospace;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 .btn-secondary {
@@ -752,7 +752,7 @@ export default {
 }
 
 .conflict-option {
-  background: white;
+  background: var(--surface);
   border-radius: var(--radius-field);
   padding: 20px;
   border: 2px solid var(--border);
@@ -809,7 +809,7 @@ export default {
   font-weight: 600;
   background: var(--sunken);
   color: var(--text);
-  font-family: 'Courier New', monospace;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 .select-btn {
@@ -819,7 +819,7 @@ export default {
   padding: 6px 12px;
   border: 1px solid var(--border-strong);
   border-radius: 999px;
-  background: white;
+  background: var(--surface);
   color: var(--text);
   font-size: 0.75rem;
   font-weight: 500;
@@ -833,7 +833,7 @@ export default {
 
 .select-btn.selected {
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
   border-color: var(--ink);
 }
 
@@ -874,7 +874,7 @@ export default {
 
 .btn-outline:hover {
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
 }
 
 /* Conflicts Footer */
@@ -935,7 +935,7 @@ export default {
 .empty-state {
   text-align: center;
   padding: 60px 20px;
-  background: white;
+  background: var(--surface);
   border-radius: var(--radius-field);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
 }

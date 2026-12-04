@@ -217,7 +217,7 @@ export default {
 }
 
 .modal-content {
-  background: white;
+  background: var(--surface);
   border-radius: var(--radius-field);
   box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
   width: 90%;
@@ -290,7 +290,7 @@ export default {
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
   font-size: 14px;
-  background: white;
+  background: var(--surface);
   transition: border-color 0.2s ease;
 }
 
@@ -319,7 +319,7 @@ export default {
 
 .btn-primary {
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
 }
 
 .btn-primary:hover:not(:disabled) {
@@ -333,7 +333,7 @@ export default {
 
 .btn-secondary {
   background: var(--muted);
-  color: white;
+  color: var(--ink-text);
 }
 
 .btn-secondary:hover {
@@ -366,7 +366,7 @@ export default {
   align-items: center;
   justify-content: space-between;
   padding: 12px 16px;
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   transition: all 0.2s ease;
@@ -445,7 +445,7 @@ export default {
 
 .btn-icon:hover {
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
 }
 
 .btn-icon.danger:hover {

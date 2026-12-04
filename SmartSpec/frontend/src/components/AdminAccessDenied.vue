@@ -69,7 +69,7 @@ const logout = () => {
 }
 
 .access-denied-content {
-  background: white;
+  background: var(--surface);
   border-radius: var(--radius);
   padding: 40px;
   text-align: center;
@@ -146,7 +146,7 @@ h1 {
 
 .btn-primary {
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
 }
 
 .btn-primary:hover {

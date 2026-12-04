@@ -9,6 +9,7 @@ jest.mock("../../../../../internal/model/user", () => ({ __esModule: true, defau
 let server: Server;
 let base = "";
 const seen: string[] = [];
+const workCalls: string[] = [];
 
 beforeAll(async () => {
   const app = express();
@@ -19,6 +20,14 @@ beforeAll(async () => {
     res.json({ data: [{ _id: "p1", name: "Shop", description: "Bán hàng", current_version: "v1" }] });
   });
   app.get("/api/projects/shared", (_req, res) => res.json({ data: [] }));
+  // phân hệ Công việc qua cửa của Lõi
+  app.get("/api/work/projects", (_req, res) => res.json({ data: [{ projectId: "p1", name: "Shop", workProjectId: "wp1" }] }));
+  app.post("/api/work/projects/:projectId/call", (req, res) => {
+    workCalls.push(`${req.params.projectId} ${req.body.method} ${req.body.path}`);
+    if (req.body.method === "POST" && req.body.path === "/api/projects/wp1/sprints") return void res.json({ data: { id: "s1", name: req.body.body.name } });
+    if (req.body.path === "/api/sprints/s1") return void res.json({ data: { sprint: { id: "s1", name: "Sprint 1", status: "FUTURE", issueCount: 0 } } });
+    res.status(400).json({ message: "unexpected" });
+  });
   server = app.listen(0);
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   process.env.MCP_SELF_URL = base;
@@ -48,6 +57,12 @@ describe("MCP in Core", () => {
     expect(result.isError).toBeFalsy();
     expect(result.content[0].text).toContain('"projectId": "p1"');
     expect(seen).toEqual(["Bearer ssp_test_token"]);
+
+    expect(tools.tools.map((t) => t.name)).toEqual(expect.arrayContaining(["smartspec_create_sprint", "smartspec_create_tasks", "smartspec_update_task", "smartspec_sprint_action"]));
+    const sprint: any = await client.callTool({ name: "smartspec_create_sprint", arguments: { projectId: "p1", name: "Sprint 1", startDate: "2026-12-07", endDate: "2026-12-18" } });
+    expect(sprint.isError).toBeFalsy();
+    expect(sprint.content[0].text).toContain('"status": "FUTURE"');
+    expect(workCalls).toEqual(["p1 POST /api/projects/wp1/sprints", "p1 GET /api/sprints/s1"]);
     await client.close();
   });
 });

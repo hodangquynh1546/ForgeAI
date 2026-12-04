@@ -1,4 +1,5 @@
 <script setup>
+import { appConfirm } from '@/utils/dialog'
 import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { wh, WhError } from '../client'
@@ -38,7 +39,7 @@ async function run(action) {
 }
 const toggleCancel = () => run(() => wh(`/api/meetings/${meeting.value.id}/${cancelled.value ? 'reopen' : 'cancel'}`, { method: 'POST' }))
 async function remove() {
-  if (!window.confirm('Xóa cuộc họp này cùng biên bản và action item?')) return
+  if (!await appConfirm('Xóa cuộc họp này cùng biên bản và action item?')) return
   try {
     await wh(`/api/meetings/${meeting.value.id}`, { method: 'DELETE' })
     await router.push(listLink.value)
@@ -107,7 +108,7 @@ const addItem = () =>
     Object.assign(item, { text: '', assigneeId: '', dueDate: '' })
   })
 const createTask = (it) => run(() => wh(`/api/meeting-action-items/${it.id}/create-task`, { method: 'POST' }))
-const removeItem = (it) => window.confirm('Xóa action item này?') && run(() => wh(`/api/meeting-action-items/${it.id}`, { method: 'DELETE' }))
+const removeItem = async (it) => await appConfirm('Xóa action item này?') && run(() => wh(`/api/meeting-action-items/${it.id}`, { method: 'DELETE' }))
 </script>
 
 <template>

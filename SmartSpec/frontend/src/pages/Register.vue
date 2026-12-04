@@ -59,7 +59,7 @@ async function submit() {
 </script>
 
 <template>
-  <AuthShell title="Đăng ký" subtitle="Một tài khoản dùng được cho cả SmartSpec và WorkHub.">
+  <AuthShell title="Đăng ký" subtitle="Một tài khoản ForgeAI cho cả Đặc tả và Công việc.">
     <form class="auth-form" @submit.prevent="submit">
       <label class="auth-field" :class="{ invalid: emailError }">
         <span>Email</span>

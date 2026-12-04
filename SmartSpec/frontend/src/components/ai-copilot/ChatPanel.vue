@@ -152,6 +152,7 @@
 </template>
 
 <script setup>
+import { appConfirm } from '@/utils/dialog'
 import { ref, computed, watch, nextTick } from 'vue'
 import { escapeHtml, sanitizeHtml } from '@/utils/sanitize'
 import { chatWithAIStream, applyAIAction } from '@/api/ai-copilot'
@@ -295,8 +296,8 @@ const closeChat = (chatId) => {
   }
 }
 
-const clearCurrentChat = () => {
-  if (confirm('Xoá toàn bộ tin nhắn trong cuộc trò chuyện này?')) {
+const clearCurrentChat = async () => {
+  if (await appConfirm('Xoá toàn bộ tin nhắn trong cuộc trò chuyện này?')) {
     activeChat.value.messages = []
     activeChat.value.contextItems = []
     saveChatSessions()
@@ -356,7 +357,7 @@ const sendMessage = async () => {
     // Double-check message is valid
     if (!userMessage || typeof userMessage !== 'string' || !userMessage.trim()) {
       console.error('Empty message after validation, aborting chat')
-      assistantMessage.content = 'Please enter a message'
+      assistantMessage.content = 'Vui lòng nhập tin nhắn'
       loading.value = false
       activeChat.value.messages.pop() // Remove empty assistant message
       saveChatSessions()
@@ -385,7 +386,7 @@ const sendMessage = async () => {
     // Final validation
     if (!chatData.message || chatData.message.length === 0) {
       console.error('Message is empty after processing:', { userMessage, chatData })
-      assistantMessage.content = 'Error: Message cannot be empty'
+      assistantMessage.content = 'Tin nhắn không được để trống'
       loading.value = false
       activeChat.value.messages.pop()
       saveChatSessions()
@@ -470,7 +471,7 @@ const applyAction = async (action) => {
     console.error('Action error:', error)
     activeChat.value.messages.push({
       role: 'assistant',
-      content: 'Failed to apply action. Please try again.',
+      content: 'Chưa áp dụng được thao tác. Vui lòng thử lại.',
       timestamp: new Date().toISOString()
     })
     saveChatSessions()
@@ -623,7 +624,7 @@ watch(() => activeChat.value.messages, () => {
 .chat-tab.active {
   background: var(--ink);
   border-color: var(--border);
-  color: white;
+  color: var(--ink-text);
 }
 
 .tab-title {
@@ -737,7 +738,7 @@ watch(() => activeChat.value.messages, () => {
 
 .user-message {
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
   padding: 10px 14px;
   border-radius: var(--radius-sm);
   font-size: 14px;
@@ -923,7 +924,7 @@ watch(() => activeChat.value.messages, () => {
   background: var(--ink);
   border: none;
   border-radius: 999px;
-  color: white;
+  color: var(--ink-text);
   cursor: pointer;
   display: flex;
   align-items: center;

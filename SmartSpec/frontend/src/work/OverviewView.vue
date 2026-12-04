@@ -1,10 +1,13 @@
 <script setup>
-import { computed, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { appConfirm } from '@/utils/dialog'
+import { wh } from './client'
+import { errorMessage } from './errors'
 import { useResource } from './useResource'
 import { useWork } from './context'
 import { formatDay, localIsoDate, METHODOLOGY_LABELS, PROJECT_ROLE_LABELS, PROJECT_ROLES, PROJECT_STATUS_LABELS, scheduleProgress } from './labels'
 
-const { whId, project, members, tick, issueLink } = useWork()
+const { whId, project, members, tick, issueLink, can, reloadMembers, bump } = useWork()
 const at = (suffix) => computed(() => (whId.value ? `/api/projects/${whId.value}${suffix}` : null))
 
 // Quá hạn tính theo ngày: để trình duyệt nói hôm nay là ngày nào.
@@ -25,6 +28,29 @@ const sprint = computed(() => sprints.value?.[0] ?? null)
 const progress = computed(() => scheduleProgress(project.value.startDate, project.value.endDate))
 const LEADERSHIP = ['PROJECT_MANAGER', 'PRODUCT_OWNER', 'SCRUM_MASTER']
 const holders = (role) => (members.value ?? []).filter((m) => m.roles.includes(role))
+
+// Giao vai trò chủ chốt ngay tại đây (cùng API với trang Thành viên). PM và Scrum Master chỉ một người giữ:
+// backend tự chuyển người đang giữ sang vai trò còn lại.
+const canAssign = computed(() => can('MANAGE_MEMBERS'))
+const assignError = ref(null)
+const assigning = ref('')
+async function assign(role, userId) {
+  const m = (members.value ?? []).find((x) => x.userId === userId)
+  if (!m || m.roles.includes(role)) return
+  const holder = holders(role)[0]
+  if (holder && ['PROJECT_MANAGER', 'SCRUM_MASTER'].includes(role) && !(await appConfirm(`${PROJECT_ROLE_LABELS[role]} hiện là ${holder.fullName}. Chuyển vai trò này sang ${m.fullName}?`))) return
+  assigning.value = role
+  assignError.value = null
+  try {
+    await wh(`/api/projects/${whId.value}/members/${m.userId}`, { method: 'PUT', body: { roles: [...m.roles, role] } })
+  } catch (e) {
+    assignError.value = errorMessage(e)
+  } finally {
+    assigning.value = ''
+    reloadMembers()
+    bump()
+  }
+}
 
 const SEVERITY = {
   CRITICAL: { label: 'Nghiêm trọng', cls: 'wk-blocked' },
@@ -106,7 +132,7 @@ const alertLink = (link) => {
             <div class="wk-stat"><strong>{{ stats.inProgress }}</strong><span class="wk-muted wk-small">Đang thực hiện</span></div>
             <div class="wk-stat"><strong>{{ stats.done }}</strong><span class="wk-muted wk-small">Hoàn thành</span></div>
             <div class="wk-stat" :class="{ 'wk-stat-warn': stats.overdue > 0 }"><strong>{{ stats.overdue }}</strong><span class="wk-muted wk-small">Quá hạn</span></div>
-            <div class="wk-stat"><strong>{{ stats.donePoints }}/{{ stats.totalPoints }}</strong><span class="wk-muted wk-small">Story Points xong</span></div>
+            <div class="wk-stat"><strong>{{ stats.donePoints }}/{{ stats.totalPoints }}</strong><span class="wk-muted wk-small">Story Points đã xong</span></div>
           </div>
           <p class="wk-muted wk-small wk-prewrap">Không tính Epic. Quá hạn = có hạn đã qua mà chưa hoàn thành.</p>
         </template>
@@ -133,8 +159,24 @@ const alertLink = (link) => {
         <h2>Đội ngũ chính</h2>
         <div v-for="role in LEADERSHIP" :key="role" class="wk-between">
           <span class="wk-muted wk-small">{{ PROJECT_ROLE_LABELS[role] }}</span>
-          <strong>{{ holders(role).length ? holders(role).map((h) => h.fullName).join(', ') : 'Chưa có' }}</strong>
+          <strong v-if="holders(role).length || !canAssign">{{ holders(role).length ? holders(role).map((h) => h.fullName).join(', ') : 'Chưa có' }}</strong>
+          <select
+            v-else
+            class="ov-assign"
+            :aria-label="`Giao vai trò ${PROJECT_ROLE_LABELS[role]}`"
+            :disabled="assigning === role"
+            value=""
+            @change="assign(role, $event.target.value); $event.target.value = ''"
+          >
+            <option value="" disabled>{{ assigning === role ? 'Đang giao…' : 'Chưa có · chọn người' }}</option>
+            <option v-for="m in members ?? []" :key="m.userId" :value="m.userId">{{ m.fullName }}</option>
+          </select>
         </div>
+        <p v-if="assignError" class="wk-error-line">{{ assignError }}</p>
+        <p v-if="canAssign && (members?.length ?? 0) < 2" class="wk-muted wk-small">
+          Dự án mới có một thành viên.
+          <RouterLink :to="{ name: 'WorkMembers' }">Mời thêm người</RouterLink> để chia vai trò.
+        </p>
       </section>
       <section class="wk-card wk-stack">
         <h2>Thành viên theo vai trò</h2>
@@ -142,7 +184,12 @@ const alertLink = (link) => {
           <span>{{ PROJECT_ROLE_LABELS[role] }}</span>
           <strong>{{ holders(role).length }}</strong>
         </div>
+        <RouterLink v-if="canAssign" class="wk-small" :to="{ name: 'WorkMembers' }">Quản lý thành viên và vai trò →</RouterLink>
       </section>
     </div>
   </div>
 </template>
+
+<style scoped>
+.ov-assign { max-width: 60%; height: 32px; padding-block: 0; font-size: 13px; color: var(--muted); }
+</style>

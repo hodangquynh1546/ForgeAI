@@ -47,7 +47,7 @@ const link = (m) => `/project/${ssId.value}/work/meetings/${m.id}`
 
 <template>
   <div class="wk-stack">
-    <div class="wk-filters">
+    <div class="wk-filters wk-sticky-bar">
       <span class="wk-segmented" role="group" aria-label="Thời gian">
         <button type="button" :class="{ on: when === 'upcoming' }" @click="when = 'upcoming'">Sắp tới</button>
         <button type="button" :class="{ on: when === 'past' }" @click="when = 'past'">Đã qua</button>

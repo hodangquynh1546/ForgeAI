@@ -26,9 +26,12 @@ function escapeHtml(v: string): string {
   return String(v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] as string));
 }
 
+const ADMIN_LOCKED = "Tài khoản quản trị là duy nhất của hệ thống: không khoá, đổi quyền, đặt lại mật khẩu hay xoá được";
+
 export class UserServiceImpl implements UserService {
   async getAllUsers(): Promise<UserResponse[]> {
-    const users = await User.find().sort({ created_at: -1 });
+    // Tài khoản quản trị là duy nhất và không nằm trong danh sách người dùng (không sửa/khoá/xoá được từ trang quản trị)
+    const users = await User.find({ system_role: { $ne: "ADMIN" } }).sort({ created_at: -1 });
     const Project = (await import("../../../../../internal/model/project")).default;
     const owned = new Map<string, number>(
       (await Project.aggregate([{ $match: { "status.is_trashed": { $ne: true } } }, { $group: { _id: "$owner_id", n: { $sum: 1 } } }]))
@@ -53,7 +56,7 @@ export class UserServiceImpl implements UserService {
   }
 
   async getUserById(id: string): Promise<UserResponse> {
-    const user = await User.findOne({ _id: id });
+    const user = await User.findOne({ _id: id, system_role: { $ne: "ADMIN" } });
     if (!user) {
       throw new Error("User not found");
     }
@@ -162,7 +165,7 @@ export class UserServiceImpl implements UserService {
    * (khi bật mail). Mật khẩu tạm trả về cho Admin đúng một lần, để chuyển tay khi không có email.
    */
   async resetPasswordById(id: string): Promise<{ message: string; temporaryPassword: string; emailed: boolean }> {
-    const user = await User.findOne({ _id: id });
+    const user = await User.findOne({ _id: id, system_role: { $ne: "ADMIN" } });
     if (!user) {
       throw new Error("User not found");
     }
@@ -190,7 +193,8 @@ export class UserServiceImpl implements UserService {
     if (await User.findOne({ email })) throw new Error("Email is already in use");
     const user = await new User({
       email, password: await bcrypt.hash(password, 10), name: input.name?.trim() || email.split("@")[0],
-      system_role: input.system_role === "ADMIN" ? "ADMIN" : "PARTICIPANT", email_verified: true, password_changed_at: new Date(),
+      system_role: "PARTICIPANT", // hệ thống chỉ có một quản trị viên: tài khoản cấp mới luôn là người dùng
+      email_verified: true, password_changed_at: new Date(),
       must_change_password: input.requirePasswordChange !== false,
     }).save();
     const emailed = input.sendWelcomeEmail === false ? false : await this.sendCredentials(email, user.name ?? "", password, "welcome");
@@ -219,7 +223,7 @@ export class UserServiceImpl implements UserService {
     if (!active && actorId === id) throw { status: 409, message: "Không thể tự khoá tài khoản của mình" };
     const user = await User.findOne({ _id: id });
     if (!user) throw { status: 404, message: "Không tìm thấy người dùng" };
-    if (!active && user.system_role === "ADMIN" && (await this.otherActiveAdmins(id)) === 0) throw { status: 409, message: "Phải còn ít nhất một quản trị viên đang hoạt động" };
+    if (user.system_role === "ADMIN") throw { status: 403, message: ADMIN_LOCKED };
     user.status = active ? "ACTIVE" : "INACTIVE";
     await user.save();
     // khoá: xoá mọi phiên, ngắt socket, module Công việc thu hồi token/tích hợp; mở khoá: module Công việc mở lại
@@ -240,19 +244,15 @@ export class UserServiceImpl implements UserService {
     return { done, skipped };
   }
 
-  /** Còn ít nhất một quản trị viên đang hoạt động ngoài `exceptId`? */
-  private async otherActiveAdmins(exceptId: string): Promise<number> {
-    return User.countDocuments({ system_role: "ADMIN", status: "ACTIVE", _id: { $ne: exceptId } });
-  }
-
   /** Admin đổi vai trò hệ thống. Không tự hạ quyền mình, không bỏ quản trị viên cuối cùng; người đó đăng nhập lại để nhận vai trò mới. */
-  async setUserRole(actorId: string, id: string, role: string): Promise<string> {
+  async setUserRole(_actorId: string, id: string, role: string): Promise<string> {
     if (role !== "ADMIN" && role !== "PARTICIPANT") throw { status: 400, message: "Vai trò không hợp lệ" };
+    // Chỉ có một quản trị viên: không cấp thêm quyền quản trị, không hạ quyền tài khoản quản trị
+    if (role === "ADMIN") throw { status: 403, message: "Hệ thống chỉ có một tài khoản quản trị, không cấp thêm quyền quản trị được" };
     const user = await User.findOne({ _id: id });
     if (!user) throw { status: 404, message: "Không tìm thấy người dùng" };
+    if (user.system_role === "ADMIN") throw { status: 403, message: ADMIN_LOCKED };
     if (user.system_role === role) return "Không đổi";
-    if (role !== "ADMIN" && actorId === id) throw { status: 409, message: "Không thể tự bỏ quyền quản trị của mình" };
-    if (role !== "ADMIN" && (await this.otherActiveAdmins(id)) === 0) throw { status: 409, message: "Phải còn ít nhất một quản trị viên" };
     user.system_role = role as any;
     await user.save();
     await revokeEverywhere(String(user._id), "sessions");
@@ -265,7 +265,7 @@ export class UserServiceImpl implements UserService {
       throw { status: 404, message: "Không tìm thấy người dùng" };
     }
     if (actorId && actorId === id) throw { status: 409, message: "Không thể tự xoá tài khoản của mình ở trang quản trị" };
-    if (user.system_role === "ADMIN" && (await this.otherActiveAdmins(id)) === 0) throw { status: 409, message: "Phải còn ít nhất một quản trị viên" };
+    if (user.system_role === "ADMIN") throw { status: 403, message: ADMIN_LOCKED };
     const Project = (await import("../../../../../internal/model/project")).default;
     const owned = await Project.countDocuments({ owner_id: user._id, "status.is_trashed": { $ne: true } });
     if (owned > 0) throw { status: 409, message: `Người này còn là chủ ${owned} dự án. Hãy xoá hoặc chuyển quyền sở hữu dự án trước.` };
@@ -285,6 +285,7 @@ export class UserServiceImpl implements UserService {
   async deleteOwnAccount(userId: string, password: string): Promise<{ ok: boolean; code?: string; message?: string }> {
     const user = await User.findById(userId);
     if (!user) return { ok: false, code: "NOT_FOUND", message: "Không tìm thấy tài khoản" };
+    if (user.system_role === "ADMIN") return { ok: false, code: "ADMIN_ACCOUNT", message: "Tài khoản quản trị là duy nhất của hệ thống và không xoá được" };
     if (!user.password || !(await bcrypt.compare(String(password ?? ""), user.password))) {
       return { ok: false, code: "WRONG_PASSWORD", message: "Mật khẩu không đúng" };
     }
@@ -306,6 +307,7 @@ export class UserServiceImpl implements UserService {
   async searchUsersByNameOrEmail(content: string): Promise<UserResponse[]> {
     const regex = new RegExp(String(content ?? "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i"); // tìm theo chữ, không phải biểu thức chính quy
     const users = await User.find({
+      system_role: { $ne: "ADMIN" },
       $or: [{ name: { $regex: regex } }, { email: { $regex: regex } }],
     });
 
@@ -353,9 +355,10 @@ export class UserServiceImpl implements UserService {
     status?: string,
     gender?: string
   ): Promise<UserResponse[]> {
-    const filter: Record<string, any> = {};
+    const filter: Record<string, any> = { system_role: { $ne: "ADMIN" } };
 
     if (system_role && system_role.toLowerCase() !== "all") {
+      if (system_role.toUpperCase() === "ADMIN") return [];
       filter.system_role = new RegExp(`^${system_role}$`, "i");
     }
     if (status && status.toLowerCase() !== "all") {

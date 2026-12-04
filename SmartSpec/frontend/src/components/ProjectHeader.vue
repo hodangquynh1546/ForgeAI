@@ -104,13 +104,13 @@
 
         <!-- Active Users Indicator -->
         <div class="active-users-indicator" ref="activeUsersIndicator">
-          <div class="active-users-trigger" @click="toggleActiveUsers">
+          <div class="active-users-trigger" role="button" tabindex="0" title="Thành viên dự án và người đang online" @click="toggleActiveUsers" @keydown.enter.prevent="toggleActiveUsers">
             <div class="active-users-icon">
               <span class="material-symbols-outlined">group</span>
             </div>
             <div class="active-users-count">
-              <span class="count">{{ activeUsers.length }}</span>
-              <span class="label">Đang online</span>
+              <span class="count">{{ totalMembersCount }}</span>
+              <span class="label">Thành viên · <span class="online-num">{{ activeUsers.length }} online</span></span>
             </div>
             <span class="material-symbols-outlined arrow" :class="{ open: showActiveUsers }">
               expand_more
@@ -119,7 +119,7 @@
 
           <div v-if="showActiveUsers" class="active-users-dropdown">
             <div class="dropdown-header">
-              <span>Người đang online</span>
+              <span>Đang online ({{ activeUsers.length }})</span>
             </div>
             <div class="active-users-list">
               <div
@@ -141,7 +141,7 @@
                 </div>
                 <div class="user-info">
                   <span class="user-name">
-                    {{ user.userId === currentUserId ? 'You' : user.name }}
+                    {{ user.userId === currentUserId ? `${user.name} (bạn)` : user.name }}
                   </span>
                   <span class="user-email">{{ user.email }}</span>
                 </div>
@@ -152,22 +152,13 @@
                 <p>Không có ai online</p>
               </div>
             </div>
-            <div class="active-users-footer">
-              {{ activeUsers.length }} thành viên đang online
-            </div>
+            <button type="button" class="active-users-footer manage-members" @click="showActiveUsers = false; showSharingModal()">
+              <span class="material-symbols-outlined">manage_accounts</span>
+              Quản lý thành viên ({{ totalMembersCount }})
+            </button>
           </div>
         </div>
 
-        <!-- Members Button -->
-        <button class="members-btn" @click="showSharingModal">
-          <div class="members-icon">
-            <span class="material-symbols-outlined">group</span>
-          </div>
-          <div class="members-count">
-            <span class="count">{{ totalMembersCount }}</span>
-            <span class="label">Thành viên</span>
-          </div>
-        </button>
 
         <NotificationBell />
         <AccountMenu />
@@ -177,6 +168,7 @@
 </template>
 
 <script>
+import { appConfirm } from '@/utils/dialog'
 import {
   saveSelectedVersion,
   filterApprovedVersions,
@@ -359,8 +351,8 @@ export default {
 
       try {
         // Xác nhận rollback
-        const confirmMessage = `Are you sure you want to rollback from version ${version.version_number}? This will revert all changes and switch to the parent version.`
-        if (!confirm(confirmMessage)) {
+        const confirmMessage = `Quay lại từ phiên bản ${version.version_number}? Mọi thay đổi của phiên bản này sẽ bị huỷ và dự án chuyển về phiên bản cha.`
+        if (!await appConfirm(confirmMessage)) {
           return
         }
 
@@ -400,14 +392,14 @@ export default {
     },
     getStageDescription(stage) {
       const descriptions = {
-        Initializing: 'Preparing the analysis environment...',
-        'Processing Inputs': 'Reading and processing your input files...',
-        'Analyzing Requirements': 'Extracting use cases and requirements...',
-        'Normalizing Data': 'Organizing and structuring the data...',
-        Finalizing: 'Generating final documentation...',
+        Initializing: 'Đang chuẩn bị môi trường phân tích…',
+        'Processing Inputs': 'Đang đọc và xử lý các tệp đầu vào…',
+        'Analyzing Requirements': 'Đang trích xuất use case và yêu cầu…',
+        'Normalizing Data': 'Đang sắp xếp và chuẩn hoá dữ liệu…',
+        Finalizing: 'Đang hoàn thiện tài liệu…',
         Completed: 'Phân tích hoàn tất!',
       }
-      return descriptions[stage] || 'Processing your request...'
+      return descriptions[stage] || 'Đang xử lý yêu cầu…'
     },
     showSharingModal() {
       if (!this.isComponentMounted) return
@@ -576,7 +568,7 @@ export default {
   align-items: center;
   gap: 8px;
   padding: 10px 16px;
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 999px;
   color: var(--text);
@@ -623,7 +615,7 @@ export default {
   border-radius: var(--radius);
   font-size: 0.75rem;
   font-weight: 600;
-  text-transform: capitalize;
+  text-transform: none; /* nhãn tiếng Việt đã đúng chính tả */
 }
 
 .status-badge.active {
@@ -711,7 +703,7 @@ export default {
   align-items: center;
   gap: 12px;
   padding: 10px 16px;
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-field);
   cursor: pointer;
@@ -771,7 +763,7 @@ export default {
   left: 0;
   right: 0;
   margin-top: 8px;
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-field);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
@@ -861,7 +853,7 @@ export default {
   border-radius: var(--radius-field);
   font-size: 0.75rem;
   font-weight: 600;
-  text-transform: capitalize;
+  text-transform: none; /* nhãn tiếng Việt đã đúng chính tả */
 }
 
 .version-status.completed {
@@ -914,7 +906,7 @@ export default {
   align-items: center;
   gap: 12px;
   padding: 12px 16px;
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-field);
   cursor: pointer;
@@ -976,7 +968,7 @@ export default {
   top: 100%;
   right: 0;
   margin-top: 8px;
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-field);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
@@ -1087,7 +1079,7 @@ export default {
   height: 36px;
   border-radius: 50%;
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1150,13 +1142,42 @@ export default {
   background: var(--bg);
 }
 
+.active-users-footer.manage-members {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  border: 0;
+  border-top: 1px solid var(--border);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.active-users-footer.manage-members:hover {
+  background: var(--sunken);
+}
+
+.active-users-footer.manage-members .material-symbols-outlined {
+  font-size: 18px;
+}
+
+.active-users-count .label { white-space: nowrap; }
+
+.active-users-count .online-num {
+  color: var(--success, #16a34a);
+  white-space: nowrap;
+}
+
 /* Members Button */
 .members-btn {
   display: flex;
   align-items: center;
   gap: 12px;
   padding: 12px 16px;
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 999px;
   color: var(--ink);

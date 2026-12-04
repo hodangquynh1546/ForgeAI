@@ -1,4 +1,5 @@
 <script setup>
+import { appConfirm, appPrompt } from '@/utils/dialog'
 import { onMounted, ref } from 'vue'
 import { useToast } from 'vue-toastification'
 import axiosClient from '@/utils/axiosClient'
@@ -53,14 +54,14 @@ async function test(k) {
     busy.value[k.id] = false
   }
 }
-const toggle = (k) => act(k, () => axiosClient.patch(`/api/keys/${k.id}`, { is_active: !k.is_active }), k.is_active ? 'Đã tắt key' : 'Đã bật key')
-const rename = (k) => {
-  const name = window.prompt('Tên hiển thị của key', k.display_name || '')
+const toggle = async (k) => (k.is_active ? await appConfirm(`Tắt key "${k.display_name || 'Key Claude'}"? AI trên máy chủ sẽ không dùng key này cho tới khi bật lại.`, { confirmLabel: 'Tắt key', danger: true }) : true) && act(k, () => axiosClient.patch(`/api/keys/${k.id}`, { is_active: !k.is_active }), k.is_active ? 'Đã tắt key' : 'Đã bật key')
+const rename = async (k) => {
+  const name = await appPrompt('', { title: 'Đổi tên key', label: 'Tên hiển thị', value: k.display_name || '', placeholder: 'Ví dụ: Key chính', required: true })
   if (name === null) return
   act(k, () => axiosClient.patch(`/api/keys/${k.id}`, { display_name: name.trim() }), 'Đã đổi tên')
 }
-const remove = (k) =>
-  window.confirm(`Xoá key "${k.display_name || k.key_value}"? AI trên máy chủ sẽ không dùng key này nữa.`) &&
+const remove = async (k) =>
+  await appConfirm(`Xoá key "${k.display_name || k.key_value}"? AI trên máy chủ sẽ không dùng key này nữa.`) &&
   act(k, () => axiosClient.delete(`/api/keys/${k.id}`), 'Đã xoá key')
 
 const adding = ref(false)
@@ -124,7 +125,7 @@ async function create() {
           <tr v-else-if="!keys.length"><td colspan="7" class="ad-empty">Chưa có key nào. AI trên máy chủ sẽ báo lỗi cho tới khi thêm key.</td></tr>
           <tr v-for="k in keys" :key="k.id">
             <td><div class="ad-person"><div><strong>{{ k.display_name || 'Key Claude' }}</strong><small><code>{{ k.key_value }}</code></small></div></div></td>
-            <td><span class="ad-pill" :class="k.is_active ? 'ok' : ''">{{ k.is_active ? 'Đang bật' : 'Đã tắt' }}</span></td>
+            <td><span class="ad-pill ad-dot" :class="k.is_active ? 'ok' : 'bad'">{{ k.is_active ? 'Đang bật' : 'Đã tắt' }}</span></td>
             <td class="num">{{ fmtNumber(k.usage_count) }}</td>
             <td>{{ k.last_used ? fromNow(k.last_used) : 'Chưa dùng' }}</td>
             <td>{{ fmtDate(k.createAt) }}</td>
@@ -135,7 +136,7 @@ async function create() {
             </td>
             <td class="actions">
               <button class="ad-icon-btn" type="button" title="Kiểm tra key" :disabled="busy[k.id]" @click="test(k)"><span class="material-symbols-outlined">network_check</span></button>
-              <button class="ad-icon-btn" type="button" :title="k.is_active ? 'Tắt key' : 'Bật key'" :disabled="busy[k.id]" @click="toggle(k)"><span class="material-symbols-outlined">{{ k.is_active ? 'toggle_on' : 'toggle_off' }}</span></button>
+              <button class="ad-icon-btn ad-toggle" :class="k.is_active ? 'on' : 'off'" type="button" :title="k.is_active ? 'Đang bật: bấm để tắt' : 'Đang tắt: bấm để bật'" :aria-pressed="k.is_active" :disabled="busy[k.id]" @click="toggle(k)"><span class="material-symbols-outlined">{{ k.is_active ? 'toggle_on' : 'toggle_off' }}</span></button>
               <button class="ad-icon-btn" type="button" title="Đổi tên" :disabled="busy[k.id]" @click="rename(k)"><span class="material-symbols-outlined">edit</span></button>
               <button class="ad-icon-btn danger" type="button" title="Xoá key" :disabled="busy[k.id]" @click="remove(k)"><span class="material-symbols-outlined">delete</span></button>
             </td>

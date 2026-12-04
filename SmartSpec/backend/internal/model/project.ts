@@ -78,7 +78,7 @@ const projectSchema = new Schema({
   },
   description: {
     type: String,
-    required: true
+    default: ''
   },
   language: {
     type: String,

@@ -320,6 +320,7 @@
 </template>
 
 <script>
+import { appConfirm } from '@/utils/dialog'
 import { getPreview, approveVersion, revertChange } from '@/api/version'
 import { getProjectDetail } from '@/api/project'
 import { useToast } from 'vue-toastification'
@@ -643,7 +644,7 @@ export default {
         const approveResponse = await approveVersion(
           this.versionId,
           this.selectedBumpType,
-          `Released ${this.changes.length} changes`
+          `Phát hành ${this.changes.length} thay đổi`
         )
 
         console.log('📦 Release response:', approveResponse.data)
@@ -908,8 +909,8 @@ export default {
 
       const count = this.selectedChanges.length
       try {
-        const confirmMessage = `Are you sure you want to undo ${count} change(s)? This will remove them from the pending changes list.`
-        if (!confirm(confirmMessage)) {
+        const confirmMessage = `Hoàn tác ${count} thay đổi? Các thay đổi này sẽ bị bỏ khỏi danh sách chờ duyệt.`
+        if (!await appConfirm(confirmMessage)) {
           return
         }
 
@@ -1042,7 +1043,7 @@ export default {
 }
 
 .preview-modal {
-  background: white;
+  background: var(--surface);
   border-radius: var(--radius-field);
   width: 95vw;
   max-width: 1400px;
@@ -1178,7 +1179,7 @@ export default {
   align-items: center;
   justify-content: center;
   padding: 8px;
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--border-strong);
   border-radius: 999px;
   color: var(--muted);
@@ -1238,7 +1239,7 @@ export default {
   margin-bottom: 8px;
   cursor: pointer;
   transition: all 0.3s ease;
-  background: white;
+  background: var(--surface);
   position: relative;
 }
 
@@ -1364,7 +1365,7 @@ export default {
 }
 
 .btn-revert:hover {
-  background: #fecaca;
+  background: var(--danger-soft);
 }
 
 .loading-state,
@@ -1472,7 +1473,7 @@ export default {
 }
 
 .btn-nav {
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--border-strong);
   padding: 6px;
   border-radius: 999px;
@@ -1714,7 +1715,7 @@ export default {
 
 .btn-primary {
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
   border: none;
 }
 
@@ -1830,7 +1831,7 @@ export default {
   font-size: 0.875rem;
   width: 140px;
   transition: border-color 0.3s ease;
-  background: white;
+  background: var(--surface);
   color: var(--text);
 }
 
@@ -1886,7 +1887,7 @@ export default {
   position: absolute;
   top: calc(100% + 8px);
   right: 0;
-  background: white;
+  background: var(--surface);
   border: 2px solid var(--border);
   border-radius: var(--radius-field);
   box-shadow: var(--shadow);
@@ -1914,7 +1915,7 @@ export default {
   width: 100%;
   padding: 12px 16px;
   border: none;
-  background: white;
+  background: var(--surface);
   color: var(--text);
   font-size: 0.875rem;
   text-align: left;
@@ -2016,7 +2017,7 @@ export default {
 }
 
 .btn-bulk-revert:hover {
-  background: #fecaca;
+  background: var(--danger-soft);
 }
 
 .btn-bulk-clear {

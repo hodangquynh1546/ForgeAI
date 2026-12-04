@@ -1,4 +1,5 @@
 <script setup>
+import { appConfirm } from '@/utils/dialog'
 import { onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import axiosClient from '@/utils/axiosClient'
@@ -64,7 +65,7 @@ async function link() {
   }
 }
 async function unlink() {
-  if (!window.confirm('Bỏ liên kết kho? Lượt chạy AI mới sẽ không giao được tới khi liên kết lại.')) return
+  if (!await appConfirm('Bỏ liên kết kho? Lượt chạy AI mới sẽ không giao được tới khi liên kết lại.')) return
   busy.value = true
   try {
     await axiosClient.delete(`/api/github/projects/${ssId.value}/repo`)

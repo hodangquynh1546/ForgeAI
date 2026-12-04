@@ -1,4 +1,5 @@
 <script setup>
+import { appConfirm } from '@/utils/dialog'
 import { computed, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { wh } from '../client'
@@ -79,7 +80,7 @@ async function saveFolder() {
   }
 }
 async function removeFolder() {
-  if (!current.value || !window.confirm(`Xóa thư mục "${current.value.name}"?`)) return
+  if (!current.value || !await appConfirm(`Xóa thư mục "${current.value.name}"?`)) return
   folderForm.error = null
   try {
     await wh(`/api/document-folders/${current.value.id}`, { method: 'DELETE' })
@@ -156,7 +157,7 @@ async function createDocument() {
     </aside>
 
     <section class="wk-stack" style="min-width: 0">
-      <div class="wk-filters">
+      <div class="wk-filters wk-sticky-bar">
         <input v-model="q" type="search" placeholder="Tìm theo tiêu đề hoặc nội dung…" aria-label="Tìm tài liệu" />
         <select v-model="type" aria-label="Loại tài liệu">
           <option value="">Mọi loại</option>

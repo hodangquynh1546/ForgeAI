@@ -1,4 +1,5 @@
 <script setup>
+import { appConfirm, appPrompt } from '@/utils/dialog'
 import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { wh } from './client'
@@ -53,13 +54,13 @@ async function run(call) {
 
 const setStatus = (status) => run(() => wh(`/api/issues/${issue.value.id}/status`, { method: 'PUT', body: { status } }))
 const assign = (id) => run(() => wh(`/api/issues/${issue.value.id}/assignee`, { method: 'PUT', body: { assigneeId: id || null } }))
-function toggleBlocked() {
+async function toggleBlocked() {
   if (issue.value.blocked) return run(() => wh(`/api/issues/${issue.value.id}/blocked`, { method: 'PUT', body: { blocked: false } }))
-  const reason = window.prompt('Lý do bị chặn (không bắt buộc):')
+  const reason = await appPrompt('', { title: 'Đánh dấu bị chặn', label: 'Lý do bị chặn (không bắt buộc)', placeholder: 'Ví dụ: chờ API từ đội khác', confirmLabel: 'Đánh dấu' })
   if (reason !== null) run(() => wh(`/api/issues/${issue.value.id}/blocked`, { method: 'PUT', body: { blocked: true, reason } }))
 }
 async function remove() {
-  if (!window.confirm(`Xóa ${issue.value.key}? Lịch sử sẽ được giữ nhưng công việc biến mất khỏi Backlog.`)) return
+  if (!await appConfirm(`Xóa ${issue.value.key}? Lịch sử sẽ được giữ nhưng công việc biến mất khỏi Backlog.`)) return
   try {
     await wh(`/api/issues/${issue.value.id}`, { method: 'DELETE' })
     // rời trang trước rồi mới báo tải lại, nếu không trang này tự tải lại công việc vừa xoá (404)

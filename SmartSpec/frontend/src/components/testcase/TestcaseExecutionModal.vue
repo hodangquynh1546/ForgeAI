@@ -776,7 +776,7 @@ export default {
 }
 
 .modal-content.xlarge {
-  background: white;
+  background: var(--surface);
   border-radius: var(--radius-field);
   width: 100%;
   max-width: 1000px;
@@ -923,7 +923,7 @@ export default {
   padding: 1.5rem 1rem;
   border: 2px solid var(--border);
   border-radius: var(--radius-sm);
-  background: white;
+  background: var(--surface);
   transition: all 0.3s ease;
 }
 
@@ -959,7 +959,7 @@ export default {
 }
 
 .status-icon.blocked {
-  background: #fef3c7;
+  background: var(--warning-soft);
   color: var(--danger);
 }
 
@@ -1094,7 +1094,7 @@ export default {
   border-radius: var(--radius-sm);
   font-size: 0.875rem;
   transition: all 0.2s;
-  background: white;
+  background: var(--surface);
 }
 
 .form-input:focus,
@@ -1215,7 +1215,7 @@ export default {
   align-items: center;
   gap: 0.5rem;
   padding: 0.75rem 1rem;
-  background: white;
+  background: var(--surface);
   border: 2px dashed var(--border-strong);
   border-radius: 999px;
   color: var(--muted);
@@ -1292,7 +1292,7 @@ export default {
   padding: 1rem;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: white;
+  background: var(--surface);
 }
 
 .attachment-preview {
@@ -1330,7 +1330,7 @@ export default {
   justify-content: space-between;
   align-items: center;
   padding: 0.75rem;
-  background: white;
+  background: var(--surface);
   border-radius: var(--radius-sm);
   border: 1px solid var(--border);
 }
@@ -1383,7 +1383,7 @@ export default {
 
 .checkbox-item input[type='checkbox']:checked + .checkmark::after {
   content: '✓';
-  color: white;
+  color: var(--ink-text);
   font-size: 0.75rem;
   font-weight: bold;
 }
@@ -1409,7 +1409,7 @@ export default {
 .btn-primary {
   background: var(--ink);
   border-color: var(--ink);
-  color: white;
+  color: var(--ink-text);
 }
 
 .btn-primary:hover:not(:disabled) {
@@ -1424,7 +1424,7 @@ export default {
 }
 
 .btn-secondary {
-  background: white;
+  background: var(--surface);
   border-color: var(--border-strong);
   color: var(--text);
 }
@@ -1495,7 +1495,7 @@ export default {
   border-radius: var(--radius);
   font-size: 0.75rem;
   font-weight: 600;
-  text-transform: capitalize;
+  text-transform: none; /* nhãn tiếng Việt đã đúng chính tả */
 }
 
 .badge.type.unit {
@@ -1514,7 +1514,7 @@ export default {
 }
 
 .badge.type.ui {
-  background: #fef3c7;
+  background: var(--warning-soft);
   color: var(--danger);
 }
 
@@ -1524,12 +1524,12 @@ export default {
 }
 
 .badge.priority.high {
-  background: #fed7aa;
+  background: var(--warning-soft);
   color: var(--danger);
 }
 
 .badge.priority.medium {
-  background: #fef3c7;
+  background: var(--warning-soft);
   color: var(--danger);
 }
 

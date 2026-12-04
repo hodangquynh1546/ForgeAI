@@ -551,7 +551,7 @@ export default {
       }
 
       if (this.tableForm.name.length > 64) {
-        errors.push('Table name cannot exceed 64 characters')
+        errors.push('Tên bảng tối đa 64 ký tự')
       }
 
       // Column errors
@@ -895,21 +895,21 @@ export default {
         (pk) => pk.primary_key_order === null || pk.primary_key_order === undefined
       )
       if (pkWithoutOrder.length > 0) {
-        errors.push('All composite primary key columns must have a primary key order')
+        errors.push('Mọi cột trong khoá chính phức hợp phải có thứ tự')
       }
 
       // Check unique orders
       const orders = primaryKeys.map((pk) => pk.primary_key_order).filter((order) => order !== null)
       const uniqueOrders = Array.from(new Set(orders))
       if (uniqueOrders.length !== primaryKeys.length) {
-        errors.push('Composite primary key must have unique primary_key_order values')
+        errors.push('Thứ tự các cột trong khoá chính phức hợp không được trùng nhau')
       }
 
       // Check consecutive orders starting from 1
       const sortedOrders = [...orders].sort((a, b) => a - b)
       for (let i = 0; i < sortedOrders.length; i++) {
         if (sortedOrders[i] !== i + 1) {
-          errors.push('Composite key orders must start from 1 and be consecutive')
+          errors.push('Thứ tự khoá phức hợp phải bắt đầu từ 1 và liên tiếp')
           break
         }
       }
@@ -1054,15 +1054,15 @@ export default {
       const errors = []
 
       if (!column.name) {
-        errors.push('Column name is required')
+        errors.push('Cần nhập tên cột')
       } else if (!this.isValidColumnName(column.name)) {
         errors.push('Invalid column name format')
       } else if (column.name.length > 64) {
-        errors.push('Column name cannot exceed 64 characters')
+        errors.push('Tên cột tối đa 64 ký tự')
       }
 
       if (!column.type) {
-        errors.push('Column type is required')
+        errors.push('Cần chọn kiểu dữ liệu')
       }
 
       if (column.is_foreign_key && !column.references) {
@@ -1073,14 +1073,14 @@ export default {
         if (column.type === 'DECIMAL') {
           errors.push('DECIMAL requires format like "10,2"')
         } else if (['VARCHAR', 'CHAR'].includes(column.type)) {
-          errors.push('Valid length is required')
+          errors.push('Cần nhập độ dài hợp lệ')
         } else if (['INT', 'BIGINT', 'SMALLINT', 'TINYINT'].includes(column.type)) {
-          errors.push('Length must be between 1 and 255')
+          errors.push('Độ dài phải từ 1 đến 255')
         }
       }
 
       if (column.default && !this.isValidDefault(column.default, column.type)) {
-        errors.push('Invalid default value for this data type')
+        errors.push('Giá trị mặc định không hợp với kiểu dữ liệu')
       }
 
       // Check for SQL keywords in column names
@@ -1095,7 +1095,7 @@ export default {
         'table',
       ]
       if (sqlKeywords.includes(column.name.toLowerCase())) {
-        errors.push('Column name is a SQL keyword - may cause issues')
+        errors.push('Tên cột trùng từ khoá SQL, có thể gây lỗi')
       }
 
       return errors
@@ -1265,7 +1265,7 @@ export default {
 }
 
 .modal-content {
-  background: white;
+  background: var(--surface);
   border-radius: var(--radius-field);
   width: 90%;
   max-width: 1000px;
@@ -1537,17 +1537,17 @@ export default {
 
 .column-badge.fk {
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
 }
 
 .column-badge.unique {
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
 }
 
 .column-badge.nullable {
   background: var(--muted);
-  color: white;
+  color: var(--ink-text);
 }
 
 .column-index {
@@ -1629,7 +1629,7 @@ export default {
   height: 16px;
   border: 2px solid var(--border-strong);
   border-radius: var(--radius-sm);
-  background: white;
+  background: var(--surface);
   position: relative;
   transition: all 0.2s ease;
   flex-shrink: 0;
@@ -1656,7 +1656,7 @@ export default {
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  color: white;
+  color: var(--ink-text);
   font-size: 10px;
   font-weight: bold;
 }
@@ -1835,7 +1835,7 @@ export default {
 .sql-preview pre {
   margin: 0;
   color: var(--muted);
-  font-family: 'Courier New', monospace;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 0.75rem;
   line-height: 1.4;
   overflow-x: auto;
@@ -1856,7 +1856,7 @@ export default {
   gap: 8px;
   padding: 10px 20px;
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
   border: none;
   border-radius: 999px;
   font-weight: 600;
@@ -1986,7 +1986,7 @@ export default {
   align-items: center;
   gap: 6px;
   padding: 6px 10px;
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
   font-size: 0.75rem;
@@ -1994,7 +1994,7 @@ export default {
 
 .order-badge {
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
   padding: 2px 6px;
   border-radius: var(--radius-sm);
   font-weight: 600;
@@ -2029,7 +2029,7 @@ export default {
 /* Composite Key Badge in Stats */
 .stat-badge.composite {
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
   padding: 2px 6px;
   border-radius: var(--radius-field);
   font-size: 0.6rem;

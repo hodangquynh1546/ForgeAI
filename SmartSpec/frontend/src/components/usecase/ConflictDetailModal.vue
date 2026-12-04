@@ -270,7 +270,7 @@
                   :key="relatedId"
                   class="tag tag-related"
                 >
-                  UC-{{ relatedId }}
+                  {{ /^[a-f0-9]{24}$/i.test(String(relatedId)) ? 'Use case liên quan' : relatedId }}
                 </span>
                 <span
                   v-if="!useCase.related_usecases || useCase.related_usecases.length === 0"
@@ -379,7 +379,7 @@ export default {
 }
 
 .modal-content {
-  background: white;
+  background: var(--surface);
   border-radius: var(--radius-field);
   width: 100%;
   max-width: 1200px;
@@ -435,7 +435,7 @@ export default {
 .select-usecase-btn.selected {
   background: var(--ink);
   border-color: var(--ink);
-  color: white;
+  color: var(--ink-text);
 }
 
 .select-usecase-btn.selected:hover:not(:disabled) {
@@ -495,7 +495,7 @@ export default {
   padding: 24px;
   flex: 1;
   overflow-y: auto;
-  background: white;
+  background: var(--surface);
 }
 
 .details-grid {
@@ -619,7 +619,7 @@ export default {
   border-radius: var(--radius-field);
   font-size: 0.75rem;
   font-weight: 600;
-  text-transform: capitalize;
+  text-transform: none; /* nhãn tiếng Việt đã đúng chính tả */
   display: inline-block;
 }
 
@@ -629,7 +629,7 @@ export default {
 }
 
 .priority-medium {
-  background: #fef3c7;
+  background: var(--warning-soft);
   color: var(--danger);
 }
 
@@ -648,7 +648,7 @@ export default {
 
 .close-button {
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
   border: none;
   border-radius: 999px;
   padding: 10px 24px;
@@ -699,7 +699,7 @@ export default {
 }
 
 .level-badge {
-  background: #fef3c7;
+  background: var(--warning-soft);
   color: var(--danger);
 }
 
@@ -795,7 +795,7 @@ export default {
   align-items: center;
   justify-content: center;
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
   border-radius: 50%;
   font-weight: 600;
   font-size: 0.8rem;
@@ -815,7 +815,7 @@ export default {
 }
 
 .actor-system {
-  background: #fef3c7;
+  background: var(--warning-soft);
   color: var(--danger);
 }
 
@@ -856,7 +856,7 @@ export default {
 
 .step-rule-tag {
   padding: 2px 8px;
-  background: #fef3c7;
+  background: var(--warning-soft);
   color: var(--danger);
   border-radius: var(--radius-field);
   font-size: 0.7rem;
@@ -899,7 +899,7 @@ export default {
   align-items: center;
   gap: 12px;
   padding: 8px 12px;
-  background: #fef3c7;
+  background: var(--warning-soft);
 }
 
 .alt-flow-id {

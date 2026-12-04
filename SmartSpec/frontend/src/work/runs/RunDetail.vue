@@ -1,4 +1,5 @@
 <script setup>
+import { appConfirm } from '@/utils/dialog'
 import { computed, ref } from 'vue'
 import axiosClient from '@/utils/axiosClient'
 import { formatDateTime } from '../labels'
@@ -41,7 +42,7 @@ async function act(path, body) {
     busy.value = false
   }
 }
-const cancel = () => window.confirm('Huỷ lượt chạy này? Nhánh đã đẩy (nếu có) vẫn giữ trên GitHub.') && act('cancel')
+const cancel = async () => await appConfirm('Huỷ lượt chạy này? Nhánh đã đẩy (nếu có) vẫn giữ trên GitHub.') && act('cancel')
 </script>
 
 <template>

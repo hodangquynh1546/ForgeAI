@@ -332,7 +332,7 @@ export default {
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   font-size: 0.875rem;
-  background: white;
+  background: var(--surface);
   transition: all 0.2s ease;
 }
 
@@ -359,7 +359,7 @@ export default {
   padding: 8px 12px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: white;
+  background: var(--surface);
   font-size: 0.875rem;
   color: var(--text);
 }
@@ -374,7 +374,7 @@ export default {
   align-items: center;
   gap: 6px;
   padding: 8px 16px;
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 999px;
   color: var(--text);
@@ -397,7 +397,7 @@ export default {
 }
 
 .stat-card {
-  background: white;
+  background: var(--surface);
   padding: 20px;
   border-radius: var(--radius-sm);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
@@ -425,7 +425,7 @@ export default {
 }
 
 .table-list-item {
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   padding: 20px;
@@ -549,7 +549,7 @@ export default {
 
 .column-type {
   color: var(--muted);
-  font-family: 'Courier New', monospace;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 .column-badges {
@@ -652,7 +652,7 @@ export default {
   justify-content: center;
   padding: 80px 20px;
   text-align: center;
-  background: white;
+  background: var(--surface);
   border-radius: var(--radius-field);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
 }

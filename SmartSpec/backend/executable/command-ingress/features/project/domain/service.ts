@@ -1,4 +1,6 @@
 import { workhubSyncService } from "../../workhub/domain/service";
+import { projectQuotaError } from "../../../shared/projectQuota";
+import { projectBusyReason } from "../../../shared/projectActivity";
 import logger from "../../../../../lib/logger";
 import Project from '../../../../../internal/model/project';
 import Input from '../../../../../internal/model/input';
@@ -31,6 +33,8 @@ export class ProjectService {
     files: UploadedFile[]
   ): Promise<ServiceResponse<any>> {
     const { name, description, language, rawText } = data;
+    const full = await projectQuotaError(String(ownerId));
+    if (full) return new ServiceResponse(ResponseStatus.Failed, full, { code: "PROJECT_LIMIT" }, 403);
     const session = await mongoose.startSession();
 
     try {
@@ -38,7 +42,7 @@ export class ProjectService {
 
       const newProjectData = {
         name,
-        description,
+        description: (description ?? '').trim(),
         owner_id: ownerId,
         language: language || 'vi-VN',
         members: [{
@@ -203,6 +207,10 @@ export class ProjectService {
 
     if (!project) return null;
 
+    // Claude (MCP) hoặc lượt AI chạy task đang làm trong dự án → không cho xoá giữa chừng
+    const busy = await projectBusyReason(projectId);
+    if (busy) return { busy };
+
     if (!project.status || project.status.is_trashed === false) {
       if (!project.status) {
         project.status = {
@@ -342,8 +350,8 @@ export class ProjectService {
 
   async getProjectDetail(projectId: string, userId: string): Promise<ServiceResponse<any>> {
     const project = await Project.findById(projectId)
-      .populate("owner_id", "full_name email avatar_url")
-      .populate("members.user_id", "full_name email avatar_url");
+      .populate("owner_id", "name email avatar_url")
+      .populate("members.user_id", "name email avatar_url");
 
     if (!project) {
       return new ServiceResponse(ResponseStatus.Failed, 'Project not found', null, 404);
@@ -382,7 +390,7 @@ export class ProjectService {
         target_id: newVersion._id,
         target_type: "version",
         affects_requirement: false,
-        details: { message: "Initial version created automatically" },
+        details: { message: "Tự tạo phiên bản đầu tiên của dự án" },
       });
     }
 
@@ -516,7 +524,7 @@ export class ProjectService {
       project_id: project._id,
       version_id: currentVersion?._id,
     })
-      .populate("user_id", "full_name email avatar_url")
+      .populate("user_id", "name email avatar_url")
       .sort({ created_at: 1 })
       .lean();
 

@@ -16,7 +16,15 @@ export const TARGET_LABELS = {
   testcases: 'Test case', databases: 'Cơ sở dữ liệu', usecase_diagrams: 'Sơ đồ use case', sequence_diagrams: 'Sơ đồ tuần tự', activity_diagrams: 'Sơ đồ hoạt động',
   requirement_model: 'Mô hình yêu cầu', inputs: 'Đầu vào', input: 'Đầu vào', versions: 'Phiên bản', version: 'Phiên bản', projects: 'Dự án', project: 'Dự án',
   system: 'Hệ thống', user: 'Người dùng', member: 'Thành viên', output: 'Kết quả', requirement: 'Yêu cầu', usecases: 'Use case', diagram: 'Sơ đồ', table: 'Bảng',
+  testcase: 'Test case', database: 'CSDL', usecase: 'Use case', usecase_diagram: 'Sơ đồ use case', sequence_diagram: 'Sơ đồ tuần tự', activity_diagram: 'Sơ đồ hoạt động',
 }
 const plain = (s) => String(s || '').replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase())
 export const actionLabel = (a) => ACTION_LABELS[a] || plain(a)
 export const targetLabel = (t) => TARGET_LABELS[t] || TARGET_LABELS[String(t || '').toLowerCase()] || plain(t)
+
+/** Đổi mã nội bộ còn sót trong câu nhật ký cũ (usecase_diagrams, generate_output…) thành tên tiếng Việt. */
+const CODE_RE = new RegExp(`\\b(${[...Object.keys(TARGET_LABELS), ...Object.keys(ACTION_LABELS)].filter((k) => k.includes('_')).sort((a, b) => b.length - a.length).join('|')})\\b`, 'g')
+export const humanizeCodes = (msg) =>
+  String(msg ?? '')
+    .replace(CODE_RE, (k) => (TARGET_LABELS[k] ?? ACTION_LABELS[k]).toLowerCase())
+    .replace(/\(do Claude\/MCP ghi\)/g, '(do Claude ghi)')

@@ -721,7 +721,7 @@ watch(searchQuery, (newValue) => {
   color: var(--success);
 }
 .status-pending {
-  background-color: #feefc3;
+  background-color: var(--warning-soft);
   color: var(--danger);
 }
 
@@ -810,7 +810,7 @@ watch(searchQuery, (newValue) => {
   align-items: center;
   justify-content: center;
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
   font-size: 12px;
   font-weight: 600;
 }
@@ -862,7 +862,7 @@ watch(searchQuery, (newValue) => {
   top: 100%;
   left: 0;
   right: 0;
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
@@ -894,7 +894,7 @@ watch(searchQuery, (newValue) => {
   height: 32px;
   border-radius: 50%;
   /* background: var(--ink); */
-  color: white;
+  color: var(--ink-text);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1271,7 +1271,7 @@ watch(searchQuery, (newValue) => {
 
 .btn-primary {
   background: var(--primary-color);
-  color: #fff;
+  color: var(--ink-text);
 }
 
 .btn-primary:hover {

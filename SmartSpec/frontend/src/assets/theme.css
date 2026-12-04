@@ -3,9 +3,12 @@
    Black and white with one ink colour. Serif headings (Newsreader), sans body
    (Be Vietnam Pro). Radius by role: 12 fields, 20 surfaces, pill for actions.
    Component <style> blocks reference these variables (see scripts/apply-workhub-theme.mjs).
-   Light theme only for now.
+   Light by default; dark tokens under :root[data-theme='dark'] (set by utils/theme.js from the user's preference).
    ========================================================================== */
 :root {
+  /* Chồng thanh cố định (đo bởi utils/stickyStack.js): header dự án + tab, rồi header Công việc */
+  --pl-top: calc(var(--ph-h, 0px) + var(--tabs-h, 0px));
+  --wk-top: calc(var(--pl-top) + var(--wk-head-h, 0px));
   --bg: #f5f5f4;
   --surface: #ffffff;
   --sunken: #efefee;
@@ -43,6 +46,32 @@
   color: var(--text);
   background: var(--bg);
   -webkit-font-smoothing: antialiased;
+}
+
+/* Nền tối: bậc riêng (không đảo màu tự động). Nút chính đảo thành nền sáng chữ đen. */
+:root[data-theme='dark'] {
+  --bg: #121212;
+  --surface: #1c1c1c;
+  --sunken: #252525;
+  --text: #ededeb;
+  --muted: #a3a3a0;
+  --border: #2f2f2f;
+  --border-strong: #444444;
+  --ink: #f2f2f0;
+  --ink-text: #0a0a0a;
+  --ink-soft: #2a2a2a;
+
+  /* bậc giữa: vừa làm chữ trên nền tối, vừa làm nền cho chữ trắng (nút Xoá, nhãn trạng thái) */
+  --danger: #e5484d;
+  --danger-soft: #3a1d1b;
+  --success: #2f9e5b;
+  --success-soft: #16301f;
+  --warning: #c27c0e;
+  --warning-soft: #352a12;
+
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px -12px rgb(0 0 0 / 0.6);
+  --shadow-pop: 0 4px 12px rgb(0 0 0 / 0.4), 0 24px 48px -16px rgb(0 0 0 / 0.7);
+  color-scheme: dark;
 }
 
 html,
@@ -104,11 +133,11 @@ textarea {
   color: var(--ink-text);
 }
 .Vue-Toastification__toast--success {
-  background: var(--success);
+  background: #166534;
 }
 .Vue-Toastification__toast--error {
-  background: var(--danger);
+  background: #b42318;
 }
 .Vue-Toastification__toast--warning {
-  background: var(--warning);
+  background: #8a5a00;
 }

@@ -29,7 +29,7 @@ onMounted(async () => {
     <p v-if="state === 'loading'" class="auth-muted">Đang xác thực…</p>
     <template v-else-if="state === 'ok'">
       <p class="auth-success" role="status">Email của bạn đã được xác thực.</p>
-      <router-link class="auth-btn" to="/dashboard">Vào SmartSpec</router-link>
+      <router-link class="auth-btn" to="/dashboard">Vào ForgeAI</router-link>
     </template>
     <template v-else>
       <p class="auth-error" role="alert">{{ message }}</p>

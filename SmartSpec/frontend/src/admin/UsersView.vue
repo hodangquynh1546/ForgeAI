@@ -1,4 +1,5 @@
 <script setup>
+import { appConfirm } from '@/utils/dialog'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useToast } from 'vue-toastification'
 import axiosClient from '@/utils/axiosClient'
@@ -7,7 +8,7 @@ import AiPolicyEditor from './AiPolicyEditor.vue'
 import { PERIOD_LABELS, apiError, copyText, emptyPolicy, fmtCompact, fmtNumber, fmtUsd, hasRestriction, initials } from './shared'
 
 /**
- * Người dùng: tìm, lọc, cấp tài khoản (mật khẩu tạm hiện một lần, đặt luôn giới hạn AI), đổi vai trò, khoá/mở, đặt lại mật
+ * Người dùng: tìm, lọc, cấp tài khoản (mật khẩu tạm hiện một lần, đặt luôn giới hạn AI, số dự án tối đa, giá thuê bao), khoá/mở, đặt lại mật
  * khẩu, xoá; chọn nhiều để khoá/mở/xoá cùng lúc; mức dùng AI theo ngày/tuần/tháng của từng người. Bấm tên để xem chi tiết.
  * Máy chủ chặn tự khoá/xoá mình, bỏ quản trị viên cuối cùng, xoá người còn sở hữu dự án.
  */
@@ -18,7 +19,6 @@ const backend = import.meta.env.VITE_BACKEND_URL ?? 'http://localhost:8000'
 const users = ref(null)
 const failure = ref(null)
 const q = ref('')
-const role = ref('')
 const status = ref('')
 const busy = ref({})
 const selected = ref(new Set())
@@ -26,6 +26,8 @@ const secret = ref(null) // { email, password, emailed, kind }
 const period = ref('month')
 const usage = ref({})
 const limitedOnly = ref(false)
+const accounts = ref({}) // { [userId]: { maxProjects, monthlyPrice, projectsUsed } }
+const billing = ref(null)
 
 async function load() {
   try {
@@ -47,7 +49,18 @@ async function loadUsage() {
     toast.error(apiError(e, 'Không tải được mức dùng AI'))
   }
 }
-onMounted(() => Promise.all([load(), loadUsage()]))
+async function loadAccounts() {
+  try {
+    const [{ data: a }, { data: b }] = await Promise.all([axiosClient.get('/api/admin/accounts'), axiosClient.get('/api/admin/billing')])
+    accounts.value = Object.fromEntries(a.data.map((x) => [x.id, x]))
+    billing.value = b.data
+  } catch (e) {
+    toast.error(apiError(e, 'Không tải được giới hạn dự án'))
+  }
+}
+const acc = (u) => accounts.value[u.id] ?? { maxProjects: null, monthlyPrice: null, projectsUsed: u.owned_projects ?? 0 }
+const full = (u) => acc(u).maxProjects !== null && acc(u).projectsUsed >= acc(u).maxProjects
+onMounted(() => Promise.all([load(), loadUsage(), loadAccounts()]))
 watch(period, loadUsage)
 const use = (u) => usage.value[u.id] ?? { calls: 0, tokens: 0, costUsd: 0, runs: 0, tasks: 0, failed: 0, limited: false }
 
@@ -56,7 +69,6 @@ const shown = computed(() => {
   return (users.value ?? []).filter(
     (u) =>
       (!needle || `${u.name ?? ''} ${u.email}`.toLowerCase().includes(needle)) &&
-      (!role.value || u.system_role === role.value) &&
       (!status.value || u.status === status.value) &&
       (!limitedOnly.value || use(u).limited),
   )
@@ -88,31 +100,26 @@ async function act(u, fn, ok) {
     busy.value[u.id] = false
   }
 }
-const setRole = (u, r) => {
-  const msg = r === 'ADMIN' ? `Cấp quyền quản trị cho ${u.email}?` : `Bỏ quyền quản trị của ${u.email}?`
-  if (!window.confirm(`${msg} Người này sẽ phải đăng nhập lại.`)) return
-  act(u, () => axiosClient.patch(`/api/users/${u.id}`, { system_role: r }), r === 'ADMIN' ? 'Đã cấp quyền quản trị' : 'Đã bỏ quyền quản trị')
-}
-const setActive = (u, active) => {
-  if (!active && !window.confirm(`Khoá tài khoản ${u.email}? Mọi phiên đăng nhập (web, VS Code, Công việc) bị đăng xuất ngay.`)) return
+const setActive = async (u, active) => {
+  if (!active && !await appConfirm(`Khoá tài khoản ${u.email}? Mọi phiên đăng nhập (web, VS Code, Công việc) bị đăng xuất ngay.`)) return
   act(u, () => axiosClient.patch(`/api/users/${u.id}/status`, { active }), active ? 'Đã mở khoá' : 'Đã khoá tài khoản')
 }
-const resetPassword = (u) => {
-  if (!window.confirm(`Đặt lại mật khẩu cho ${u.email}? Người này bị đăng xuất và phải đổi mật khẩu ở lần đăng nhập tới.`)) return
+const resetPassword = async (u) => {
+  if (!await appConfirm(`Đặt lại mật khẩu cho ${u.email}? Người này bị đăng xuất và phải đổi mật khẩu ở lần đăng nhập tới.`)) return
   act(u, async () => {
     const { data } = await axiosClient.put(`/api/users/reset-password/${u.id}`)
     secret.value = { email: u.email, password: data.data.temporaryPassword, emailed: data.data.emailed, kind: 'reset' }
   }, 'Đã đặt lại mật khẩu')
 }
-const remove = (u) => {
-  if (!window.confirm(`Xoá vĩnh viễn tài khoản ${u.email}? Không hoàn tác được.`)) return
+const remove = async (u) => {
+  if (!await appConfirm(`Xoá vĩnh viễn tài khoản ${u.email}? Không hoàn tác được.`)) return
   act(u, () => axiosClient.delete(`/api/users/${u.id}`), 'Đã xoá tài khoản')
 }
 
 async function bulk(action) {
   const ids = [...selected.value]
   const label = { activate: 'mở khoá', deactivate: 'khoá', delete: 'xoá vĩnh viễn' }[action]
-  if (!window.confirm(`${label[0].toUpperCase()}${label.slice(1)} ${ids.length} tài khoản?`)) return
+  if (!await appConfirm(`${label[0].toUpperCase()}${label.slice(1)} ${ids.length} tài khoản?`)) return
   try {
     const { data } = await axiosClient.post('/api/users/bulk-action', { userIds: ids, action })
     const { done, skipped } = data.data
@@ -126,7 +133,7 @@ async function bulk(action) {
 
 // cấp tài khoản
 const adding = ref(false)
-const blank = () => ({ email: '', name: '', system_role: 'PARTICIPANT', password: '', requirePasswordChange: true, sendWelcomeEmail: true })
+const blank = () => ({ email: '', name: '', password: '', requirePasswordChange: true, sendWelcomeEmail: true, maxProjects: '', monthlyPrice: '' })
 const form = ref(blank())
 const withPolicy = ref(false)
 const newPolicy = ref(emptyPolicy())
@@ -144,7 +151,7 @@ watch(withPolicy, async (on) => {
 async function create() {
   saving.value = true
   try {
-    const body = { ...form.value, email: form.value.email.trim() }
+    const { maxProjects, monthlyPrice, ...body } = { ...form.value, email: form.value.email.trim() }
     if (!body.password) delete body.password
     const { data } = await axiosClient.post('/api/users', body)
     const u = data.data
@@ -155,13 +162,20 @@ async function create() {
         toast.error(`Đã tạo tài khoản nhưng chưa lưu được giới hạn AI: ${apiError(e)}. Mở trang chi tiết để đặt lại.`)
       }
     }
+    if (maxProjects !== '' || monthlyPrice !== '') {
+      try {
+        await axiosClient.put(`/api/admin/users/${u.id}/account`, { maxProjects: maxProjects === '' ? null : Number(maxProjects), monthlyPrice: monthlyPrice === '' ? null : Number(monthlyPrice) })
+      } catch (e) {
+        toast.error(`Đã tạo tài khoản nhưng chưa lưu được giới hạn dự án/giá: ${apiError(e)}. Mở trang chi tiết để đặt lại.`)
+      }
+    }
     if (u.temporaryPassword) secret.value = { email: u.email, password: u.temporaryPassword, emailed: u.emailed, kind: 'welcome' }
     else toast.success(u.emailed ? 'Đã tạo tài khoản và gửi email' : 'Đã tạo tài khoản')
     form.value = blank()
     newPolicy.value = emptyPolicy()
     withPolicy.value = false
     adding.value = false
-    await Promise.all([load(), loadUsage()])
+    await Promise.all([load(), loadUsage(), loadAccounts()])
   } catch (e) {
     toast.error(apiError(e, 'Không tạo được tài khoản'))
   } finally {
@@ -175,7 +189,7 @@ async function create() {
   <header class="ad-page-head">
     <div>
       <h1>Người dùng</h1>
-      <p>Cấp tài khoản, phân quyền, giới hạn AI và theo dõi mức dùng của từng người.</p>
+      <p>Cấp tài khoản, khoá/mở khoá, giới hạn AI và theo dõi mức dùng của từng người.</p>
     </div>
     <button class="wk-btn" type="button" @click="adding = !adding">
       <span class="material-symbols-outlined" style="font-size: 18px; vertical-align: -4px">person_add</span> Thêm người dùng
@@ -198,11 +212,16 @@ async function create() {
     <div class="ad-form">
       <label>Email<input v-model="form.email" type="email" required autocomplete="off" /></label>
       <label>Họ tên<input v-model="form.name" type="text" placeholder="Mặc định lấy theo email" /></label>
-      <label>Vai trò
-        <select v-model="form.system_role"><option value="PARTICIPANT">Người dùng</option><option value="ADMIN">Quản trị viên</option></select>
-      </label>
       <label>Mật khẩu<input v-model="form.password" type="text" minlength="8" placeholder="Để trống: hệ thống tự sinh" autocomplete="new-password" /></label>
+      <label>Số dự án tối đa
+        <input v-model="form.maxProjects" type="number" min="0" max="1000" step="1" placeholder="Để trống: không giới hạn" />
+        <small class="wk-muted">Tính cả dự án tự tạo và dự án được mời vào</small>
+      </label>
+      <label>Giá thuê bao / tháng ({{ billing?.currency ?? 'VND' }})
+        <input v-model="form.monthlyPrice" type="number" min="0" step="any" :placeholder="billing ? `Để trống: giá mặc định ${fmtNumber(billing.defaultPrice)}` : 'Để trống: giá mặc định'" />
+      </label>
     </div>
+    <p class="wk-small wk-muted" style="margin: 0">Người dùng tự đăng nhập, tự tạo dự án hoặc nhận lời mời vào dự án của người khác, trong giới hạn số dự án ở trên.</p>
     <div class="wk-row">
       <label class="wk-check"><input v-model="form.requirePasswordChange" type="checkbox" /> Bắt đổi mật khẩu ở lần đăng nhập đầu</label>
       <label class="wk-check"><input v-model="form.sendWelcomeEmail" type="checkbox" /> Gửi email thông tin đăng nhập</label>
@@ -217,7 +236,6 @@ async function create() {
 
   <div class="ad-toolbar">
     <input v-model="q" type="search" placeholder="Tìm theo tên hoặc email…" aria-label="Tìm người dùng" />
-    <select v-model="role" aria-label="Lọc vai trò"><option value="">Mọi vai trò</option><option value="ADMIN">Quản trị viên</option><option value="PARTICIPANT">Người dùng</option></select>
     <select v-model="status" aria-label="Lọc trạng thái"><option value="">Mọi trạng thái</option><option value="ACTIVE">Đang hoạt động</option><option value="INACTIVE">Bị khoá</option></select>
     <label class="wk-check"><input v-model="limitedOnly" type="checkbox" /> Chỉ người có giới hạn AI</label>
     <div class="ad-seg" role="group" aria-label="Kỳ thống kê mức dùng AI">
@@ -240,19 +258,18 @@ async function create() {
         <tr>
           <th class="check"><input type="checkbox" :checked="allChecked" aria-label="Chọn tất cả" @change="toggleAll" /></th>
           <th>Người dùng</th>
-          <th>Vai trò</th>
           <th>Trạng thái</th>
           <th class="num" title="Lệnh gọi AI thành công trong kỳ">Lệnh gọi AI</th>
           <th class="num">Token</th>
           <th class="num">Chi phí</th>
           <th class="num" title="Số lượt giao task cho AI trong kỳ">Task giao AI</th>
-          <th class="num" title="Số dự án đang sở hữu">Dự án</th>
+          <th class="num" title="Dự án đang làm việc (tự tạo + được chia sẻ) / số tối đa">Dự án</th>
           <th class="actions"><span class="sr-only">Thao tác</span></th>
         </tr>
       </thead>
       <tbody>
-        <tr v-if="users === null"><td colspan="10" class="ad-empty">Đang tải…</td></tr>
-        <tr v-else-if="!shown.length"><td colspan="10" class="ad-empty">Không có người dùng nào khớp.</td></tr>
+        <tr v-if="users === null"><td colspan="9" class="ad-empty">Đang tải…</td></tr>
+        <tr v-else-if="!shown.length"><td colspan="9" class="ad-empty">Không có người dùng nào khớp.</td></tr>
         <template v-for="u in shown" :key="u.id">
           <tr>
             <td class="check"><input type="checkbox" :checked="selected.has(u.id)" :disabled="u.id === myId" :aria-label="`Chọn ${u.email}`" @change="toggle(u.id)" /></td>
@@ -268,7 +285,6 @@ async function create() {
                 </div>
               </router-link>
             </td>
-            <td><span class="ad-pill" :class="{ ink: u.system_role === 'ADMIN' }">{{ u.system_role === 'ADMIN' ? 'Quản trị viên' : 'Người dùng' }}</span></td>
             <td>
               <div class="wk-row" style="gap: 4px">
                 <span class="ad-pill" :class="u.status === 'ACTIVE' ? 'ok' : 'bad'">{{ u.status === 'ACTIVE' ? 'Hoạt động' : 'Bị khoá' }}</span>
@@ -281,10 +297,8 @@ async function create() {
             <td class="num">{{ fmtCompact(use(u).tokens) }}</td>
             <td class="num">{{ fmtUsd(use(u).costUsd) }}</td>
             <td class="num">{{ fmtNumber(use(u).runs) }}</td>
-            <td class="num">{{ u.owned_projects ?? 0 }}</td>
+            <td class="num"><span :class="{ 'wk-error-line': full(u) }" :title="full(u) ? 'Đã đủ số dự án được phép' : ''">{{ acc(u).projectsUsed }}<span class="wk-muted"> / {{ acc(u).maxProjects ?? '∞' }}</span></span></td>
             <td class="actions">
-              <button v-if="u.system_role !== 'ADMIN'" class="ad-icon-btn" type="button" title="Cấp quyền quản trị" :disabled="busy[u.id]" @click="setRole(u, 'ADMIN')"><span class="material-symbols-outlined">shield_person</span></button>
-              <button v-else class="ad-icon-btn" type="button" title="Bỏ quyền quản trị" :disabled="busy[u.id] || u.id === myId" @click="setRole(u, 'PARTICIPANT')"><span class="material-symbols-outlined">remove_moderator</span></button>
               <button v-if="u.status === 'ACTIVE'" class="ad-icon-btn" type="button" title="Khoá tài khoản" :disabled="busy[u.id] || u.id === myId" @click="setActive(u, false)"><span class="material-symbols-outlined">lock</span></button>
               <button v-else class="ad-icon-btn" type="button" title="Mở khoá" :disabled="busy[u.id]" @click="setActive(u, true)"><span class="material-symbols-outlined">lock_open</span></button>
               <router-link class="ad-icon-btn" :to="`/admin/users/${u.id}`" title="Mức dùng và giới hạn AI"><span class="material-symbols-outlined">monitoring</span></router-link>

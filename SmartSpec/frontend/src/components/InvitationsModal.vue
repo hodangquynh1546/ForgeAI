@@ -465,7 +465,7 @@ export default {
   padding: 20px 24px 0;
   border-bottom: 1px solid var(--border);
   flex-shrink: 0;
-  background: white;
+  background: var(--surface);
 }
 
 .search-input-wrapper {
@@ -497,7 +497,7 @@ export default {
 .search-input:focus {
   outline: none;
   border-color: var(--ink);
-  background: white;
+  background: var(--surface);
   box-shadow: 0 0 0 3px rgba(10, 10, 10, 0.1);
 }
 
@@ -530,7 +530,7 @@ export default {
   border-bottom: 1px solid var(--border);
   padding: 0 24px;
   flex-shrink: 0;
-  background: white;
+  background: var(--surface);
 }
 
 .tab-button {
@@ -648,7 +648,7 @@ export default {
   align-items: center;
   justify-content: center;
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
   font-size: 14px;
   font-weight: 600;
 }
@@ -683,12 +683,12 @@ export default {
 
 .role-badge {
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
   padding: 4px 8px;
   border-radius: var(--radius-sm);
   font-size: 0.75rem;
   font-weight: 600;
-  text-transform: capitalize;
+  text-transform: none; /* nhãn tiếng Việt đã đúng chính tả */
   margin-left: 4px;
   box-shadow: 0 2px 4px rgba(102, 126, 234, 0.3);
 }
@@ -696,7 +696,7 @@ export default {
 .status-pending {
   color: var(--warning);
   font-weight: 600;
-  background: #fefcbf;
+  background: var(--warning-soft);
   padding: 2px 6px;
   border-radius: var(--radius-sm);
   font-size: 0.75rem;
@@ -755,7 +755,7 @@ export default {
 
 .btn-cancel {
   background: var(--muted);
-  color: white;
+  color: var(--ink-text);
   box-shadow: 0 2px 4px rgba(113, 128, 150, 0.3);
 }
 
@@ -767,7 +767,7 @@ export default {
 
 .btn-secondary {
   background: var(--muted);
-  color: white;
+  color: var(--ink-text);
   margin-top: 12px;
   box-shadow: 0 2px 4px rgba(113, 128, 150, 0.3);
 }
@@ -787,7 +787,7 @@ export default {
   flex-direction: column;
   justify-content: center;
   align-items: center;
-  background: white;
+  background: var(--surface);
   border-radius: var(--radius-field);
   border: 2px dashed var(--border);
 }

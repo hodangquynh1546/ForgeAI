@@ -26,3 +26,5 @@ export const priorityLabel = (p) => {
 
 /** Loại kiểm thử → nhãn ngắn tiếng Việt; dùng trong template qua `$testType(x)`. */
 export const testTypeLabel = (t) => ({ unit: 'Đơn vị', integration: 'Tích hợp', api: 'API', ui: 'Giao diện', performance: 'Hiệu năng', security: 'Bảo mật', all: 'Tất cả' })[String(t || 'integration').toLowerCase()] || t
+export const statusLabel = (s) =>
+  ({ approved: 'Đã duyệt', pending: 'Chờ duyệt', draft: 'Bản nháp', rejected: 'Bị từ chối', active: 'Đang dùng', in_progress: 'Đang làm', done: 'Xong', completed: 'Hoàn thành', passed: 'Đạt', failed: 'Không đạt', blocked: 'Bị chặn', not_run: 'Chưa chạy', deprecated: 'Ngừng dùng' })[String(s || '').toLowerCase()] || s

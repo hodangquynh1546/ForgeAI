@@ -98,6 +98,17 @@ const requireAuthorizedUser = async (
       }
       req.getSubject = () => userId;
       (req as any).viaAccessToken = true;
+      // Luật cho Claude của người dùng: AI bị tắt, dự án ngoài phạm vi hoặc ở thùng rác → từ chối (nạp muộn để tránh vòng import)
+      const { claudeTokenGate } = await import("./projectAccess");
+      const denial = await claudeTokenGate(req, userId);
+      if (denial) return res.status(denial.status).json({ success: false, error: denial.status === 409 ? "Conflict" : "Forbidden", message: denial.message });
+      // Claude tạo dự án mới → danh sách dự án trên web của người đó tự cập nhật
+      if (req.method === "POST" && /^\/api\/projects\/?(\?|$)/.test(req.originalUrl ?? "")) {
+        res.on("finish", () => {
+          if (res.statusCode >= 400) return;
+          import("../socket").then(({ io }) => io?.to(`user_${userId}`).emit("projects_changed", { by: "claude", at: Date.now() })).catch(() => undefined);
+        });
+      }
       return runWithUser(userId, next);
     }
 

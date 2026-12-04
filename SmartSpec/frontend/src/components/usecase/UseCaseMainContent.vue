@@ -1,8 +1,8 @@
 <template>
   <div class="main-content">
     <div class="usecase-area">
-      <!-- Statistics Cards -->
-      <div class="stats-grid">
+      <!-- Statistics Cards (ẩn khi dự án chưa có use case: phần hướng dẫn bắt đầu thay chỗ) -->
+      <div v-if="loading || useCases.length > 0" class="stats-grid">
         <div class="stat-card total">
           <div class="stat-icon">
             <span class="material-symbols-outlined">list_alt</span>
@@ -42,7 +42,7 @@
       </div>
 
       <!-- Action Buttons -->
-      <div class="header-actions">
+      <div v-if="loading || useCases.length > 0" class="header-actions">
         <button class="btn-primary" @click="showAddUsecaseModal">
           <span class="material-symbols-outlined">add</span>
           Thêm use case
@@ -69,16 +69,27 @@
       </div>
 
       <!-- Empty State -->
-      <div v-else-if="useCases.length === 0" class="empty-state">
+      <div v-else-if="useCases.length === 0" class="empty-state getting-started">
         <div class="empty-icon">
-          <span class="material-symbols-outlined">list_alt</span>
+          <span class="material-symbols-outlined">rocket_launch</span>
         </div>
-        <h3>Chưa có use case</h3>
-        <p>Hãy tạo use case đầu tiên để xác định yêu cầu hệ thống.</p>
-        <button class="btn-primary" @click="showAddUsecaseModal">
-          <span class="material-symbols-outlined">add</span>
-          Tạo use case đầu tiên
-        </button>
+        <h3>Bắt đầu đặc tả dự án</h3>
+        <p>Đưa tài liệu yêu cầu vào, AI sẽ phân tích và viết use case cho bạn. Từ use case, bạn sinh tiếp test case, cơ sở dữ liệu và sơ đồ UML.</p>
+        <ol class="gs-steps">
+          <li><span class="gs-num">1</span><div><b>Thêm đầu vào</b><small>Tệp PDF, DOCX, ảnh, ghi âm hoặc đoạn văn mô tả yêu cầu</small></div></li>
+          <li><span class="gs-num">2</span><div><b>Phân tích bằng AI</b><small>AI đọc đầu vào và tạo danh sách use case, bạn duyệt và chỉnh lại</small></div></li>
+          <li><span class="gs-num">3</span><div><b>Sinh tài liệu tiếp theo</b><small>Test case, cơ sở dữ liệu, UML ở các tab phía trên</small></div></li>
+        </ol>
+        <div class="gs-actions">
+          <button class="btn-primary" @click="$emit('add-input')">
+            <span class="material-symbols-outlined">upload_file</span>
+            Thêm đầu vào
+          </button>
+          <button class="btn-secondary" @click="showAddUsecaseModal">
+            <span class="material-symbols-outlined">edit</span>
+            Tự viết use case
+          </button>
+        </div>
       </div>
 
       <!-- Use Cases Content -->
@@ -1082,9 +1093,18 @@
 
     <!-- Use Case Detail Modal -->
     <div v-if="showDetailModal && viewingUsecase" class="modal-overlay" @click="closeDetailModal">
-      <div class="modal-content detail-modal" @click.stop>
+      <div class="modal-content detail-modal" tabindex="-1" @click.stop @keydown.left="stepDetail(-1, $event)" @keydown.right="stepDetail(1, $event)">
         <div class="modal-header">
           <h3>Chi tiết use case</h3>
+          <div v-if="detailPos.total > 1" class="detail-nav" data-no-i18n>
+            <button class="btn-close" :disabled="detailPos.index <= 0" title="Use case trước (←)" @click="stepDetail(-1)">
+              <span class="material-symbols-outlined">chevron_left</span>
+            </button>
+            <span class="detail-nav-pos">{{ detailPos.index + 1 }}/{{ detailPos.total }}</span>
+            <button class="btn-close" :disabled="detailPos.index >= detailPos.total - 1" title="Use case sau (→)" @click="stepDetail(1)">
+              <span class="material-symbols-outlined">chevron_right</span>
+            </button>
+          </div>
           <button class="btn-close" @click="closeDetailModal">
             <span class="material-symbols-outlined">close</span>
           </button>
@@ -1378,6 +1398,7 @@
 </template>
 
 <script>
+import { appConfirm } from '@/utils/dialog'
 import { useToast } from 'vue-toastification'
 import AddEditUseCaseModal from './AddEditUseCaseModal.vue'
 import WorkhubBadge from '@/components/workhub/WorkhubBadge.vue'
@@ -1427,6 +1448,7 @@ export default {
     },
   },
   emits: [
+    'add-input',
     'addUsecase',
     'updateUsecase',
     'deleteUsecase',
@@ -1450,7 +1472,7 @@ export default {
 
       // Table view states
       showColumnMenu: false,
-      sortBy: 'name',
+      sortBy: 'id',
       sortOrder: 'asc',
       selectedUseCases: [],
       selectAll: false,
@@ -1512,6 +1534,15 @@ export default {
     }
   },
   computed: {
+    detailPos() {
+      const list = this.sortedUseCases || []
+      const id = this.getUsecaseId(this.viewingUsecase)
+      return { index: list.findIndex((u) => this.getUsecaseId(u) === id), total: list.length }
+    },
+    openTarget() {
+      const id = this.$route?.query?.open
+      return id && this.useCases?.length ? String(id) : null
+    },
     useCaseMap() {
       if (!this.useCases || this.useCases.length === 0) {
         return {}
@@ -1648,21 +1679,19 @@ export default {
           aValue = (a.actor?.name || a.role?.name || 'Undefined')
           bValue = (b.actor?.name || b.role?.name || 'Undefined')
         } else if (this.sortBy === 'id') {
-          // Sort by ID - convert to string for consistent comparison
-          const aId = String(a._id || a.id || '')
-          const bId = String(b._id || b.id || '')
-          aValue = aId.toLowerCase()
-          bValue = bId.toLowerCase()
+          // Mã UC-xxx hiển thị theo thứ tự trong danh sách → sắp theo đúng số đó
+          aValue = this.getUseCaseIndex(a)
+          bValue = this.getUseCaseIndex(b)
         } else {
           aValue = a[this.sortBy] || ''
           bValue = b[this.sortBy] || ''
         }
 
-        if (this.sortOrder === 'asc') {
-          return aValue < bValue ? -1 : aValue > bValue ? 1 : 0
-        } else {
-          return aValue > bValue ? -1 : aValue < bValue ? 1 : 0
-        }
+        // So sánh tự nhiên: "UC 2" đứng trước "UC 10", không phân biệt hoa thường/dấu
+        const cmp = typeof aValue === 'number' && typeof bValue === 'number'
+          ? aValue - bValue
+          : String(aValue).localeCompare(String(bValue), 'vi', { numeric: true, sensitivity: 'base' })
+        return this.sortOrder === 'asc' ? cmp : -cmp
       })
 
       return sorted
@@ -1832,6 +1861,17 @@ export default {
     showUsecaseDetail(usecase) {
       this.viewingUsecase = { ...usecase }
       this.showDetailModal = true
+      this.$nextTick(() => this.$el?.querySelector?.('.detail-modal')?.focus())
+    },
+
+    /** Duyệt use case trước/sau trong hộp chi tiết, theo đúng thứ tự đang lọc + sắp xếp của danh sách. */
+    stepDetail(d, event) {
+      if (event && /INPUT|TEXTAREA|SELECT/.test(event.target?.tagName)) return
+      const list = this.sortedUseCases || []
+      const next = list[this.detailPos.index + d]
+      if (!next) return
+      this.viewingUsecase = { ...next }
+      this.$el?.querySelector?.('.detail-modal-body')?.scrollTo?.({ top: 0 })
     },
 
     closeDetailModal() {
@@ -2212,7 +2252,7 @@ export default {
       }
 
       if (
-        !confirm(
+        !await appConfirm(
           `Bạn có chắc muốn xoá ${this.selectedUseCases.length} use case? Hành động này không thể hoàn tác.`
         )
       ) {
@@ -2283,6 +2323,18 @@ export default {
   },
 
   watch: {
+    // Mở thẳng chi tiết một use case: /project/:id/editor?open=<_id> (bảng lệnh Ctrl+K dùng đường này).
+    openTarget: {
+      handler(t) {
+        if (!t) return
+        const uc = (this.useCases || []).find((u) => String(u._id || u.id) === t)
+        if (!uc) return
+        this.showUsecaseDetail(uc)
+        const { open, ...rest } = this.$route.query // eslint-disable-line no-unused-vars
+        this.$router.replace({ query: rest })
+      },
+      immediate: true,
+    },
     pageBounds: {
       handler(b) {
         Object.assign(this.pagination, b)
@@ -2338,6 +2390,13 @@ export default {
 </script>
 
 <style scoped>
+.detail-modal .modal-header { gap: 8px; }
+.detail-modal .modal-header h3 { flex: 1; }
+.detail-modal:focus { outline: none; }
+.detail-nav { display: inline-flex; align-items: center; gap: 2px; }
+.detail-nav .btn-close:disabled { opacity: 0.35; cursor: default; }
+.detail-nav-pos { font-size: 12.5px; color: var(--muted); min-width: 44px; text-align: center; font-variant-numeric: tabular-nums; }
+
 .main-content {
   flex: 3;
   min-width: 0;
@@ -2383,7 +2442,7 @@ export default {
   gap: 8px;
   padding: 12px 20px;
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
   border: none;
   border-radius: 999px;
   font-weight: 600;
@@ -2394,13 +2453,10 @@ export default {
 
 .header-actions {
   display: flex;
-  gap: 12px;
-  margin-top: 24px;
-  margin-bottom: 32px;
-  padding: 1.5rem;
-  background: white;
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
+  gap: 10px;
+  margin-top: 16px;
+  margin-bottom: 16px;
+  padding: 0;
   transition: box-shadow 0.3s ease;
   -webkit-user-select: none;
   -moz-user-select: none;
@@ -2409,9 +2465,7 @@ export default {
   flex-wrap: wrap;
 }
 
-.header-actions:hover {
-  box-shadow: var(--shadow);
-}
+
 
 .btn-primary:hover {
   background: var(--ink);
@@ -2431,7 +2485,7 @@ export default {
 }
 
 .stat-card {
-  background: white;
+  background: var(--surface);
   padding: 24px;
   border-radius: var(--radius);
   display: flex;
@@ -2520,12 +2574,12 @@ export default {
 
 .stat-card.total .stat-icon {
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
 }
 
 .stat-card.roles .stat-icon {
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
 }
 
 .stat-card.high-priority .stat-icon {
@@ -2564,7 +2618,7 @@ export default {
   margin-bottom: 24px;
   gap: 16px;
   padding: 1.5rem;
-  background: white;
+  background: var(--surface);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
   transition: box-shadow 0.3s ease;
@@ -2601,7 +2655,7 @@ export default {
   border-radius: var(--radius-field);
   font-size: 0.875rem;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  background: white;
+  background: var(--surface);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
 }
 
@@ -2653,7 +2707,7 @@ export default {
 
 .view-mode-btn.active {
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
 }
 
 .view-mode-btn .material-symbols-outlined {
@@ -2665,7 +2719,7 @@ export default {
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
   font-size: 0.875rem;
-  background: white;
+  background: var(--surface);
   cursor: pointer;
 }
 
@@ -2682,7 +2736,7 @@ export default {
   padding: 10px;
   border: 1.5px solid var(--border);
   border-radius: 999px;
-  background: white;
+  background: var(--surface);
   color: var(--muted);
   cursor: pointer;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
@@ -2724,7 +2778,7 @@ export default {
   position: absolute;
   top: calc(100% + 8px);
   right: 0;
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-field);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
@@ -2754,7 +2808,7 @@ export default {
   width: 100%;
   padding: 10px 16px;
   border: none;
-  background: white;
+  background: var(--surface);
   color: var(--text);
   font-size: 0.875rem;
   text-align: left;
@@ -2809,7 +2863,7 @@ export default {
 }
 
 .usecase-group-card {
-  background: white;
+  background: var(--surface);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
   overflow: hidden;
@@ -2890,7 +2944,7 @@ export default {
 
 /* Use Case Cards */
 .usecase-card {
-  background: white;
+  background: var(--surface);
   border: 2px solid var(--border);
   border-radius: var(--radius-field);
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
@@ -2943,12 +2997,12 @@ export default {
 
 .usecase-id-badge {
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
   padding: 4px 8px;
   border-radius: var(--radius-sm);
   font-size: 0.75rem;
   font-weight: 600;
-  font-family: 'Courier New', monospace;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 .usecase-name {
@@ -2964,7 +3018,7 @@ export default {
   border-radius: var(--radius-field);
   font-size: 0.75rem;
   font-weight: 600;
-  text-transform: capitalize;
+  text-transform: none; /* nhãn tiếng Việt đã đúng chính tả */
 }
 
 .priority-high {
@@ -2973,7 +3027,7 @@ export default {
 }
 
 .priority-medium {
-  background: #fef3c7;
+  background: var(--warning-soft);
   color: var(--danger);
 }
 
@@ -3025,7 +3079,7 @@ export default {
 .usecase-details {
   padding: 20px;
   border-top: 1px solid var(--border);
-  background: white;
+  background: var(--surface);
   border-radius: 0 0 var(--radius-sm) var(--radius-sm);
   max-height: none;
   overflow: visible;
@@ -3171,7 +3225,7 @@ export default {
   align-items: center;
   gap: 8px;
   padding: 10px 16px;
-  background: white;
+  background: var(--surface);
   color: var(--ink);
   border: 1.5px solid var(--border);
   border-radius: 999px;
@@ -3210,6 +3264,16 @@ export default {
   cursor: not-allowed;
 }
 
+/* Hướng dẫn bắt đầu (dự án chưa có use case) */
+.getting-started { padding: 48px 32px; text-align: center; }
+.getting-started > p { max-width: 520px; line-height: 1.55; }
+.gs-steps { list-style: none; margin: 20px 0 24px; padding: 0; display: grid; gap: 10px; width: 100%; max-width: 480px; text-align: left; }
+.gs-steps li { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg); }
+.gs-steps b { display: block; font-size: 14px; color: var(--text); }
+.gs-steps small { display: block; margin-top: 2px; font-size: 12.5px; color: var(--muted); line-height: 1.45; }
+.gs-num { flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--ink); color: var(--surface); font-size: 12px; font-weight: 700; display: grid; place-items: center; }
+.gs-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+
 /* Loading and Empty States */
 .loading-state,
 .empty-state {
@@ -3218,7 +3282,7 @@ export default {
   align-items: center;
   justify-content: center;
   padding: 80px 20px;
-  background: white;
+  background: var(--surface);
   border-radius: var(--radius-field);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
 }
@@ -3286,7 +3350,7 @@ export default {
 }
 
 .modal-content {
-  background: white;
+  background: var(--surface);
   border-radius: var(--radius-field);
   width: 90%;
   max-width: 500px;
@@ -3469,7 +3533,7 @@ export default {
 }
 
 .usecase-grid-card {
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-field);
   padding: 20px;
@@ -3497,12 +3561,12 @@ export default {
 
 .grid-card-id {
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
   padding: 6px 12px;
   border-radius: var(--radius-sm);
   font-size: 0.75rem;
   font-weight: 600;
-  font-family: 'Courier New', monospace;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   display: inline-block;
   width: fit-content;
 }
@@ -3557,7 +3621,7 @@ export default {
 }
 
 .usecase-list-item {
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-field);
   transition: all 0.3s ease;
@@ -3593,12 +3657,12 @@ export default {
 
 .list-item-id {
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
   padding: 6px 12px;
   border-radius: var(--radius-sm);
   font-size: 0.75rem;
   font-weight: 600;
-  font-family: 'Courier New', monospace;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   flex-shrink: 0;
 }
 
@@ -3655,7 +3719,7 @@ export default {
 }
 
 .usecase-compact-item {
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   padding: 12px 16px;
@@ -3681,12 +3745,12 @@ export default {
 
 .compact-id {
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
   padding: 4px 8px;
   border-radius: var(--radius-sm);
   font-size: 0.7rem;
   font-weight: 600;
-  font-family: 'Courier New', monospace;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   flex-shrink: 0;
   min-width: 60px;
   text-align: center;
@@ -3780,7 +3844,7 @@ export default {
 
 /* ========== TABLE VIEW STYLES ========== */
 .usecase-table-view {
-  background: white;
+  background: var(--surface);
   border-radius: var(--radius-field);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
   overflow: hidden;
@@ -3816,7 +3880,7 @@ export default {
   padding: 0.5rem 1rem;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: white;
+  background: var(--surface);
   color: var(--ink);
   font-size: 0.875rem;
   cursor: pointer;
@@ -3831,7 +3895,7 @@ export default {
 .sort-option.active {
   background: var(--ink);
   border-color: var(--ink);
-  color: white;
+  color: var(--ink-text);
 }
 
 .sort-option.sort-desc .sort-icon {
@@ -3967,7 +4031,7 @@ td {
     background: var(--warning-soft);
   }
   50% {
-    background: #fde68a;
+    background: var(--warning-soft);
   }
 }
 
@@ -3975,7 +4039,7 @@ td {
   font-weight: 500;
   color: var(--ink);
   font-size: 0.875rem;
-  font-family: 'Courier New', monospace;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 .usecase-name-cell {
@@ -4019,7 +4083,7 @@ td {
   align-items: center;
   padding: 1rem 1.5rem;
   border-top: 1px solid var(--border);
-  background: white;
+  background: var(--surface);
 }
 
 .pagination-info {
@@ -4041,7 +4105,7 @@ td {
 .page-number {
   padding: 0.5rem 0.75rem;
   border: 1px solid var(--border);
-  background: white;
+  background: var(--surface);
   color: var(--text);
   border-radius: var(--radius-sm);
   cursor: pointer;
@@ -4057,7 +4121,7 @@ td {
 .page-number.active {
   background: var(--ink);
   border-color: var(--ink);
-  color: white;
+  color: var(--ink-text);
 }
 
 .page-size-selector {
@@ -4075,7 +4139,7 @@ td {
   padding: 0.5rem;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: white;
+  background: var(--surface);
   color: var(--text);
   font-size: 0.875rem;
 }
@@ -4089,7 +4153,7 @@ td {
   position: absolute;
   top: calc(100% + 8px);
   right: 0;
-  background: white;
+  background: var(--surface);
   border-radius: var(--radius-field);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
   border: 1px solid var(--border);
@@ -4224,7 +4288,7 @@ td {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background: white;
+  background: var(--surface);
   padding: 1rem 1.5rem;
   border-radius: var(--radius-field);
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
@@ -4264,7 +4328,7 @@ td {
   border-radius: var(--radius-field);
   font-size: 0.7rem;
   font-weight: 600;
-  text-transform: uppercase;
+  text-transform: none;
   background: var(--sunken);
   color: var(--ink);
 }
@@ -4274,8 +4338,8 @@ td {
   border-radius: var(--radius-field);
   font-size: 0.7rem;
   font-weight: 600;
-  text-transform: uppercase;
-  background: #fef3c7;
+  text-transform: none;
+  background: var(--warning-soft);
   color: var(--danger);
 }
 
@@ -4304,7 +4368,7 @@ td {
   border-radius: var(--radius-field);
   font-size: 0.7rem;
   font-weight: 600;
-  text-transform: lowercase;
+  text-transform: none;
   background: var(--sunken);
   color: var(--ink);
 }
@@ -4381,7 +4445,7 @@ td {
   align-items: center;
   justify-content: center;
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
   border-radius: 50%;
   font-weight: 600;
   font-size: 0.75rem;
@@ -4401,7 +4465,7 @@ td {
 }
 
 .actor-system {
-  background: #fef3c7;
+  background: var(--warning-soft);
   color: var(--danger);
 }
 
@@ -4442,7 +4506,7 @@ td {
 
 .step-rule-tag {
   padding: 2px 6px;
-  background: #fef3c7;
+  background: var(--warning-soft);
   color: var(--danger);
   border-radius: var(--radius-sm);
   font-size: 0.65rem;
@@ -4485,7 +4549,7 @@ td {
   align-items: center;
   gap: 10px;
   padding: 8px 12px;
-  background: #fef3c7;
+  background: var(--warning-soft);
 }
 
 .alt-flow-id {
@@ -4538,7 +4602,7 @@ td {
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
   font-size: 0.875rem;
-  background: white;
+  background: var(--surface);
   color: var(--text);
 }
 

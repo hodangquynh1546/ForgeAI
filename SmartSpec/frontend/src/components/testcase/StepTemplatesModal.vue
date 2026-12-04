@@ -193,7 +193,7 @@ export default {
 }
 
 .modal-content.medium {
-  background: white;
+  background: var(--surface);
   border-radius: var(--radius-field);
   width: 100%;
   max-width: 800px;
@@ -275,7 +275,7 @@ export default {
 
 .category-btn.active {
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
 }
 
 .templates-list {
@@ -291,7 +291,7 @@ export default {
   padding: 1.25rem;
   cursor: pointer;
   transition: all 0.2s;
-  background: white;
+  background: var(--surface);
 }
 
 .template-card:hover {
@@ -344,7 +344,7 @@ export default {
 
 .step-number {
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
   width: 24px;
   height: 24px;
   border-radius: 50%;
@@ -395,7 +395,7 @@ export default {
 .btn-primary {
   background: var(--ink);
   border-color: var(--ink);
-  color: white;
+  color: var(--ink-text);
 }
 
 .btn-primary:hover:not(:disabled) {
@@ -404,7 +404,7 @@ export default {
 }
 
 .btn-secondary {
-  background: white;
+  background: var(--surface);
   border-color: var(--border-strong);
   color: var(--text);
 }

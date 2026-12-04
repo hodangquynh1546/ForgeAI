@@ -142,17 +142,17 @@ export const validateTestCaseData = (testCaseData) => {
     const errors = [];
 
     if (!testCaseData.title || typeof testCaseData.title !== 'string') {
-        errors.push('Title is required and must be a string');
+        errors.push('Cần nhập tiêu đề test case');
     }
 
     if (!testCaseData.steps || !Array.isArray(testCaseData.steps) || testCaseData.steps.length === 0) {
-        errors.push('Steps are required and must have at least 1 step');
+        errors.push('Test case cần ít nhất 1 bước');
     }
 
     if (testCaseData.steps) {
         testCaseData.steps.forEach((step, index) => {
             if (!step.step_number || !step.action) {
-                errors.push(`Step ${index + 1}: step_number and action are required`);
+                errors.push(`Bước ${index + 1}: cần số thứ tự và thao tác`);
             }
         });
     }

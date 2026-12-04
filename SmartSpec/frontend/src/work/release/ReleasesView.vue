@@ -1,4 +1,5 @@
 <script setup>
+import { appConfirm } from '@/utils/dialog'
 import { computed, onMounted, ref } from 'vue'
 import { useToast } from 'vue-toastification'
 import axiosClient from '@/utils/axiosClient'
@@ -76,12 +77,12 @@ async function act(r, path, method = 'post', body, ok) {
   }
 }
 const save = (r) => act(r, '', 'put', { notes: editing.value.notes, name: editing.value.name, version: editing.value.version }, () => { editing.value = null; toast.success('Đã lưu') })
-const refresh = (r) => window.confirm('Lấy lại việc đã xong của sprint và sinh lại ghi chú? Phần ghi chú bạn đã sửa sẽ bị thay.') && act(r, '/refresh', 'post', undefined, () => toast.success('Đã cập nhật'))
-const publish = (r) => window.confirm(`Phát hành bản ${r.version}? Sau đó không sửa nội dung được nữa.`) && act(r, '/publish', 'post', undefined, (d) => {
+const refresh = async (r) => await appConfirm('Lấy lại việc đã xong của sprint và sinh lại ghi chú? Phần ghi chú bạn đã sửa sẽ bị thay.') && act(r, '/refresh', 'post', undefined, () => toast.success('Đã cập nhật'))
+const publish = async (r) => await appConfirm(`Phát hành bản ${r.version}? Sau đó không sửa nội dung được nữa.`) && act(r, '/publish', 'post', undefined, (d) => {
   toast.success(`Đã phát hành ${r.version}${d?.release?.tag ? ` · tag ${d.release.tag.name}` : ''}`)
   if (d?.warning) toast.warning(d.warning)
 })
-const remove = (r) => window.confirm(`Xoá bản nháp ${r.version}?`) && act(r, '', 'delete', undefined, () => toast.info('Đã xoá'))
+const remove = async (r) => await appConfirm(`Xoá bản nháp ${r.version}?`) && act(r, '', 'delete', undefined, () => toast.info('Đã xoá'))
 
 // deploy nhanh một bản
 const deploying = ref(null)

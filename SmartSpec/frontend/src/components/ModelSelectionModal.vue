@@ -167,7 +167,7 @@ export default {
         this.error =
           error.response?.data?.message ||
           error.message ||
-          'Failed to load available models. Please try again.'
+          'Không tải được danh sách mô hình. Vui lòng thử lại.'
       } finally {
         this.loading = false
       }
@@ -269,7 +269,7 @@ export default {
 }
 
 .modal-content {
-  background: white;
+  background: var(--surface);
   border-radius: var(--radius);
   width: 90%;
   max-width: 700px;
@@ -367,7 +367,7 @@ export default {
 .btn-retry {
   padding: 8px 16px;
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
   border: none;
   border-radius: 999px;
   cursor: pointer;
@@ -405,7 +405,7 @@ export default {
 
 .filter-btn.active {
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
   border-color: var(--ink);
 }
 
@@ -424,7 +424,7 @@ export default {
   border-radius: var(--radius-field);
   cursor: pointer;
   transition: all 0.2s;
-  background: white;
+  background: var(--surface);
 }
 
 .model-item:hover {
@@ -470,7 +470,7 @@ export default {
 }
 
 .badge.warning {
-  background: #fef3c7;
+  background: var(--warning-soft);
   color: var(--danger);
 }
 
@@ -550,7 +550,7 @@ export default {
 
 .btn-primary {
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
 }
 
 .btn-primary:hover:not(:disabled) {

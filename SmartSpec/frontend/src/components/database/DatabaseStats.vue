@@ -66,7 +66,7 @@ export default {
 }
 
 .stat-card {
-  background: white;
+  background: var(--surface);
   padding: 20px;
   border-radius: var(--radius-field);
   display: flex;
@@ -122,7 +122,7 @@ export default {
 }
 
 .stat-card.usecases .stat-icon {
-  background: #fef3c7;
+  background: var(--warning-soft);
   color: var(--warning);
 }
 

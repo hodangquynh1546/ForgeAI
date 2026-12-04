@@ -120,7 +120,7 @@ export default {
 
 .field-item {
   padding: 12px;
-  background: white;
+  background: var(--surface);
   border-radius: var(--radius-sm);
   border: 1px solid var(--border);
 }
@@ -146,7 +146,7 @@ export default {
 .important-badge {
   padding: 2px 6px;
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
   border-radius: var(--radius-sm);
   font-size: 0.7rem;
   font-weight: 500;

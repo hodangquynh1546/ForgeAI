@@ -104,7 +104,7 @@ a,
 /* Warning toast */
 .Vue-Toastification__toast--warning {
   background: linear-gradient(135deg, #ffc107, #d39e00);
-  color: #222;
+  color: var(--text);
 }
 
 /* Nội dung */

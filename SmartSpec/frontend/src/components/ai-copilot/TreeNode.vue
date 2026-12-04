@@ -37,6 +37,7 @@
 </template>
 
 <script setup>
+import { appConfirm } from '@/utils/dialog'
 import { ref, computed } from 'vue'
 
 const props = defineProps({
@@ -140,8 +141,8 @@ const handleDrop = (e) => {
   // Handle drop if needed for reordering
 }
 
-const handleDelete = () => {
-  if (confirm('Bạn có chắc muốn xoá mục này?')) {
+const handleDelete = async () => {
+  if (await appConfirm('Bạn có chắc muốn xoá mục này?')) {
     emit('item-deleted', props.node, props.node.type)
   }
 }

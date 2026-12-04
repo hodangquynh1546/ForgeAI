@@ -1,5 +1,6 @@
 <script setup>
-import { computed, defineAsyncComponent, ref, watch } from 'vue'
+import { appConfirm } from '@/utils/dialog'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { downloadWh, wh } from '../client'
 import { errorMessage } from '../errors'
@@ -29,6 +30,16 @@ watch(tick, () => {
 })
 
 const editing = ref(false)
+
+// Đọc tài liệu: phần đầu (tab, tiêu đề, nút) đứng yên, chỉ vùng nội dung cuộn
+const root = ref(null)
+const docTop = ref(200)
+function measure() {
+  if (root.value) docTop.value = Math.max(0, Math.round(root.value.getBoundingClientRect().top + window.scrollY))
+}
+onMounted(() => { measure(); window.addEventListener('resize', measure) })
+onBeforeUnmount(() => window.removeEventListener('resize', measure))
+watch(() => !!doc.value, () => nextTick(measure))
 const viewing = ref(null)
 const diffMode = ref(false)
 const actionError = ref(null)
@@ -51,7 +62,7 @@ async function run(action) {
 }
 const toggleArchive = () => run(() => wh(`/api/documents/${doc.value.id}/${archived.value ? 'unarchive' : 'archive'}`, { method: 'POST' }))
 async function remove() {
-  if (!window.confirm('Xóa tài liệu này? Lịch sử phiên bản cũng sẽ không còn xem được.')) return
+  if (!await appConfirm('Xóa tài liệu này? Lịch sử phiên bản cũng sẽ không còn xem được.')) return
   try {
     await wh(`/api/documents/${doc.value.id}`, { method: 'DELETE' })
     await router.push(listLink.value)
@@ -78,8 +89,8 @@ const diffRows = computed(() => {
   const lines = diffLines(viewing.value.content, doc.value.content)
   return lines ? { changed: lines.some((l) => l.kind !== 'same'), rows: foldDiff(lines) } : 'too-long'
 })
-function restore(number) {
-  if (!window.confirm(`Khôi phục phiên bản ${number}? Nó sẽ trở thành phiên bản mới nhất, lịch sử vẫn được giữ.`)) return
+async function restore(number) {
+  if (!await appConfirm(`Khôi phục phiên bản ${number}? Nó sẽ trở thành phiên bản mới nhất, lịch sử vẫn được giữ.`)) return
   run(async () => {
     await wh(`/api/documents/${doc.value.id}/versions/${number}/restore`, { method: 'POST' })
     viewing.value = null
@@ -118,7 +129,7 @@ async function download(a) {
     attachError.value = errorMessage(e)
   }
 }
-const removeAttachment = (a) => window.confirm(`Xóa "${a.fileName}"?`) && run(() => wh(`/api/documents/${doc.value.id}/attachments/${a.id}`, { method: 'DELETE' }))
+const removeAttachment = async (a) => await appConfirm(`Xóa "${a.fileName}"?`) && run(() => wh(`/api/documents/${doc.value.id}/attachments/${a.id}`, { method: 'DELETE' }))
 
 // Gắn với công việc / sprint / cuộc họp
 const adding = ref(false)
@@ -159,7 +170,7 @@ function linkHref(l) {
 </script>
 
 <template>
-  <div class="wk-stack">
+  <div ref="root" class="wk-stack" :class="{ 'wk-doc-fixed': doc && !editing }" :style="{ '--doc-top': `${docTop}px` }">
     <router-link :to="listLink" class="wk-muted wk-small">← Tài liệu</router-link>
     <div v-if="error" class="wk-card wk-alert">{{ error }}</div>
     <p v-else-if="!doc" class="wk-muted">Đang tải…</p>

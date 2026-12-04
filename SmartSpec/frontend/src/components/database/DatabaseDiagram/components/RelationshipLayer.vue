@@ -58,6 +58,8 @@
 </template>
 
 <script>
+import { route, toPath } from '@/utils/orthoRouter'
+
 export default {
   name: 'RelationshipLayer',
   props: {
@@ -85,6 +87,15 @@ export default {
     },
     selectedRelationship: Object,
     focusedTable: Object,
+    /** (tên bảng) => {x,y,w,h} — kích thước thật của thẻ (cha đo DOM) */
+    boxOfTable: Function,
+    /** (tên bảng, tên cột) => toạ độ y tâm dòng cột trên sơ đồ, hoặc null */
+    columnY: Function,
+    /** đổi khi thẻ đã vẽ xong / đổi kích thước, để tính lại đường */
+    layoutTick: { type: Number, default: 0 },
+  },
+  data() {
+    return { pathCache: new Map() }
   },
   emits: ['relationship-click', 'relationship-enter', 'relationship-leave'],
   computed: {
@@ -95,9 +106,14 @@ export default {
       return {
         transform: `translate(${this.diagramOffset.x}px, ${this.diagramOffset.y}px) scale(${this.zoomLevel})`,
         transformOrigin: '0 0',
-        width: '100%',
-        height: '100%',
+        // kích thước theo toạ độ sơ đồ (thuộc tính width/height), không theo khung nhìn: trước đây 100% khung nhìn
+        // rồi thu nhỏ theo zoom nên đường ở phần dưới/phải sơ đồ bị cắt mất
+        overflow: 'visible',
       }
+    },
+    // chữ ký vị trí mọi bảng: đổi khi kéo thả / xếp lại → khoá nhớ đệm của đường đổi theo
+    layoutKey() {
+      return this.layoutTick + ':' + this.tables.map((t) => `${t.name}@${Math.round(t.position?.x || 0)},${Math.round(t.position?.y || 0)}`).join(';')
     },
     showRelationships() {
       return this.relationships && this.relationships.length > 0
@@ -110,154 +126,51 @@ export default {
     },
   },
   methods: {
+    /** Khung {x,y,w,h} của một bảng: lấy từ cha (đo DOM) nếu có, không thì ước lượng. */
+    boxOf(name) {
+      if (this.boxOfTable) return this.boxOfTable(name)
+      const t = this.tables.find((x) => x.name === name)
+      if (!t) return null
+      const p = t.position || { x: 0, y: 0 }
+      return { x: p.x, y: p.y, w: 320, h: Math.min(500, 64 + (t.columns?.length || 0) * 34) }
+    },
+    /**
+     * Đường quan hệ: đi ra từ đúng dòng cột khoá ngoại, vào đúng dòng khoá chính, gấp khúc vuông góc và vòng
+     * tránh các thẻ bảng khác (utils/orthoRouter). Nhớ kết quả theo vị trí mọi bảng nên rê chuột không tính lại.
+     */
     calculateRelationshipPath(relationship) {
-      const fromTable = this.tables.find((t) => t.name === relationship.from_table)
-      const toTable = this.tables.find((t) => t.name === relationship.to_table)
-
-      if (!fromTable || !toTable) return ''
-
-      const fromPos = fromTable.position || { x: 0, y: 0 }
-      const toPos = toTable.position || { x: 0, y: 0 }
-
-      const startPoint = this.calculateConnectionPoint(fromPos, toPos, true)
-      const endPoint = this.calculateConnectionPoint(toPos, fromPos, false)
-
-      return this.drawOrthogonalPath(startPoint, endPoint)
+      const key = `${this.layoutKey}|${relationship.from_table}.${relationship.from_column}>${relationship.to_table}.${relationship.to_column}`
+      if (this.pathCache.has(key)) return this.pathCache.get(key)
+      const d = this.computePath(relationship)
+      if (this.pathCache.size > 500) this.pathCache.clear()
+      this.pathCache.set(key, d)
+      return d
     },
-
-    calculateConnectionPoint(tablePos, targetPos) {
-      // Hardcode kích thước bảng là 300x300
-      const tableWidth = 300
-      const tableHeight = 300
-
-      let x, y, side
-
-      const dx = targetPos.x - tablePos.x
-      const dy = targetPos.y - tablePos.y
-
-      // Xác định side dựa trên vị trí tương đối
-      if (Math.abs(dx) > Math.abs(dy)) {
-        side = dx > 0 ? 'right' : 'left'
-      } else {
-        side = dy > 0 ? 'bottom' : 'top'
+    computePath(rel) {
+      const a = this.boxOf(rel.from_table)
+      const b = this.boxOf(rel.to_table)
+      if (!a || !b) return ''
+      const clampY = (box, y) => Math.max(box.y + 20, Math.min(box.y + box.h - 12, y))
+      const ya = clampY(a, this.columnY?.(rel.from_table, rel.from_column) ?? a.y + a.h / 2)
+      const yb = clampY(b, this.columnY?.(rel.to_table, rel.to_column) ?? b.y + 24)
+      const port = (box, y, dir) => ({ x: dir === 'R' ? box.x + box.w : box.x, y, dir })
+      const boxes = this.tables.map((t) => this.boxOf(t.name)).filter(Boolean)
+      const GAP = 24
+      let options
+      if (rel.from_table === rel.to_table) options = [['R', 'R']]
+      else if (b.x >= a.x + a.w + GAP) options = [['R', 'L']]
+      else if (b.x + b.w + GAP <= a.x) options = [['L', 'R']]
+      else options = [['R', 'R'], ['L', 'L']] // xếp chồng dọc: thử vòng bên phải và bên trái, lấy đường ngắn hơn
+      let best = null
+      let bestLen = Infinity
+      for (const [sd, ed] of options) {
+        const s = port(a, ya, sd)
+        const e = port(b, yb, ed)
+        const pts = route(s, e, boxes) || [s, { x: s.x + (sd === 'R' ? 16 : -16), y: s.y }, { x: s.x + (sd === 'R' ? 16 : -16), y: e.y }, e]
+        const len = pts.reduce((n, p, i) => (i ? n + Math.abs(p.x - pts[i - 1].x) + Math.abs(p.y - pts[i - 1].y) + 36 : 0), 0)
+        if (len < bestLen) { bestLen = len; best = pts }
       }
-
-      // Tính toán điểm kết nối trên mép bảng
-      switch (side) {
-        case 'top':
-          x = tablePos.x + tableWidth / 2
-          y = tablePos.y // Mép trên
-          break
-        case 'right':
-          x = tablePos.x + tableWidth // Mép phải
-          y = tablePos.y + tableHeight / 2
-          break
-        case 'bottom':
-          x = tablePos.x + tableWidth / 2
-          y = tablePos.y + tableHeight // Mép dưới
-          break
-        case 'left':
-          x = tablePos.x // Mép trái
-          y = tablePos.y + tableHeight / 2
-          break
-      }
-
-      return { x, y, side }
-    },
-
-    drawOrthogonalPath(startPoint, endPoint) {
-      const start = startPoint
-      const end = endPoint
-      const curveRadius = 15
-
-      // Direct horizontal/vertical lines with smooth curves
-      if (start.side === 'right' && end.side === 'left' && Math.abs(start.y - end.y) < 100) {
-        const midX = (start.x + end.x) / 2
-        return `M ${start.x} ${start.y} C ${start.x + curveRadius} ${start.y}, ${midX - curveRadius} ${end.y}, ${midX} ${end.y} C ${midX + curveRadius} ${end.y}, ${end.x - curveRadius} ${end.y}, ${end.x} ${end.y}`
-      }
-
-      if (start.side === 'left' && end.side === 'right' && Math.abs(start.y - end.y) < 100) {
-        const midX = (start.x + end.x) / 2
-        return `M ${start.x} ${start.y} C ${start.x - curveRadius} ${start.y}, ${midX + curveRadius} ${end.y}, ${midX} ${end.y} C ${midX - curveRadius} ${end.y}, ${end.x + curveRadius} ${end.y}, ${end.x} ${end.y}`
-      }
-
-      if (start.side === 'top' && end.side === 'bottom' && Math.abs(start.x - end.x) < 100) {
-        const midY = (start.y + end.y) / 2
-        return `M ${start.x} ${start.y} C ${start.x} ${start.y - curveRadius}, ${end.x} ${midY + curveRadius}, ${end.x} ${midY} C ${end.x} ${midY - curveRadius}, ${end.x} ${end.y - curveRadius}, ${end.x} ${end.y}`
-      }
-
-      if (start.side === 'bottom' && end.side === 'top' && Math.abs(start.x - end.x) < 100) {
-        const midY = (start.y + end.y) / 2
-        return `M ${start.x} ${start.y} C ${start.x} ${start.y + curveRadius}, ${end.x} ${midY - curveRadius}, ${end.x} ${midY} C ${end.x} ${midY + curveRadius}, ${end.x} ${end.y + curveRadius}, ${end.x} ${end.y}`
-      }
-
-      // Orthogonal path with smooth curves
-      let path = `M ${start.x} ${start.y}`
-
-      const firstMid = this.getFirstIntermediatePoint(start, end)
-      const secondMid = this.getSecondIntermediatePoint(firstMid, end, start)
-
-      // Use bezier curves for smooth transitions
-      if (start.side === 'right' || start.side === 'left') {
-        path += ` C ${start.x + (firstMid.x - start.x) * 0.5} ${start.y}, ${firstMid.x} ${firstMid.y - (firstMid.y - start.y) * 0.5}, ${firstMid.x} ${firstMid.y}`
-      } else {
-        path += ` C ${start.x} ${start.y + (firstMid.y - start.y) * 0.5}, ${firstMid.x - (firstMid.x - start.x) * 0.5} ${firstMid.y}, ${firstMid.x} ${firstMid.y}`
-      }
-
-      path += ` L ${secondMid.x} ${secondMid.y}`
-
-      // Smooth curve to end point
-      if (end.side === 'right' || end.side === 'left') {
-        path += ` C ${secondMid.x} ${secondMid.y + (end.y - secondMid.y) * 0.5}, ${end.x - (end.x - secondMid.x) * 0.5} ${end.y}, ${end.x} ${end.y}`
-      } else {
-        path += ` C ${secondMid.x + (end.x - secondMid.x) * 0.5} ${secondMid.y}, ${end.x} ${end.y - (end.y - secondMid.y) * 0.5}, ${end.x} ${end.y}`
-      }
-
-      return path
-    },
-
-    getFirstIntermediatePoint(start) {
-      const offset = 50
-
-      switch (start.side) {
-        case 'top':
-          return { x: start.x, y: start.y - offset }
-        case 'right':
-          return { x: start.x + offset, y: start.y }
-        case 'bottom':
-          return { x: start.x, y: start.y + offset }
-        case 'left':
-          return { x: start.x - offset, y: start.y }
-        default:
-          return { x: start.x, y: start.y }
-      }
-    },
-
-    getSecondIntermediatePoint(firstMid, end, start) {
-      const offset = 50
-
-      let approachPoint = { ...end }
-
-      switch (end.side) {
-        case 'top':
-          approachPoint.y = end.y - offset
-          break
-        case 'right':
-          approachPoint.x = end.x + offset
-          break
-        case 'bottom':
-          approachPoint.y = end.y + offset
-          break
-        case 'left':
-          approachPoint.x = end.x - offset
-          break
-      }
-
-      if (start.side === 'top' || start.side === 'bottom') {
-        return { x: approachPoint.x, y: firstMid.y }
-      } else {
-        return { x: firstMid.x, y: approachPoint.y }
-      }
+      return toPath(best)
     },
 
     isRelationshipHighlighted(relationship) {

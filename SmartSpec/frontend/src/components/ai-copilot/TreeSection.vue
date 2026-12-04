@@ -49,6 +49,7 @@
 </template>
 
 <script setup>
+import { appConfirm } from '@/utils/dialog'
 import { ref } from 'vue'
 
 const props = defineProps({
@@ -83,7 +84,7 @@ const handleEdit = (item) => {
 }
 
 const handleDelete = async (item) => {
-  if (confirm(`Bạn có chắc muốn xoá ${props.itemType} này?`)) {
+  if (await appConfirm(`Bạn có chắc muốn xoá ${props.itemType} này?`)) {
     emit('delete', props.itemType, item._id || item.id)
   }
 }
@@ -205,7 +206,7 @@ const handleAdd = () => {
   background: var(--ink);
   border: none;
   border-radius: 999px;
-  color: #ffffff;
+  color: var(--ink-text);
   font-size: 11px;
   cursor: pointer;
   transition: background 0.2s;

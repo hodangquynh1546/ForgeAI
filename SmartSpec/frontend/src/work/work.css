@@ -21,7 +21,10 @@
 .wk-error-line { color: var(--danger); font-size: 12px; }
 
 /* Đầu trang + tab con */
-.wk-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+/* Thanh tiêu đề/bộ lọc của trang dính dưới header Công việc khi cuộn (thêm lớp này vào thanh cấp trang, không dùng trong thẻ) */
+.wk-sticky-bar { position: sticky; top: var(--wk-top); z-index: 15; background: var(--bg); padding-block: 8px; margin-block: -8px; }
+.wk-card > .wk-sticky-bar { background: var(--surface); margin-inline: -16px; padding-inline: 16px; }
+.wk-head { position: sticky; top: var(--pl-top); z-index: 20; background: var(--bg); padding: 8px 0; margin-top: -8px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .wk-head-main { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .wk-tabs { display: flex; gap: 4px; background: var(--sunken); border-radius: 999px; padding: 3px; }
 .wk-tabs a { padding: 5px 12px; border-radius: 999px; color: var(--muted); font-weight: 500; }
@@ -134,6 +137,7 @@
 
 /* ---- Biểu đồ (chép từ WorkHub index.css) ---- */
 .wk { --chart-ink: #0a0a0a; --chart-mid: #737370; --chart-soft: #b4b4af; --chart-grid: #ececea; }
+:root[data-theme='dark'] .wk { --chart-ink: #ededeb; --chart-mid: #a3a3a0; --chart-soft: #5c5c59; --chart-grid: #2f2f2f; }
 .chart-card {
   min-width: 0;
 }
@@ -334,7 +338,7 @@
   align-items: center;
   gap: 0.6rem;
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .workload-bar {
@@ -393,7 +397,7 @@
 }
 
 /* Markdown */
-.wk-md { font-size: 13.5px; line-height: 1.65; overflow-wrap: anywhere; }
+.wk-md { font-size: 13.5px; line-height: 1.65; overflow-wrap: break-word; }
 .wk-md > :first-child { margin-top: 0; }
 .wk-md h1, .wk-md h2, .wk-md h3, .wk-md h4 { font-weight: 600; margin: 1.1em 0 0.4em; }
 .wk-md h1 { font-size: 18px; } .wk-md h2 { font-size: 16px; } .wk-md h3 { font-size: 14px; }
@@ -435,13 +439,13 @@
 /* Tài liệu */
 .wk-docs { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 14px; align-items: start; }
 @media (max-width: 800px) { .wk-docs { grid-template-columns: 1fr; } }
-.wk-docs-side { position: sticky; top: 150px; max-height: calc(100vh - 170px); overflow-y: auto; }
+.wk-docs-side { position: sticky; top: calc(var(--wk-top) + 12px); max-height: calc(100vh - var(--wk-top) - 24px); overflow-y: auto; }
 .wk-folder { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 10px; border: 0; border-radius: var(--radius-field); background: transparent; color: var(--text); text-align: left; cursor: pointer; font: inherit; font-size: 13px; }
 .wk-folder:hover { background: var(--sunken); }
 .wk-folder.on { background: var(--ink); color: var(--ink-text); font-weight: 500; }
 .wk-folder.on .wk-muted { color: inherit; opacity: 0.7; }
 .wk-diff { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; font-family: ui-monospace, monospace; font-size: 12px; }
-.wk-diff-line { padding: 1px 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.wk-diff-line { padding: 1px 10px; white-space: pre-wrap; overflow-wrap: break-word; }
 .wk-diff-add { background: var(--success-soft); color: var(--success); }
 .wk-diff-del { background: var(--danger-soft); color: var(--danger); }
 .wk-diff-fold { padding: 1px 10px; background: var(--sunken); color: var(--muted); }
@@ -958,3 +962,11 @@
 
 /* Trang cấp ứng dụng (Tổ chức, Thông báo, Lời mời) */
 .wk-page { padding: 20px var(--gutter); max-width: 1200px; margin: 0 auto; }
+
+/* Trang đọc tài liệu: khung cao bằng phần còn lại của màn hình, hai cột tự cuộn */
+@media (min-width: 901px) {
+  .wk-doc-fixed { height: calc(100vh - var(--doc-top, 200px) - 16px); }
+  .wk-doc-fixed > .wk-two { flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); align-items: stretch; }
+  .wk-doc-fixed > .wk-two > .wk-col { min-height: 0; overflow-y: auto; padding: 0 4px 8px 0; }
+}
+@media print { .wk-doc-fixed { height: auto; } .wk-doc-fixed > .wk-two > .wk-col { overflow: visible; } }

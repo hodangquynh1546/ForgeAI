@@ -1,4 +1,5 @@
 <script setup>
+import { appConfirm } from '@/utils/dialog'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useToast } from 'vue-toastification'
 import axiosClient from '@/utils/axiosClient'
@@ -53,7 +54,7 @@ async function toggleAuto() {
   }
 }
 async function rotate() {
-  if (!window.confirm('Đổi khoá dự án? Ứng dụng đã deploy và secret FORGEAI_KEY trong CI phải cập nhật khoá mới.')) return
+  if (!await appConfirm('Đổi khoá dự án? Ứng dụng đã deploy và secret FORGEAI_KEY trong CI phải cập nhật khoá mới.')) return
   try {
     const { data } = await axiosClient.post(`${base.value}/settings/rotate-key`)
     settings.value = { ...settings.value, ingest_key: data.data.ingest_key }

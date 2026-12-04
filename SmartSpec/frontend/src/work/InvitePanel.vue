@@ -1,4 +1,5 @@
 <script setup>
+import { appConfirm } from '@/utils/dialog'
 import { computed, ref } from 'vue'
 import { wh } from './client'
 import { errorMessage } from './errors'
@@ -54,7 +55,7 @@ async function copy() {
   copied.value = true
 }
 async function revoke(inv) {
-  if (!window.confirm('Thu hồi lời mời này?')) return
+  if (!await appConfirm('Thu hồi lời mời này?')) return
   try {
     await wh(`/api/invitations/${inv.id}`, { method: 'DELETE' })
     reload()

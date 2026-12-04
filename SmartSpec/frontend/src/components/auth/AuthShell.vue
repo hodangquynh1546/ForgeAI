@@ -4,7 +4,7 @@ defineProps({ title: { type: String, required: true }, subtitle: { type: String,
 
 <template>
   <div class="auth-page">
-    <header class="auth-brand"><span>SMARTSPEC</span></header>
+    <header class="auth-brand"><img src="/logo-mark.png" alt="" width="34" height="34" /><span>ForgeAI</span></header>
     <main class="auth-card">
       <h1>{{ title }}</h1>
       <p v-if="subtitle" class="auth-muted">{{ subtitle }}</p>
@@ -17,7 +17,8 @@ defineProps({ title: { type: String, required: true }, subtitle: { type: String,
 <style>
 /* Auth pages: same look as WorkHub's sign-in / sign-up (centered card, serif title, ink pill button). */
 .auth-page { min-height: 100vh; background: var(--bg); color: var(--text); display: flex; flex-direction: column; align-items: center; padding: 0 16px 48px; font-family: var(--font-body); }
-.auth-brand { width: 100%; padding: 20px var(--gutter); }
+.auth-brand { width: 100%; padding: 20px var(--gutter); display: flex; align-items: center; gap: 10px; }
+.auth-brand img { border-radius: 9px; object-fit: cover; }
 .auth-brand span { font-family: var(--font-display); font-weight: 600; font-size: 1.25rem; letter-spacing: 0.12em; }
 .auth-card { width: min(440px, 100%); margin-top: 6vh; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); padding: 32px; display: grid; gap: 16px; }
 .auth-card h1 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 2rem; line-height: 1.15; letter-spacing: -0.02em; }

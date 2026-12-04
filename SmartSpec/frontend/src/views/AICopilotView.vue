@@ -68,6 +68,7 @@
 </template>
 
 <script setup>
+import { appAlert } from '@/utils/dialog'
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import ProjectDataTree from '@/components/ai-copilot/ProjectDataTree.vue'
@@ -167,7 +168,7 @@ const handleItemUpdated = async (updatedItem, itemType) => {
     handleRefreshRequested()
   } catch (error) {
     console.error('Error updating item:', error)
-    alert('Cập nhật mục thất bại')
+    appAlert('Cập nhật mục thất bại')
   }
 }
 
