@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useToast } from 'vue-toastification'
 import axiosClient from '@/utils/axiosClient'
@@ -15,11 +15,7 @@ const show = ref(false)
 const loading = ref(false)
 const error = ref('')
 
-// Tự đăng ký mặc định tắt (Admin cấp tài khoản): chỉ hiện liên kết Đăng ký khi Lõi bật.
-const selfRegistration = ref(false)
-onMounted(async () => {
-  try { selfRegistration.value = !!(await axiosClient.get('/api/auth/config')).data?.data?.selfRegistration } catch { /* giữ tắt */ }
-})
+// Tài khoản do quản trị viên cấp: không có trang tự đăng ký.
 
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID
 const googleEnabled = computed(() => !!GOOGLE_CLIENT_ID)
@@ -97,8 +93,7 @@ async function submit() {
     </template>
     <template #footer>
       <router-link to="/forgot-password">Quên mật khẩu?</router-link>
-      <span v-if="selfRegistration">Chưa có tài khoản? <router-link to="/register">Đăng ký</router-link></span>
-      <span v-else>Chưa có tài khoản? Liên hệ quản trị viên.</span>
+      <span>Chưa có tài khoản? Liên hệ quản trị viên để được cấp.</span>
     </template>
   </AuthShell>
 </template>

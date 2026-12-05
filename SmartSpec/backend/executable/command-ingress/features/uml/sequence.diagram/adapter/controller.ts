@@ -9,7 +9,6 @@ import { BaseController } from "../../../../shared/base-controller";
 import { HttpRequest } from "../../../../types";
 import { handleServiceResponse } from "../../../../services/httpHandlerResponse";
 import { StatusCodes } from "http-status-codes";
-import { v } from "@faker-js/faker/dist/airline-BcEu2nRk";
 export class SequenceDiagramController extends BaseController {
   sequenceDiagramService: SequenceDiagramServiceImpl;
   constructor(sequenceDiagramService: SequenceDiagramServiceImpl) {

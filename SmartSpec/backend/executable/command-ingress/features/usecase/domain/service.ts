@@ -8,6 +8,7 @@ import Usecase from "../../../../../internal/model/usecase";
 import { ServiceResponse, ResponseStatus } from '../../../services/serviceResponse';
 import { CreateUsecaseDto, UpdateUsecaseDto } from '../adapter/dto';
 import { usecaseSocketService } from './usecase.socket.service';
+import { flagTestcasesForReview, testRelevantChanges } from '../../testcase/domain/review';
 import { LogService } from "../../../../command-ingress/features/log/domain/service";
 import { VersionService } from "../../../../command-ingress/features/version/domain/service";
 
@@ -260,7 +261,7 @@ export class UsecaseService {
       // ✅ Nếu version không phải temporary → bump trước
       if (version.version_temporary === false) {
         const bumpRes = await this.versionService.bumpVersion(versionId, userId, "minor");
-        if (!bumpRes.data) throw new Error("Auto bump failed");
+        if (!bumpRes.data?.newVersion) throw new Error(bumpRes.message || "Auto bump failed");
         version = bumpRes.data.newVersion;
         versionId = version._id.toString();
       }
@@ -321,7 +322,9 @@ export class UsecaseService {
       // Cập nhật version metadata
       version.updated_at = new Date();
       version.affects_requirement = true;
-      await version.save({ session });
+      // Ghi ngoài transaction: hai người sửa hai use case cùng bản thì hai transaction cùng ghi document Version
+      // → MongoDB báo WriteConflict và một người nhận lỗi 500. $set nguyên tử ở đây không xung đột.
+      await Version.updateOne({ _id: version._id }, { $set: { updated_at: version.updated_at, affects_requirement: true } });
 
       await this.versionService.createOrUpdatePreview(
         versionId,
@@ -348,7 +351,8 @@ export class UsecaseService {
           after: newUsecase,
           message: `${(await UserModel.findById(userId).select('name').lean() as any)?.name ?? 'Một thành viên'} đã tạo use case ${newUsecase.map(uc => uc.name).join(', ')} ở phiên bản ${version.version_number}`
         },
-        performed_by_ai: true
+        // thêm tay (cả khi Claude/Trợ lý AI gọi: các đường đó ghi nhật ký AI riêng)
+        performed_by_ai: false
       });
 
       await session.commitTransaction();
@@ -402,10 +406,30 @@ export class UsecaseService {
       let version = await Version.findById(versionId);
       if (!version) throw new Error("Version not found");
 
+      // Khoá lạc quan: client gửi lại audit.updated_at (hoặc base_updated_at) của bản nó đã mở. Người khác đã lưu
+      // sau đó → 409 thay vì ghi đè âm thầm (trước đây "ai lưu sau thắng", mất sửa đổi của người lưu trước).
+      const baseStamp = (data as any)?.base_updated_at ?? (data as any)?.audit?.updated_at;
+      const staleResponse = async (current: any) => {
+        const cur = current?.audit?.updated_at;
+        if (!baseStamp || !cur || new Date(baseStamp).getTime() === new Date(cur).getTime()) return null;
+        const by = current.audit?.updated_by ? await UserModel.findById(current.audit.updated_by).select("name").lean() as any : null;
+        return new ServiceResponse(
+          ResponseStatus.Failed,
+          `${by?.name ?? "Một thành viên khác"} vừa sửa use case "${current.name}" sau khi bạn mở nó. Hãy tải lại để xem bản mới rồi sửa lại.`,
+          { code: "STALE", current },
+          409
+        );
+      };
+      const pre = await staleResponse(await Usecase.findById(usecaseId).lean());
+      if (pre) {
+        await session.abortTransaction();
+        return pre;
+      }
+
       // ✅ Nếu version không phải temporary → bump trước
       if (version.version_temporary === false) {
         const bumpRes = await this.versionService.bumpVersion(versionId, userId, "minor");
-        if (!bumpRes.data) throw new Error("Auto bump failed");
+        if (!bumpRes.data?.newVersion) throw new Error(bumpRes.message || "Auto bump failed");
         version = bumpRes.data.newVersion;
         versionId = version._id.toString();
         // Bump clones every use case to a new _id: the one being edited/deleted is now the clone.
@@ -431,9 +455,19 @@ export class UsecaseService {
       if (!originalUsecase) {
         throw new Error(`Usecase not found (ID=${usecaseId})`);
       }
+      // Bản nháp được dùng lại có thể đã chứa sửa đổi mới hơn của người khác → kiểm tra lại trên bản đích
+      const stale = await staleResponse(originalUsecase.toObject());
+      if (stale) {
+        await session.abortTransaction();
+        return stale;
+      }
 
-      // Clean và validate data
+      // Clean và validate data. Bỏ các trường định danh/kiểm toán client gửi kèm (form gửi cả object):
+      // giữ chúng sẽ kéo use case về version_id cũ sau khi bump, hoặc ghi đè audit/lineage.
       const cleanedData = this.cleanUsecaseData(data);
+      for (const k of ["_id", "id", "__v", "version_id", "project_id", "lineage_id", "audit", "base_updated_at", "created_at", "updated_at"]) {
+        delete cleanedData[k];
+      }
 
       // Normalize actor với cơ chế mapping (loại trừ UC đang update)
       let normalizedActor;
@@ -467,7 +501,8 @@ export class UsecaseService {
       // Cập nhật audit
       if (originalUsecase.audit) {
         updateData.audit = {
-          ...originalUsecase.audit,
+          // toObject(): trải trực tiếp subdocument Mongoose làm mất updated_at mới (mốc sửa không bao giờ đổi)
+          ...(originalUsecase.toObject() as any).audit,
           updated_by: new Types.ObjectId(userId),
           updated_at: new Date()
         };
@@ -491,7 +526,9 @@ export class UsecaseService {
       // Cập nhật version metadata
       version.updated_at = new Date();
       version.affects_requirement = true;
-      await version.save({ session });
+      // Ghi ngoài transaction: hai người sửa hai use case cùng bản thì hai transaction cùng ghi document Version
+      // → MongoDB báo WriteConflict và một người nhận lỗi 500. $set nguyên tử ở đây không xung đột.
+      await Version.updateOne({ _id: version._id }, { $set: { updated_at: version.updated_at, affects_requirement: true } });
 
       await this.versionService.createOrUpdatePreview(
         versionId,
@@ -523,6 +560,12 @@ export class UsecaseService {
 
       await session.commitTransaction();
 
+      // Test case của use case này có thể đã sai: đánh dấu "cần xem lại" (sau commit, không làm hỏng việc sửa)
+      const changedFields = testRelevantChanges(originalUsecase.toObject(), updatedUsecase.toObject());
+      const reviewFlagged = changedFields.length
+        ? await flagTestcasesForReview(versionId, updatedUsecase.toObject(), { kind: "changed", fields: changedFields })
+        : 0;
+
       // Broadcast event
       usecaseSocketService.emitUsecaseUpdated(
         project._id.toString(),
@@ -539,7 +582,8 @@ export class UsecaseService {
         {
           usecase: updatedUsecase.toObject(),
           version: version,
-          newVersionId: versionId
+          newVersionId: versionId,
+          reviewFlagged
         },
         200
       );
@@ -574,7 +618,7 @@ export class UsecaseService {
       // ✅ Nếu version không phải temporary → bump trước
       if (version.version_temporary === false) {
         const bumpRes = await this.versionService.bumpVersion(versionId, userId, "minor");
-        if (!bumpRes.data) throw new Error("Auto bump failed");
+        if (!bumpRes.data?.newVersion) throw new Error(bumpRes.message || "Auto bump failed");
         version = bumpRes.data.newVersion;
         versionId = version._id.toString();
         // Bump clones every use case to a new _id: the one being edited/deleted is now the clone.
@@ -607,7 +651,9 @@ export class UsecaseService {
       // Cập nhật version metadata
       version.updated_at = new Date();
       version.affects_requirement = true;
-      await version.save({ session });
+      // Ghi ngoài transaction: hai người sửa hai use case cùng bản thì hai transaction cùng ghi document Version
+      // → MongoDB báo WriteConflict và một người nhận lỗi 500. $set nguyên tử ở đây không xung đột.
+      await Version.updateOne({ _id: version._id }, { $set: { updated_at: version.updated_at, affects_requirement: true } });
 
       await this.versionService.createOrUpdatePreview(
         versionId,
@@ -639,6 +685,8 @@ export class UsecaseService {
 
       await session.commitTransaction();
 
+      const reviewFlagged = await flagTestcasesForReview(versionId, deletedUsecase.toObject ? deletedUsecase.toObject() : deletedUsecase, { kind: "deleted" });
+
       // Broadcast event
       usecaseSocketService.emitUsecaseDeleted(
         project._id.toString(),
@@ -653,7 +701,8 @@ export class UsecaseService {
         {
           deleted_id: usecaseId,
           version: version,
-          newVersionId: versionId
+          newVersionId: versionId,
+          reviewFlagged
         },
         200
       );

@@ -82,8 +82,8 @@ async function resync() {
       </div>
     </span>
     <!-- Tab "Công việc" ngay dưới đã mở bảng việc trong app; nút này chỉ để mở ứng dụng WorkHub riêng (chế độ Bridge) -->
-    <button v-if="!workhub.core" type="button" class="open" :disabled="!workhub.bridge" :title="workhub.linked ? 'Mở dự án trong ứng dụng WorkHub (tab mới)' : ''" @click="open">
-      {{ workhub.linked ? 'Mở WorkHub' : 'Liên kết WorkHub' }}
+    <button v-if="!workhub.core" type="button" class="open" :disabled="!workhub.bridge" :title="workhub.linked ? 'Mở dự án trong ứng dụng WorkHub (tab mới)' : 'Liên kết WorkHub'" :aria-label="workhub.linked ? 'Mở WorkHub' : 'Liên kết WorkHub'" @click="open">
+      <span class="open-text">{{ workhub.linked ? 'Mở WorkHub' : 'Liên kết WorkHub' }}</span>
       <span class="material-symbols-outlined">north_east</span>
     </button>
   </div>
@@ -110,4 +110,10 @@ async function resync() {
 .menu button:disabled { opacity: 0.4; cursor: not-allowed; }
 .menu .danger { color: var(--danger); }
 @keyframes pulse { 50% { opacity: 0.35; } }
+.state, .open { white-space: nowrap; }
+/* điện thoại: nút mở WorkHub chỉ còn biểu tượng (tên đầy đủ ở title/aria-label) */
+@media (max-width: 600px) {
+  .open .open-text { display: none; }
+  .open { padding: 6px 8px; }
+}
 </style>

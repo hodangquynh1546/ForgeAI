@@ -124,7 +124,7 @@ export const chatWithAIStream = (data, onChunk, onComplete, onError) => {
                     return
                   }
                   if (data.done) {
-                    onComplete?.()
+                    onComplete?.(data)
                     return
                   }
                   if (data.content) {
@@ -152,7 +152,7 @@ export const chatWithAIStream = (data, onChunk, onComplete, onError) => {
                 return
               }
               if (data.done) {
-                onComplete?.()
+                onComplete?.(data)
                 return
               }
               if (data.content) {
@@ -165,7 +165,7 @@ export const chatWithAIStream = (data, onChunk, onComplete, onError) => {
         }
       }
 
-      onComplete?.()
+      onComplete?.(data)
     } catch (error) {
       console.error('Streaming error:', error)
       onError?.(error)

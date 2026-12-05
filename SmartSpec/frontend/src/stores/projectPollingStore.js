@@ -21,7 +21,6 @@ const startPolling = async (projectId, versionId) => {
         stopPollingForProject(projectId);
     }
 
-    console.log(`[Store] Starting polling for Project ${projectId}, Version ${versionId}`);
 
     state.pollingProjects[projectId] = {
         versionId,
@@ -53,7 +52,6 @@ const startPolling = async (projectId, versionId) => {
                 localStorage.setItem('pollingProjects', JSON.stringify(state.pollingProjects));
 
                 if (status !== 'processing') {
-                    console.log(`[Store] Polling finished for Project ${projectId} with status: ${status}`);
                     stopPollingForProject(projectId);
                     window.dispatchEvent(new CustomEvent('polling-finished', { detail: { projectId, versionId, status } }));
                 }

@@ -30,8 +30,15 @@ export default defineConfig([
   ...pluginVue.configs['flat/essential'],
   {
     rules: {
-      'vue/multi-word-component-names': 'off'
+      'vue/multi-word-component-names': 'off',
+      // console.log dễ làm lộ token/dữ liệu người dùng: chỉ giữ warn/error để dò lỗi
+      'no-console': ['error', { allow: ['warn', 'error', 'info'] }],
     }
+  },
+  {
+    // script chạy bằng node (trích chuỗi dịch, chuyển theme…) in kết quả ra terminal
+    files: ['scripts/**'],
+    rules: { 'no-console': 'off' },
   },
   skipFormatting,
 ])

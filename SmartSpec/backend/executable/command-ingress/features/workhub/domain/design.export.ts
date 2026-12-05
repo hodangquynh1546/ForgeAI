@@ -18,6 +18,10 @@ const MAX = 95_000;
 const BANNER = "> Tài liệu được **SmartSpec** tạo và cập nhật tự động nên chỉ đọc ở WorkHub. Hãy chỉnh sửa ở SmartSpec; mỗi thay đổi là một phiên bản mới trong lịch sử tài liệu.\n\n";
 
 const clip = (s: string) => (s.length <= MAX ? s : s.slice(0, MAX - 40) + "\n\n_… (đã cắt bớt do quá dài)_");
+/** `standalone`: tài liệu tải về (Xuất SRS DOCX/PDF) — không có dòng "chỉ đọc ở WorkHub", không cắt bớt, không sơ đồ Mermaid. */
+export interface DocOptions { standalone?: boolean }
+const head = (o?: DocOptions) => (o?.standalone ? "" : BANNER);
+const fin = (s: string, o?: DocOptions) => (o?.standalone ? s : clip(s));
 const label = (s: unknown) => String(s ?? "").replace(/["\n\r]/g, " ").replace(/[<>]/g, "").trim() || " ";
 const cell = (s: unknown) => String(s ?? "").replace(/\|/g, "\\|").replace(/\r?\n/g, " ");
 export const slug = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "x";
@@ -149,8 +153,8 @@ export function erdDiagram(db: any): string {
   return out.join("\n");
 }
 
-export function databaseDocument(db: any, useCaseNames: Map<string, string>): string {
-  const parts = [BANNER + `# Thiết kế cơ sở dữ liệu: ${db.name}`, db.description ?? "", "## Sơ đồ ERD", erdDiagram(db), "## Từ điển dữ liệu"];
+export function databaseDocument(db: any, useCaseNames: Map<string, string>, o?: DocOptions): string {
+  const parts = [head(o) + `# Thiết kế cơ sở dữ liệu: ${db.name}`, db.description ?? "", ...(o?.standalone ? [] : ["## Sơ đồ ERD", erdDiagram(db)]), "## Từ điển dữ liệu"];
   for (const t of db.tables ?? []) {
     parts.push(`### ${t.name}`, t.description ?? "");
     parts.push("| Cột | Kiểu | PK | FK | Null | Unique | Tham chiếu | Use case |", "|---|---|---|---|---|---|---|---|");
@@ -165,7 +169,7 @@ export function databaseDocument(db: any, useCaseNames: Map<string, string>): st
     const stable = sql.split("\n").filter((l) => !/^--\s*Generated:/i.test(l)).join("\n");
     parts.push("## Mã SQL (PostgreSQL)", "```sql\n" + stable.trim() + "\n```");
   } catch { /* the diagram and dictionary are still useful without DDL */ }
-  return clip(parts.filter(Boolean).join("\n\n"));
+  return fin(parts.filter(Boolean).join("\n\n"), o);
 }
 
 // ---------------------------------------------------------------- SRS
@@ -187,28 +191,28 @@ export function useCaseSection(u: any): string {
   return p.filter(Boolean).join("\n\n");
 }
 
-export function srsDocument(projectName: string, version: string, usecases: any[]): string {
+export function srsDocument(projectName: string, version: string, usecases: any[], o?: DocOptions): string {
   const byModule = new Map<string, any[]>();
   for (const u of usecases) byModule.set(u.context?.module || "Chung", [...(byModule.get(u.context?.module || "Chung") ?? []), u]);
-  const parts = [BANNER + `# Đặc tả yêu cầu phần mềm: ${projectName}`, `Phiên bản đặc tả SmartSpec: **${version}** · ${usecases.length} use case · ${byModule.size} module`];
+  const parts = [head(o) + `# Đặc tả yêu cầu phần mềm: ${projectName}`, `Phiên bản đặc tả SmartSpec: **${version}** · ${usecases.length} use case · ${byModule.size} module`];
   for (const [mod, list_] of Array.from(byModule.entries())) parts.push(`## Module: ${mod}`, ...list_.map(useCaseSection));
-  return clip(parts.join("\n\n"));
+  return fin(parts.join("\n\n"), o);
 }
 
 // ---------------------------------------------------------------- test plan
-export function testPlanDocument(projectName: string, testcases: any[], ucName: Map<string, string>): string {
+export function testPlanDocument(projectName: string, testcases: any[], ucName: Map<string, string>, o?: DocOptions): string {
   const count: Record<string, number> = {};
   for (const t of testcases) count[t.status ?? "not_executed"] = (count[t.status ?? "not_executed"] ?? 0) + 1;
   const total = testcases.length || 1;
   const passed = count.passed ?? 0;
-  const parts = [BANNER + `# Kế hoạch & kết quả kiểm thử: ${projectName}`,
+  const parts = [head(o) + `# Kế hoạch & kết quả kiểm thử: ${projectName}`,
     `Tổng **${testcases.length}** test case · đạt **${passed}** (${Math.round((passed / total) * 100)}%) · lỗi **${count.failed ?? 0}** · bị chặn **${count.blocked ?? 0}** · chưa chạy **${count.not_executed ?? 0}**`,
     "| Test case | Loại | Ưu tiên | Trạng thái | Bug | Use case |", "|---|---|---|---|---|---|"];
   for (const t of testcases) {
     const ucs = (t.source_requirement_ids ?? []).map((x: string) => ucName.get(String(x)) ?? "").filter(Boolean).join(", ");
     parts.push(`| ${cell(t.title)} | ${cell(t.test_type)} | ${cell(t.priority)} | ${cell(t.status ?? "not_executed")} | ${cell(t.bug?.issue_key ?? "")} | ${cell(ucs)} |`);
   }
-  return clip(parts.join("\n"));
+  return fin(parts.join("\n"), o);
 }
 
 // ---------------------------------------------------------------- wrappers

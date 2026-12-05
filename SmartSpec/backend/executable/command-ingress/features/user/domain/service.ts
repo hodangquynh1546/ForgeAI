@@ -1,3 +1,4 @@
+import { syncAvatarToWork } from "../../core/avatarSync";
 import { assertPasswordPolicy } from "../../auth/domain/password";
 import { temporaryPassword } from "../../auth/domain/coreToken";
 import { revokeEverywhere } from "../../core/sessions";
@@ -20,7 +21,6 @@ import jwt from "jsonwebtoken";
 import bcrypt from "bcrypt";
 import { generateJwt, generateJwtOTP } from "../../../services/jwtService";
 import mailService from "../../../services/sendMail.service";
-import { faker } from "@faker-js/faker";
 
 function escapeHtml(v: string): string {
   return String(v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] as string));
@@ -197,6 +197,10 @@ export class UserServiceImpl implements UserService {
       email_verified: true, password_changed_at: new Date(),
       must_change_password: input.requirePasswordChange !== false,
     }).save();
+    // Email này có thể từng có tài khoản (bị xoá → module Công việc đã khoá bản WorkHub): mở khoá và đặt mật khẩu mới ở
+    // WorkHub để lần đăng nhập đầu liên kết được ngay (best effort, không làm hỏng việc cấp tài khoản).
+    await revokeEverywhere(String(user._id), "unlock").catch(() => undefined);
+    await workhubIdentity.setPassword(email, password).catch(() => undefined);
     const emailed = input.sendWelcomeEmail === false ? false : await this.sendCredentials(email, user.name ?? "", password, "welcome");
     return {
       id: user.id, email: user.email, avatar_url: user.avatar_url, name: user.name, dob: user.dob, system_role: user.system_role, status: user.status, gender: user.gender, isTwoFactorEnabled: user.isTwoFactorEnabled,
@@ -274,6 +278,8 @@ export class UserServiceImpl implements UserService {
     await Project.updateMany({ "members.user_id": user._id }, { $pull: { members: { user_id: user._id } } });
     await User.deleteOne({ _id: id });
     await (await import("../../ai_gateway/domain/userPolicy")).deletePolicy(id);
+    await (await import("../../support/domain/service")).deleteSupportData(id);
+    await (await import("../../comment/domain/service")).deleteCommentsByUser(id);
 
     return "User deleted successfully";
   }
@@ -301,6 +307,8 @@ export class UserServiceImpl implements UserService {
     await workhubSyncService.unlinkUser(String(user._id)).catch(() => undefined);
     await User.deleteOne({ _id: user._id });
     await (await import("../../ai_gateway/domain/userPolicy")).deletePolicy(String(user._id));
+    await (await import("../../support/domain/service")).deleteSupportData(String(user._id));
+    await (await import("../../comment/domain/service")).deleteCommentsByUser(String(user._id));
     return { ok: true };
   }
 
@@ -431,6 +439,7 @@ export class UserServiceImpl implements UserService {
     const avatarUrl = `/uploads/avatars/${fileName}`;
     user.avatar_url = avatarUrl;
     await user.save();
+    void syncAvatarToWork(String(userId), { force: true }); // cùng ảnh ở phần Công việc
 
     return avatarUrl;
   }

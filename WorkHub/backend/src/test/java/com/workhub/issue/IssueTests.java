@@ -272,6 +272,33 @@ class IssueTests {
 	}
 
 	@Test
+	void assigningAParentAssignsItsSubTasksButNotAnEpicsChildren() throws Exception {
+		Fixture f = fixture();
+		UUID epic = id(create(f.po(), f.project(), "EPIC", "Epic", null));
+		UUID story = id(create(f.po(), f.project(), "USER_STORY", "Story", epic));
+		UUID sub1 = id(create(f.po(), f.project(), "SUB_TASK", "Sub 1", story));
+		UUID sub2 = id(create(f.po(), f.project(), "SUB_TASK", "Sub 2", story));
+		String dev = f.dev().userId().toString();
+
+		assign(f.po(), story, dev).andExpect(status().isOk());
+		for (UUID sub : List.of(sub1, sub2)) {
+			mockMvc.perform(get("/api/issues/" + sub).header("Authorization", f.po().bearer()))
+				.andExpect(jsonPath("$.issue.assignee.id").value(dev));
+		}
+		// a new sub-task without an assignee takes the parent's
+		create(f.po(), f.project(), "SUB_TASK", "Sub 3", story).andExpect(status().isCreated())
+			.andExpect(jsonPath("$.assignee.id").value(dev));
+		// unassigning the parent unassigns the sub-tasks too
+		assign(f.po(), story, null).andExpect(status().isOk());
+		mockMvc.perform(get("/api/issues/" + sub1).header("Authorization", f.po().bearer()))
+			.andExpect(jsonPath("$.issue.assignee").doesNotExist());
+		// an epic does not push its assignee down to its stories
+		assign(f.po(), epic, dev).andExpect(status().isOk());
+		mockMvc.perform(get("/api/issues/" + story).header("Authorization", f.po().bearer()))
+			.andExpect(jsonPath("$.issue.assignee").doesNotExist());
+	}
+
+	@Test
 	void assigningRequiresAProjectMemberAndMembersLeavingUnassignThem() throws Exception {
 		Fixture f = fixture();
 		UUID issue = id(create(f.po(), f.project(), "TASK", "Work", null));

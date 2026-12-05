@@ -56,7 +56,7 @@ export class ImportService {
     if (!version) throw new AuthError(404, "VERSION_NOT_FOUND", "Version not found");
     if (version.version_temporary === false) {
       const bumped = await this.versions.bumpVersion(versionId, userId, "minor");
-      if (!bumped.data) throw new Error("Auto bump failed");
+      if (!bumped.data?.newVersion) throw new Error(bumped.message || "Auto bump failed");
       version = bumped.data.newVersion;
     }
     return { id: String(version._id), project: String(version.project_id), number: String(version.version_number) };

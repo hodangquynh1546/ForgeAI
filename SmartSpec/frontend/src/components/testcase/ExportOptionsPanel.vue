@@ -467,25 +467,6 @@ export default {
         return reqIds.some((reqId) => idsMatch(reqId, usecaseId))
       })
 
-      console.log('🔍 Add usecase testcases:', {
-        usecaseId,
-        usecaseName: usecase.name,
-        usecaseFull: usecase,
-        totalTestCases: props.testCases?.length || 0,
-        foundTestCases: usecaseTestCases.length,
-        sampleTestCases: usecaseTestCases.slice(0, 3).map(tc => ({
-          id: tc._id || tc.id,
-          title: tc.title,
-          reqIds: tc.source_requirement_ids,
-          normalizedReqIds: (tc.source_requirement_ids || []).map(normalizeId)
-        })),
-        sampleAllTestCases: (props.testCases || []).slice(0, 2).map(tc => ({
-          id: tc._id || tc.id,
-          title: tc.title,
-          reqIds: tc.source_requirement_ids,
-          normalizedReqIds: (tc.source_requirement_ids || []).map(normalizeId)
-        }))
-      })
 
       if (usecaseTestCases.length === 0) {
         toast.warning(`Không có test case cho use case: ${usecase.name} (ID: ${usecaseId})`)

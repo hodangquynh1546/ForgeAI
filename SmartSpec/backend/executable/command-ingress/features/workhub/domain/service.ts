@@ -1,3 +1,4 @@
+import { workhubIdentity } from "../../auth/domain/identity";
 import logger from "../../../../../lib/logger";
 import Project from "../../../../../internal/model/project";
 import Usecase from "../../../../../internal/model/usecase";
@@ -14,6 +15,8 @@ import { UsecaseService } from "../../usecase/domain/service";
 import env from "../../../utils/env";
 import { bridgeClient, BridgeError } from "./bridge.client";
 import { workhubSocketService } from "./workhub.socket.service";
+import { projectQuotaError } from "../../../shared/projectQuota";
+import Notification from "../../../../../internal/model/notification";
 
 const DEBOUNCE_MS = 8_000;
 
@@ -384,7 +387,12 @@ export class WorkhubSyncService {
       await this.linkUser(userId, { email, password, register: false });
     } catch (e: any) {
       if (e instanceof BridgeError && e.code === "INVALID_CREDENTIALS" && createIfMissing) {
-        await this.linkUser(userId, { email, password, register: true, fullName: name }).catch(() => undefined);
+        // Tài khoản WorkHub cùng email đã có nhưng còn mật khẩu cũ (vd. tài khoản được Admin tạo lại): SmartSpec là nguồn
+        // chuẩn của tài khoản, đẩy mật khẩu hiện tại sang rồi thử lại; chưa có thì mới tạo mới.
+        await workhubIdentity.setPassword(email, password);
+        await this.linkUser(userId, { email, password, register: false })
+          .catch(() => this.linkUser(userId, { email, password, register: true, fullName: name }))
+          .catch((err: any) => logger.warn(`WorkHub auto-link for ${email} failed: ${err?.message ?? err}`));
       } else {
         logger.warn(`WorkHub auto-link for ${email} skipped: ${e?.message ?? e}`);
       }
@@ -406,6 +414,20 @@ export class WorkhubSyncService {
       }
       const owner: any = await User.findById(b.ownerSsUserId).select("_id").lean();
       if (!owner) return { ssProjectId: null };
+      // Dự án tạo ở Công việc cũng tính vào hạn mức dự án của người tạo (trước đây đi vòng qua được).
+      // Bridge bỏ qua và thử lại ở lượt quét sau; người tạo được báo một lần cho mỗi dự án.
+      const over = await projectQuotaError(String(owner._id));
+      if (over) {
+        const link = `workhub-project:${b.whProjectId ?? norm(b.name)}`;
+        const told = await Notification.exists({ recipient_id: owner._id, link });
+        if (!told) {
+          await Notification.create({
+            recipient_id: owner._id, sender_id: owner._id, type: "PROJECT", title: "Project Limit Reached", link,
+            message: `Dự án "${norm(b.name)}" tạo bên Công việc chưa được đưa sang Đặc tả: ${over}`,
+          }).catch((e: any) => logger.warn(`quota notification failed: ${e?.message ?? e}`));
+        }
+        return { ssProjectId: null, reason: "PROJECT_LIMIT" };
+      }
       const p: any = await Project.create({
         name: norm(b.name).slice(0, 200) || "Dự án WorkHub", description: norm(b.description) || norm(b.name), owner_id: owner._id, language: "vi-VN",
         members: [{ user_id: owner._id, role: "owner", status: "accepted", invited_by: owner._id, invited_at: new Date(), responded_at: new Date(), history: [{ action: "accepted", by: owner._id, at: new Date() }] }],

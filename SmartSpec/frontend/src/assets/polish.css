@@ -162,6 +162,11 @@ td { font-size: 13px; }
   background: var(--surface) !important; box-shadow: var(--shadow-pop); padding: 12px 14px !important;
 }
 .project-header-modern .header-right { gap: 8px !important; flex-wrap: nowrap !important; }
+/* màn hẹp: các nút được xuống hàng, tên dự án dùng hết chiều ngang còn lại */
+@media (max-width: 899px) {
+  .project-header-modern .header-right { flex-wrap: wrap !important; }
+  .project-header-modern .project-title { max-width: none; }
+}
 .project-header-modern .selector-header,
 .project-header-modern .active-users-trigger,
 .project-header-modern .members-btn { padding: 4px 10px !important; gap: 8px !important; min-height: 38px; border-radius: 12px !important; }

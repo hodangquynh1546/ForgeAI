@@ -1,4 +1,5 @@
 import logger from "../../../../../lib/logger";
+import { isNewerVersionError } from "../../../shared/conflict";
 // src/features/testcase/adapter/controller.ts
 
 import { Response, NextFunction } from "express";
@@ -9,6 +10,16 @@ import { handleServiceResponse } from "../../../services/httpHandlerResponse";
 import { ServiceResponse } from "../../../services/serviceResponse";
 import { ResponseStatus } from "../../../services/serviceResponse";
 import * as ExcelJS from 'exceljs';
+import { Types } from "mongoose";
+import Testcase from "../../../../../internal/model/testcase";
+import { clearReview } from "../domain/review";
+
+async function allInProject(projectId: string, ids: unknown[]): Promise<boolean> {
+    if (!Types.ObjectId.isValid(projectId) || !ids.every((x) => Types.ObjectId.isValid(String(x)))) return false;
+    const unique = Array.from(new Set(ids.map(String)));
+    const n = await Testcase.countDocuments({ _id: { $in: unique.map((x) => new Types.ObjectId(x)) }, project_id: new Types.ObjectId(projectId) });
+    return n === unique.length;
+}
 
 export class TestcaseController {
     private testcaseService: TestcaseService;
@@ -357,6 +368,10 @@ export class TestcaseController {
 
         } catch (error: any) {
             logger.error("❌ Error updating test case:", error);
+            if (error?.status === 409 || isNewerVersionError(error)) {
+                res.status(409).json({ message: error.message, code: error.code ?? 'NEWER_VERSION', data: error.data ?? null });
+                return;
+            }
 
             if (error.message.includes('validation failed')) {
                 res.status(400).json({
@@ -650,6 +665,11 @@ export class TestcaseController {
                 res.status(400).json({ message: "testCaseIds must be a non-empty array" });
                 return;
             }
+            // Mã trong body phải thuộc đúng dự án trên URL (guard chỉ kiểm tra quyền theo projectId)
+            if (!(await allInProject(projectId, testCaseIds))) {
+                res.status(403).json({ message: "Có test case không thuộc dự án này" });
+                return;
+            }
 
             if (!executionData || !executionData.status) {
                 res.status(400).json({ message: "executionData with status is required" });
@@ -697,6 +717,22 @@ export class TestcaseController {
     /**
      * Bulk update test cases
      */
+    /** POST /projects/:projectId/testcases/review-done {testCaseIds}: gỡ cờ "cần xem lại" (testcase/domain/review.ts). */
+    public markReviewed = async (req: HttpRequest, res: Response): Promise<void> => {
+        const { projectId } = req.params;
+        const ids = req.body?.testCaseIds;
+        if (!Array.isArray(ids) || !ids.length || ids.length > 500) {
+            res.status(400).json({ message: "Cần danh sách test case (tối đa 500)" });
+            return;
+        }
+        if (!(await allInProject(projectId, ids))) {
+            res.status(403).json({ message: "Có test case không thuộc dự án này" });
+            return;
+        }
+        const cleared = await clearReview(ids.map(String), String(req.getSubject()));
+        res.json({ success: true, data: { cleared } });
+    };
+
     public bulkUpdateTestCases = async (req: HttpRequest, res: Response, next: NextFunction): Promise<void> => {
         try {
             const { projectId } = req.params;
@@ -710,6 +746,11 @@ export class TestcaseController {
 
             if (!testCaseIds || !Array.isArray(testCaseIds) || testCaseIds.length === 0) {
                 res.status(400).json({ message: "testCaseIds must be a non-empty array" });
+                return;
+            }
+            // Mã trong body phải thuộc đúng dự án trên URL (guard chỉ kiểm tra quyền theo projectId)
+            if (!(await allInProject(projectId, testCaseIds))) {
+                res.status(403).json({ message: "Có test case không thuộc dự án này" });
                 return;
             }
 
@@ -752,6 +793,11 @@ export class TestcaseController {
 
             if (!testCaseIds || !Array.isArray(testCaseIds) || testCaseIds.length === 0) {
                 res.status(400).json({ message: "testCaseIds must be a non-empty array" });
+                return;
+            }
+            // Mã trong body phải thuộc đúng dự án trên URL (guard chỉ kiểm tra quyền theo projectId)
+            if (!(await allInProject(projectId, testCaseIds))) {
+                res.status(403).json({ message: "Có test case không thuộc dự án này" });
                 return;
             }
 

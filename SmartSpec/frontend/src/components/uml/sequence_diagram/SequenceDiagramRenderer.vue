@@ -2627,7 +2627,7 @@ export default {
 }
 .toolbar-btn:hover:not(:disabled) {
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
   transform: translateY(-1px);
   box-shadow: 0 4px 12px rgba(10, 10, 10, 0.2);
 }
@@ -2689,12 +2689,12 @@ export default {
   align-items: center;
   gap: 6px;
   padding: 4px 10px;
-  background: rgba(255, 255, 255, 0.6);
+  background: color-mix(in srgb, var(--surface) 60%, transparent);
   border-radius: var(--radius-sm);
   transition: all 0.3s ease;
 }
 .status-item:hover {
-  background: rgba(255, 255, 255, 0.9);
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
   transform: translateY(-1px);
 }
 .status-item.spacer {
@@ -2707,7 +2707,7 @@ export default {
 
 /* Lifeline Styles */
 .lifeline-header {
-  fill: white;
+  fill: var(--surface);
   stroke: var(--text);
   stroke-width: 2;
 }
@@ -2927,7 +2927,7 @@ export default {
 }
 
 .management-modal-content {
-  background: white;
+  background: var(--surface);
   border-radius: var(--radius);
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
   width: 90%;
@@ -3000,7 +3000,7 @@ export default {
 }
 
 .tab-btn.active {
-  background: white;
+  background: var(--surface);
   color: var(--ink);
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
 }
@@ -3073,7 +3073,7 @@ export default {
 }
 
 .item-card:hover {
-  background: white;
+  background: var(--surface);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
   border-color: var(--border-strong);
 }
@@ -3219,7 +3219,7 @@ export default {
   gap: 8px;
   padding: 8px;
   margin-bottom: 4px;
-  background: white;
+  background: var(--surface);
   border-radius: var(--radius-sm);
   font-size: 13px;
 }
@@ -3250,7 +3250,7 @@ export default {
 .fragment-no-messages {
   margin-top: 8px;
   padding: 8px;
-  background: #fef3c7;
+  background: var(--warning-soft);
   border-radius: var(--radius-sm);
   display: flex;
   align-items: center;
@@ -3310,7 +3310,7 @@ export default {
 }
 
 .form-modal-content {
-  background: white;
+  background: var(--surface);
   border-radius: var(--radius);
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
   width: 90%;
@@ -3387,7 +3387,7 @@ export default {
   padding: 10px 20px;
   border: 1.5px solid var(--border);
   border-radius: 999px;
-  background: white;
+  background: var(--surface);
   color: var(--text);
   font-size: 14px;
   font-weight: 500;
@@ -3405,7 +3405,7 @@ export default {
   border: none;
   border-radius: 999px;
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
   font-size: 14px;
   font-weight: 500;
   cursor: pointer;
@@ -3434,7 +3434,7 @@ export default {
 
 .btn-manage {
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
   border: none;
 }
 
@@ -3461,4 +3461,17 @@ export default {
     opacity: 1;
   }
 }
+
+/* Nền tối: màu vẽ cố định trong SVG (kể cả màu gắn từ script) đổi theo theme. Ảnh xem trước và tệp PNG/SVG xuất ra
+   dựng chuỗi SVG riêng với màu sáng nên không bị ảnh hưởng. */
+:global(:root[data-theme='dark'] .sequence-diagram-renderer [stroke='#e5e7eb']),
+:global(:root[data-theme='dark'] .sequence-diagram-renderer [stroke='#d1d5db']) { stroke: var(--border); }
+:global(:root[data-theme='dark'] .sequence-diagram-renderer [fill='#374151']),
+:global(:root[data-theme='dark'] .sequence-diagram-renderer [fill='#1f2937']),
+:global(:root[data-theme='dark'] .sequence-diagram-renderer [fill='#1e40af']) { fill: var(--muted); }
+:global(:root[data-theme='dark'] .sequence-diagram-renderer [stroke='#374151']),
+:global(:root[data-theme='dark'] .sequence-diagram-renderer [stroke='#1f2937']) { stroke: var(--muted); }
+:global(:root[data-theme='dark'] .sequence-diagram-renderer [fill='white']),
+:global(:root[data-theme='dark'] .sequence-diagram-renderer [fill='#ffffff']),
+:global(:root[data-theme='dark'] .sequence-diagram-renderer [fill='#fff']) { fill: var(--surface); }
 </style>

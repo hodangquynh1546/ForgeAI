@@ -20,28 +20,22 @@
   </div>
 </template>
 
-<script>
-export default {
-  name: 'AppModal',
-  props: {
-    modelValue: { type: Boolean, default: false },
-    title: { type: String, default: 'Thông báo' },
-    message: { type: String, default: '' },
-    isConfirmation: { type: Boolean, default: false },
-    type: { type: String, default: '' }, // success | error
-    danger: { type: Boolean, default: false },
-    confirmLabel: { type: String, default: 'Xác nhận' },
-  },
-  emits: ['update:modelValue', 'confirm'],
-  methods: {
-    close() {
-      this.$emit('update:modelValue', false)
-    },
-    confirmAction() {
-      this.$emit('confirm')
-      this.close()
-    },
-  },
+<script setup>
+defineProps({
+  modelValue: { type: Boolean, default: false },
+  title: { type: String, default: 'Thông báo' },
+  message: { type: String, default: '' },
+  isConfirmation: { type: Boolean, default: false },
+  type: { type: String, default: '' }, // success | error
+  danger: { type: Boolean, default: false },
+  confirmLabel: { type: String, default: 'Xác nhận' },
+})
+const emit = defineEmits(['update:modelValue', 'confirm'])
+
+const close = () => emit('update:modelValue', false)
+function confirmAction() {
+  emit('confirm')
+  close()
 }
 </script>
 

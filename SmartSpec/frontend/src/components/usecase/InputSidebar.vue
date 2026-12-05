@@ -1,5 +1,16 @@
 <template>
-  <div class="input-sidebar" :class="{ collapsed: isCollapsed }">
+  <div
+    class="input-sidebar"
+    :class="{ collapsed: isCollapsed, 'is-dragging': dragDepth > 0 }"
+    @dragenter="onDragEnter"
+    @dragover="onDragOver"
+    @dragleave="onDragLeave"
+    @drop="onDrop"
+  >
+    <div v-if="dragDepth > 0" class="drop-hint" aria-hidden="true">
+      <span class="material-symbols-outlined">file_upload</span>
+      Thả tệp vào đây để thêm đầu vào
+    </div>
     <div class="sidebar-content" :class="{ hidden: isCollapsed }">
       <div class="sidebar-section">
         <div class="section-header">
@@ -43,10 +54,11 @@
               />
               <div class="upload-placeholder">
                 <span class="material-symbols-outlined upload-icon">cloud_upload</span>
-                <p>Bấm để tải tệp lên</p>
-                <p class="file-types">Hỗ trợ: DOCX, PDF, ảnh, âm thanh</p>
+                <p>Bấm, kéo thả hoặc dán (Ctrl+V) tệp vào đây</p>
+                <p class="file-types">Hỗ trợ: DOCX, PDF, ảnh, âm thanh · tối đa 200 MB/tệp</p>
               </div>
             </div>
+            <p v-if="rejectedNote" class="rejected-note" role="status">{{ rejectedNote }}</p>
             <div v-if="selectedFiles.length > 0" class="selected-files">
               <h5>Tệp đã chọn ({{ selectedFiles.length }})</h5>
               <ul class="file-list">
@@ -70,9 +82,12 @@
               class="text-input"
               rows="4"
             ></textarea>
+            <p v-if="textTooLong" class="rejected-note" role="alert">
+              Văn bản dài {{ textSize }}, vượt giới hạn {{ textLimit }} mỗi lần gửi. Hãy chia nhỏ, hoặc lưu thành tệp .docx/.pdf rồi tải lên.
+            </p>
           </div>
 
-          <div v-if="!canSubmit" class="validation-message">
+          <div v-if="!canSubmit && !textTooLong" class="validation-message">
             Vui lòng thêm ít nhất một tệp hoặc nhập nội dung để tiếp tục!
           </div>
 
@@ -332,6 +347,7 @@
 </template>
 
 <script>
+import { checkFileSizes, textBytes, formatBytes, MAX_TEXT_BYTES } from '@/utils/uploadLimits'
 import { socket } from '@/utils/socket'
 export default {
   name: 'InputSidebar',
@@ -408,6 +424,8 @@ export default {
       isCollapsed: false, // Default là hiển thị
       showAddForm: false, // Toggle form thêm input
       selectedFiles: [], // Files đã chọn
+      dragDepth: 0,
+      rejectedNote: '',
       rawText: '', // Raw text input
       inputFilters: [
         { type: 'all', label: 'Tất cả', icon: 'apps' },
@@ -420,6 +438,18 @@ export default {
     }
   },
   computed: {
+    rawTextBytes() {
+      return textBytes(this.rawText.trim())
+    },
+    textTooLong() {
+      return this.rawTextBytes > MAX_TEXT_BYTES
+    },
+    textSize() {
+      return formatBytes(this.rawTextBytes)
+    },
+    textLimit() {
+      return formatBytes(MAX_TEXT_BYTES)
+    },
     filteredInputs() {
       if (this.activeFilter === 'all') {
         return this.inputs
@@ -441,7 +471,7 @@ export default {
       })
     },
     canSubmit() {
-      return this.selectedFiles.length > 0 || this.rawText.trim().length > 0
+      return !this.textTooLong && (this.selectedFiles.length > 0 || this.rawText.trim().length > 0)
     },
     processedCount() {
       return this.inputs.filter((input) => input.is_processed).length
@@ -451,25 +481,21 @@ export default {
     },
   },
   mounted() {
-    // Load trạng thái từ localStorage khi component được mount
-    // this.loadCollapsedState()
+    document.addEventListener('paste', this.onPaste)
   },
   methods: {
     initSocketListeners() {
       if (socket) {
         socket.on('input_event', this.handleInputEvent)
-        console.log('✅ InputSidebar: Socket listeners initialized')
       }
     },
 
     cleanupSocketListeners() {
       if (socket) {
         socket.off('input_event', this.handleInputEvent)
-        console.log('🧹 InputSidebar: Socket listeners cleaned up')
       }
     },
     handleInputEvent(event) {
-      console.log('📩 InputSidebar received input event:', event)
 
       // Bỏ qua events từ chính mình
       if (event.userId === this.currentUserId) {
@@ -492,7 +518,6 @@ export default {
     },
 
     handleRemoteInputCreated(event) {
-      console.log('➕ Remote input created:', event.input)
 
       // Thêm input mới vào danh sách nếu chưa có
       if (!this.inputs.find((input) => input._id === event.input._id)) {
@@ -501,14 +526,12 @@ export default {
     },
 
     handleRemoteInputDeleted(event) {
-      console.log('➖ Remote input deleted:', event.inputId)
 
       // Xóa input khỏi danh sách
       this.$emit('input-deleted', event.inputId) // Emit event để parent cập nhật
     },
 
     handleRemoteInputsReload(event) {
-      console.log('🔄 Remote inputs reload:', event.inputs.length)
 
       // Cập nhật toàn bộ danh sách inputs
       this.$emit('inputs-reloaded', event.inputs) // Emit event để parent cập nhật
@@ -628,7 +651,68 @@ export default {
       this.$refs.fileInput?.click()
     },
     handleFileSelect(event) {
-      const files = Array.from(event.target.files)
+      this.addFiles(Array.from(event.target.files || []))
+      if (event.target) {
+        event.target.value = ''
+      }
+    },
+    hasFiles(e) {
+      return Array.from(e.dataTransfer?.types || []).includes('Files')
+    },
+    onDragEnter(e) {
+      if (!this.hasFiles(e) || this.isVersionProcessing) return
+      e.preventDefault()
+      this.dragDepth++
+    },
+    onDragOver(e) {
+      if (!this.hasFiles(e) || this.isVersionProcessing) return
+      e.preventDefault()
+      e.dataTransfer.dropEffect = 'copy'
+    },
+    onDragLeave(e) {
+      if (!this.hasFiles(e)) return
+      this.dragDepth = Math.max(0, this.dragDepth - 1)
+    },
+    onDrop(e) {
+      if (!this.hasFiles(e)) return
+      e.preventDefault()
+      this.dragDepth = 0
+      if (this.isVersionProcessing) return
+      this.openAddForm()
+      this.addFiles(Array.from(e.dataTransfer.files || []))
+    },
+    /**
+     * Dán (Ctrl+V) khi biểu mẫu thêm đầu vào đang mở: tệp/ảnh chụp màn hình được thêm vào danh sách tệp;
+     * chữ dán ngoài ô nhập thì nối vào ô văn bản. Dán trong ô nhập khác giữ nguyên hành vi trình duyệt.
+     */
+    onPaste(e) {
+      if (!this.showAddForm || this.isCollapsed || this.isVersionProcessing) return
+      const t = e.target
+      const inForm = this.$el?.contains?.(t)
+      const editable = t?.closest?.('input, textarea, [contenteditable=""], [contenteditable="true"]')
+      if (!inForm && (editable || document.querySelector('[aria-modal="true"]'))) return
+      const files = Array.from(e.clipboardData?.files || [])
+      if (files.length) {
+        e.preventDefault()
+        const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')
+        this.addFiles(
+          files.map((f, i) =>
+            // Ảnh chụp màn hình dán vào luôn tên "image.png": đặt tên riêng để không trùng nhau
+            /^image\.(png|jpe?g|gif)$/i.test(f.name)
+              ? new File([f], `anh-dan-${stamp}${files.length > 1 ? `-${i + 1}` : ''}.${f.name.split('.').pop()}`, { type: f.type })
+              : f,
+          ),
+        )
+        return
+      }
+      if (editable) return
+      const text = e.clipboardData?.getData('text/plain')
+      if (text?.trim()) {
+        e.preventDefault()
+        this.rawText = this.rawText ? `${this.rawText.replace(/\s+$/, '')}\n\n${text}` : text
+      }
+    },
+    addFiles(files) {
       const allowedTypes = [
         'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
         'application/pdf',
@@ -654,15 +738,20 @@ export default {
         return allowedExtensions.some(ext => fileName.endsWith(ext))
       })
       
-      if (validFiles.length < files.length) {
-        const rejectedCount = files.length - validFiles.length
-        console.warn(`${rejectedCount} file(s) were rejected due to unsupported type`)
-      }
-      
-      this.selectedFiles = [...this.selectedFiles, ...validFiles]
-      if (event.target) {
-        event.target.value = ''
-      }
+      const rejected = files.filter((f) => !validFiles.includes(f))
+      const sized = checkFileSizes(validFiles)
+      this.rejectedNote = [
+        rejected.length
+          ? `Bỏ qua ${rejected.length} tệp không hỗ trợ: ${rejected.map((f) => f.name).slice(0, 3).join(', ')}${rejected.length > 3 ? '…' : ''}`
+          : '',
+        sized.note,
+      ]
+        .filter(Boolean)
+        .join('. ')
+      // Không thêm trùng một tệp (cùng tên + cỡ) khi kéo thả/dán lại
+      const key = (f) => `${f.name}|${f.size}`
+      const have = new Set(this.selectedFiles.map(key))
+      this.selectedFiles = [...this.selectedFiles, ...sized.ok.filter((f) => !have.has(key(f)))]
     },
     removeFile(index) {
       this.selectedFiles.splice(index, 1)
@@ -704,6 +793,7 @@ export default {
     },
     resetForm() {
       this.selectedFiles = []
+      this.rejectedNote = ''
       this.rawText = ''
       if (this.$refs.fileInput) {
         this.$refs.fileInput.value = ''
@@ -713,13 +803,38 @@ export default {
 
   // Optional: Lưu trạng thái khi component bị destroy (trong trường hợp trang bị reload)
   beforeUnmount() {
+    document.removeEventListener('paste', this.onPaste)
     this.saveCollapsedState()
   },
 }
 </script>
 <style scoped>
+.drop-hint {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 2px dashed var(--ink);
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  pointer-events: none;
+}
+.drop-hint .material-symbols-outlined { font-size: 32px; }
+.rejected-note { margin: 8px 0 0; font-size: 12.5px; color: var(--warning); }
+/* Đứng yên khi cuộn trang (tự cuộn bên trong). Đặt ở đây chứ không chỉ ở sticky.css: CSS scoped cùng độ ưu tiên,
+   nạp sau, từng ghi đè `position` về relative nên khung trôi theo trang. */
 .input-sidebar {
-  position: relative;
+  position: sticky;
+  top: calc(var(--pl-top, 0px) + 12px);
+  align-self: flex-start;
+  max-height: calc(100vh - var(--pl-top, 0px) - 24px);
   flex: 0 0 auto;
   display: flex;
   flex-direction: column;
@@ -732,7 +847,6 @@ export default {
   min-width: 280px;
   max-width: 380px;
   width: 100%;
-  height: 100%;
   overflow: hidden;
   background: var(--surface);
 }

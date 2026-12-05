@@ -73,7 +73,7 @@ const usecaseDiagramSchema = new Schema(
     related_requirements: [String],
     created_by: { type: Schema.Types.ObjectId, ref: "users" },
   },
-  { timestamps: { createdAt: "created_at", updatedAt: "updated_at" } }
+  { timestamps: { createdAt: "created_at", updatedAt: "updated_at" }, optimisticConcurrency: true /* hai người lưu cùng lúc → VersionError (409), không đè mảng nodes/edges */ }
 );
 
 type UsecaseDiagramInferType = InferSchemaType<typeof usecaseDiagramSchema>;

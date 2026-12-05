@@ -1,6 +1,6 @@
 const R = require("path").join(__dirname, "..", "node_modules") + "/";
 const { MongoClient, ObjectId } = require(R + "mongodb");
-const SS = "http://localhost:8000";
+const SS = process.env.SS_URL || "http://localhost:8000";
 let pass = 0, fail = 0;
 const t = (n, c, x = "") => { if (c) { pass++; console.log("✓ " + n); } else { fail++; console.log("✗ " + n + (x ? "  → " + x : "")); } };
 const call = async (tok, m, p, b) => { const r = await fetch(SS + p, { method: m, headers: { "Content-Type": "application/json", ...(tok ? { Authorization: "Bearer " + tok } : {}) }, body: b === undefined ? undefined : JSON.stringify(b) }); const x = await r.text(); let d; try { d = JSON.parse(x) } catch { d = x } return { s: r.status, d }; };

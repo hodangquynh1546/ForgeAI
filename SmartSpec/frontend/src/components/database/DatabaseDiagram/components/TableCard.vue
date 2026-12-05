@@ -125,7 +125,6 @@ export default {
 .table-card {
   position: absolute;
   width: 320px;
-  min-height: 200px;
   max-height: 500px;
   background: var(--surface);
   border: 2px solid var(--border);
@@ -309,9 +308,6 @@ export default {
   line-height: 1.5;
 }
 
-.table-columns {
-  min-height: 300px;
-}
 
 .table-column {
   display: flex;

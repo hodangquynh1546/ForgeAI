@@ -85,10 +85,10 @@ export class OrchestratorService {
         // ✅ Nếu version không phải temporary → bump trước
         if (version.version_temporary === false) {
             const bumpRes = await this.versionService.bumpVersion(versionId, userId, "minor");
-            if (!bumpRes.data) {
+            if (!bumpRes.data?.newVersion) {
                 // Rollback is_processing nếu bump failed
                 await Version.findByIdAndUpdate(versionId, { $set: { is_processing: false } });
-                throw new Error("Auto bump failed");
+                throw new Error(bumpRes.message || "Auto bump failed");
             }
             version = bumpRes.data.newVersion;
             logger.info("version Id after bump", version._id);

@@ -658,7 +658,6 @@ export default {
       immediate: true,
       handler(newTable) {
         if (newTable) {
-          console.log('🔍 [TableModal] Editing table:', newTable.name)
           this.originalData = JSON.parse(JSON.stringify(newTable))
           this.tableForm = this.normalizeTableData(newTable)
           this.hasChanges = false
@@ -1166,7 +1165,6 @@ export default {
     async copySQL() {
       try {
         await navigator.clipboard.writeText(this.generateTableSQL())
-        console.log('SQL copied to clipboard')
       } catch (err) {
         console.error('Failed to copy SQL:', err)
       }
@@ -1204,7 +1202,6 @@ export default {
           }),
         }
 
-        console.log('💾 [TableModal] Saving table data:', cleanedData)
         this.$emit('save', cleanedData)
       } catch (error) {
         console.error('❌ [TableModal] Error saving table:', error)

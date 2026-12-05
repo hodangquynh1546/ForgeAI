@@ -2,7 +2,7 @@
 // AUTH_RATE_LIMIT=1000 WORKHUB_ENABLED=false and a throw-away MONGO_URI (database smartspec_e2e): node scripts/api-smoke-versions-sharing.cjs
 const R = "../node_modules/";
 const { MongoClient, ObjectId } = require(R + "mongodb");
-const SS = "http://localhost:8000";
+const SS = process.env.SS_URL || "http://localhost:8000";
 let pass = 0, fail = 0;
 const t = (n, c, x = "") => { if (c) { pass++; console.log("✓ " + n); } else { fail++; console.log("✗ " + n + (x ? "  → " + x : "")); } };
 const call = async (tok, m, p, b) => { const r = await fetch(SS + p, { method: m, headers: { "Content-Type": "application/json", ...(tok ? { Authorization: "Bearer " + tok } : {}) }, body: b === undefined ? undefined : JSON.stringify(b) }); const x = await r.text(); let d; try { d = JSON.parse(x) } catch { d = x } return { s: r.status, d }; };
@@ -127,12 +127,12 @@ const sh = (r) => `${r.s} ${typeof r.d === "string" ? r.d.slice(0, 90) : JSON.st
   await call(null, "POST", "/api/auth/register", { email: adminEmail, password: "correct-horse-battery", confirmPassword: "correct-horse-battery" });
   await db.collection("users").updateOne({ email: adminEmail }, { $set: { system_role: "ADMIN" } });
   const ad = (await call(null, "POST", "/api/auth/login", { email: adminEmail, password: "correct-horse-battery" })).d.data.accessToken;
-  for (const p of ["/api/stats/quick", "/api/stats/system", "/api/stats/usage-summary", "/api/stats/provider-usage", "/api/stats/trends", "/api/stats/activities", "/api/stats/settings", "/api/stats/users/analytics"]) {
+  for (const p of ["/api/stats/quick", "/api/stats/usage-summary", "/api/stats/provider-usage", "/api/stats/trends", "/api/stats/activities", "/api/stats/users/analytics"]) {
     r = await call(ad, "GET", p);
     t("stats: " + p, r.s === 200, sh(r));
   }
-  r = await call(A.tok, "GET", "/api/stats/system");
-  t("stats: a normal user cannot read system stats", r.s === 403, sh(r));
+  r = await call(A.tok, "GET", "/api/stats/quick");
+  t("stats: a normal user cannot read admin stats", r.s === 403, sh(r));
   r = await call(ad, "POST", "/api/keys", { key_value: "sk-ant-FAKE" + id, provider: "claude", model_name: "claude-sonnet-5-5", is_active: false });
   t("keys: create", r.s === 200 || r.s === 201, sh(r));
   r = await call(ad, "GET", "/api/keys");

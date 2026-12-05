@@ -33,18 +33,15 @@
   </div>
 </template>
 
-<script>
-export default {
-  name: 'MiniMap',
-  props: {
-    tables: Array,
-    viewportPosition: Object,
-    miniMapWidth: Number,
-    miniMapHeight: Number,
-    miniMapScale: Number,
-    selectedTable: String,
-  },
-}
+<script setup>
+defineProps({
+  tables: Array,
+  viewportPosition: Object,
+  miniMapWidth: Number,
+  miniMapHeight: Number,
+  miniMapScale: Number,
+  selectedTable: String,
+})
 </script>
 
 <style scoped>

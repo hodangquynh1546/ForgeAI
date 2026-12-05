@@ -22,6 +22,7 @@ const userSchema = new Schema({
   // (null = theo giá mặc định ở cài đặt doanh thu). Xem shared/projectQuota.ts, features/admin/domain/finance.ts.
   max_projects: { type: Number, default: null },
   monthly_price: { type: Number, default: null },
+  plan_id: { type: Schema.Types.ObjectId, ref: "account_plans", default: null }, // gói tài khoản; null = Tuỳ chỉnh
   status: {
     type: String,
     enum: ["ACTIVE", "INACTIVE"],
@@ -31,6 +32,8 @@ const userSchema = new Schema({
     language: { type: String, default: "vi" },
     theme: { type: String, default: "light" },
     selectedModel: { type: String, default: null }, // ✅ Model LLM được user chọn
+    pinned_projects: { type: Schema.Types.Mixed }, // string[]: dự án ghim lên đầu trang chủ (kiểm tra ở PUT /me/preferences)
+    email_off: { type: Schema.Types.Mixed }, // loại email không bắt buộc đã tắt (shared/emailPrefs.ts)
   },
   bio: String,
   avatar_url: String,

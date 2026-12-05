@@ -1,3 +1,4 @@
+import { syncAvatarToWork } from "../../core/avatarSync";
 import { NextFunction, Request, Response, Router } from "express";
 import { changeUsecaseStatus, coreLinkStatus } from "../../work/domain/progress";
 import { requireAuthorizedUser } from "../../../middlewares/auth";
@@ -10,6 +11,7 @@ import Session from "../../../../../internal/model/session";
 import { HttpRequest } from "../../../types";
 import { BridgeError, bridgeClient } from "../domain/bridge.client";
 import { workhubSyncService } from "../domain/service";
+import { workAccounts } from "../../core/workClient";
 
 const wrap = (fn: (req: HttpRequest, res: Response) => Promise<unknown>) => (req: Request, res: Response, next: NextFunction) =>
   fn(req as HttpRequest, res).catch((e) => {
@@ -24,6 +26,7 @@ export default function initWorkhubRoute(): Router {
 
   // Is the signed-in user linked to a WorkHub account?
   router.get("/status", wrap(async (req, res) => {
+    void syncAvatarToWork(req.getSubject()); // bù ảnh đại diện sang Công việc (đã đẩy rồi thì bỏ qua ngay)
     res.json({ success: true, data: await workhubSyncService.userStatus(req.getSubject()) });
   }));
 
@@ -31,7 +34,18 @@ export default function initWorkhubRoute(): Router {
   router.post("/link", wrap(async (req, res) => {
     const { email, password, register, fullName } = req.body ?? {};
     if (!password) return void res.status(400).json({ success: false, code: "BAD_REQUEST", message: "Thiếu mật khẩu WorkHub" });
-    res.json({ success: true, data: await workhubSyncService.linkUser(req.getSubject(), { email, password, register: !!register, fullName }) });
+    // Cùng email và đúng mật khẩu ForgeAI (một tài khoản cho cả hai hệ thống): bỏ khoá còn sót ở WorkHub, đồng bộ mật khẩu,
+    // tạo tài khoản WorkHub nếu chưa có, như lúc đăng nhập. Trước đây tài khoản bị xoá rồi tạo lại luôn báo "bị khoá".
+    const uid = req.getSubject();
+    const me: any = await User.findById(uid).select("email name password status").lean();
+    const sameEmail = !email || String(email).trim().toLowerCase() === String(me?.email ?? "");
+    if (me && sameEmail && me.status !== "INACTIVE" && me.password && (await bcrypt.compare(String(password), me.password))) {
+      await workAccounts.setLocked(String(uid), me.email, false).catch(() => undefined);
+      await workhubSyncService.autoLink(String(uid), me.email, String(password), me.name, true);
+      const st = await bridgeClient.userStatus(String(uid)).catch(() => null);
+      if (st?.linked) return void res.json({ success: true, data: { email: st.email ?? me.email, fullName: me.name, registered: false } });
+    }
+    res.json({ success: true, data: await workhubSyncService.linkUser(req.getSubject(), { email, password, register: !!register && env.SELF_REGISTRATION, fullName } /* tài khoản do quản trị viên cấp: không tự tạo qua đây */) });
   }));
 
   // "Open WorkHub": a one-time URL that signs the browser into WorkHub as the same person, landing on `next`.

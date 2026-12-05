@@ -153,16 +153,18 @@ const removeContext = (contextId) => {
 }
 
 // AI Action handling
-const handleActionRequest = async (action) => {
-  // Handle AI actions (Create/Update/Delete)
-  console.log('AI Action:', action)
-  // TODO: Implement action handling
+// Đề xuất của AI vừa được áp dụng: phiên bản đã chốt thì thay đổi nằm ở bản nháp mới → chuyển sang bản đó, rồi tải lại cây
+const handleActionRequest = async (result) => {
+  if (result?.versionId && result.versionId !== versionId.value) {
+    versionId.value = result.versionId
+    router.replace({ query: { ...route.query, versionId: result.versionId } })
+  }
+  handleRefreshRequested()
 }
 
 // Handle item updated from visualization
-const handleItemUpdated = async (updatedItem, itemType) => {
+const handleItemUpdated = async () => {
   try {
-    console.log('Item updated:', itemType, updatedItem)
     // Item is already saved in VisualizationView
     // Just refresh the tree
     handleRefreshRequested()

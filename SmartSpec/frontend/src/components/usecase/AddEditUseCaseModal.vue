@@ -34,6 +34,14 @@
         </div>
       </div>
 
+      <div v-if="otherEditors.length" class="editing-warn" role="status">
+        <span class="material-symbols-outlined">group</span>
+        {{ otherEditors.join(', ') }} cũng đang sửa use case này. Ai lưu sau sẽ được báo xung đột và phải sửa lại trên bản mới.
+      </div>
+      <div v-if="isEditing && versionId && (usecaseData._id || usecaseData.id)" class="impact-wrap">
+        <UsecaseImpact :version-id="versionId" :usecase-id="String(usecaseData._id || usecaseData.id)" />
+      </div>
+
       <!-- Form Content -->
       <form @submit.prevent="submitForm" class="usecase-form">
         <!-- Step 1: Basic Information -->
@@ -682,9 +690,31 @@
 </template>
 
 <script>
+import { computed } from 'vue'
+import { useRoute } from 'vue-router'
+import UsecaseImpact from './UsecaseImpact.vue'
+import { useEditingBeacon, useEditors } from '@/composables/useEditingPresence'
+
 export default {
   name: 'AddEditUseCaseModal',
+  components: { UsecaseImpact },
+  // "Ai đang sửa": báo cho thành viên khác khi mở form sửa; hiện người khác đang sửa cùng use case (khoá = lineage, khớp mọi phiên bản)
+  setup(props) {
+    const route = useRoute()
+    const ucKey = computed(() => {
+      const u = props.usecaseData || {}
+      return props.isEditing ? String(u.lineage_id || u._id || u.id || '') : ''
+    })
+    const active = computed(() => props.show && !!ucKey.value)
+    useEditingBeacon(computed(() => route.params.id), 'usecase', ucKey, active)
+    const otherEditors = useEditors('usecase', ucKey)
+    return { otherEditors }
+  },
   props: {
+    versionId: {
+      type: String,
+      default: '',
+    },
     show: {
       type: Boolean,
       required: true,
@@ -888,15 +918,17 @@ export default {
         const originalCleaned = this.cleanFormDataForComparison(this.originalForm)
         const hasChanges = this.hasFormChanged(originalCleaned, cleanedForm)
         if (!hasChanges) {
-          console.log('ℹ️ No changes detected, closing modal without API call')
           this.close()
           return
         }
       }
       
-      console.log('📤 Data being sent to BE:', JSON.stringify(cleanedForm, null, 2))
-      console.log('✅ Submitting form with ID:', cleanedForm._id || cleanedForm.id)
 
+      // Mốc của bản đang mở: máy chủ trả 409 nếu người khác đã lưu sau mốc này (không ghi đè âm thầm)
+      if (this.isEditing) {
+        const stamp = this.originalForm?.audit?.updated_at ?? this.localForm?.audit?.updated_at
+        if (stamp) cleanedForm.base_updated_at = stamp
+      }
       // 🔥 FIX: Chỉ emit cleanedForm, không emit event object
       this.$emit('submit', cleanedForm)
     },
@@ -1797,6 +1829,10 @@ export default {
 </script>
 
 <style scoped>
+.impact-wrap {
+  padding: 0 24px;
+}
+
 .modal-overlay {
   position: fixed;
   top: 0;
@@ -2568,5 +2604,17 @@ textarea {
 input.has-suggestion {
   border-color: var(--ink);
   box-shadow: 0 0 0 1px #38bdf8;
+}
+
+.editing-warn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 24px 0;
+  padding: 8px 12px;
+  border-radius: var(--radius-field);
+  background: var(--warning-soft);
+  color: var(--warning);
+  font-size: 13px;
 }
 </style>

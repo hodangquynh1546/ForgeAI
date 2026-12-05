@@ -5,8 +5,11 @@ import { RouterView, useRoute } from 'vue-router'
 import { watch } from 'vue'
 import WorkhubLinkModal from '@/components/workhub/WorkhubLinkModal.vue'
 import EmailVerifyBanner from '@/components/auth/EmailVerifyBanner.vue'
+import AnnouncementBanner from '@/components/AnnouncementBanner.vue'
 import GlobalDialog from '@/components/ui/GlobalDialog.vue'
 import CommandPalette from '@/components/ui/CommandPalette.vue'
+import ShortcutsHelp from '@/components/ui/ShortcutsHelp.vue'
+import SupportWidget from '@/components/support/SupportWidget.vue'
 import { promptLinkIfNeeded, workhub } from '@/composables/useWorkhub'
 import { initSocketConnection } from '@/utils/socket'
 const route = useRoute()
@@ -33,10 +36,15 @@ onMounted(() => {
 
 <template>
   <EmailVerifyBanner />
+  <AnnouncementBanner />
   <RouterView />
   <WorkhubLinkModal />
   <GlobalDialog />
-  <CommandPalette v-if="!/^\/(login|register|forgot-password|reset-password|change-password|verify|oauth)/.test(route.path)" />
+  <template v-if="!/^\/(login|register|forgot-password|reset-password|change-password|verify|oauth)/.test(route.path)">
+    <CommandPalette />
+    <ShortcutsHelp />
+    <SupportWidget />
+  </template>
 </template>
 
  

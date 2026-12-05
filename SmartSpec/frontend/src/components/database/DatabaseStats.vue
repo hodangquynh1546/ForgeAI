@@ -39,22 +39,19 @@
   </div>
 </template>
 
-<script>
-export default {
-  name: 'DatabaseStats',
-  props: {
-    stats: {
-      type: Object,
-      required: true,
-      default: () => ({
-        tables: 0,
-        relationships: 0,
-        columns: 0,
-        relatedUsecases: 0,
-      }),
-    },
+<script setup>
+defineProps({
+  stats: {
+    type: Object,
+    required: true,
+    default: () => ({
+      tables: 0,
+      relationships: 0,
+      columns: 0,
+      relatedUsecases: 0,
+    }),
   },
-}
+})
 </script>
 
 <style scoped>

@@ -77,23 +77,29 @@
           </div>
           <div v-else-if="message.role === 'assistant'" class="assistant-message">
             <div v-html="formatMessage(message.content)"></div>
-            <div v-if="message.actions && message.actions.length > 0" class="action-buttons">
-              <button
-                v-for="(action, idx) in message.actions"
-                :key="idx"
-                @click="applyAction(action)"
-                class="action-btn apply"
-              >
-                <span class="material-symbols-outlined">check</span>
-                Áp dụng
-              </button>
-              <button
-                @click="rejectAction(message.actions[0])"
-                class="action-btn reject"
-              >
-                <span class="material-symbols-outlined">close</span>
-                Từ chối
-              </button>
+            <div v-if="message.actions && message.actions.length > 0" class="ai-actions">
+              <div v-for="(action, idx) in message.actions" :key="idx" class="ai-action" :class="`is-${action.state || 'pending'}`">
+                <div class="ai-action-head">
+                  <span class="ai-action-kind" :class="action.type">{{ ACTION_VERB[action.type] }} {{ ACTION_NOUN[action.target] }}</span>
+                  <span class="ai-action-title" data-no-i18n>{{ actionTitle(action) }}</span>
+                </div>
+                <details class="ai-action-detail">
+                  <summary>Xem nội dung</summary>
+                  <pre data-no-i18n>{{ JSON.stringify(action.data || {}, null, 2) }}</pre>
+                </details>
+                <div v-if="!action.state || action.state === 'pending' || action.state === 'error'" class="ai-action-btns">
+                  <button type="button" class="action-btn apply" :class="{ danger: action.type === 'delete' }" :disabled="action.state === 'applying'" @click="applyAction(message, action)">
+                    <span class="material-symbols-outlined">check</span>Áp dụng
+                  </button>
+                  <button type="button" class="action-btn reject" @click="rejectAction(message, action)">
+                    <span class="material-symbols-outlined">close</span>Bỏ qua
+                  </button>
+                </div>
+                <p v-if="action.state === 'applying'" class="ai-action-note">Đang áp dụng…</p>
+                <p v-else-if="action.state === 'applied'" class="ai-action-note ok"><span class="material-symbols-outlined">check_circle</span>{{ action.result }}</p>
+                <p v-else-if="action.state === 'rejected'" class="ai-action-note">Đã bỏ qua</p>
+                <p v-else-if="action.state === 'error'" class="ai-action-note err" role="alert">{{ action.result }}</p>
+              </div>
             </div>
           </div>
         </div>
@@ -101,30 +107,6 @@
       <div v-if="loading" class="loading-indicator">
         <div class="typing-dots">
           <span></span><span></span><span></span>
-        </div>
-      </div>
-    </div>
-
-    <!-- Action Review Panel -->
-    <div v-if="pendingAction" class="action-review-panel">
-      <div class="review-header">
-        <h4>Xem lại hành động</h4>
-      </div>
-      <div class="review-content">
-        <div class="action-preview">
-          <strong>Loại:</strong> {{ pendingAction.type }}<br>
-          <strong>Đối tượng:</strong> {{ pendingAction.target }}<br>
-          <pre>{{ JSON.stringify(pendingAction.data, null, 2) }}</pre>
-        </div>
-        <div class="review-actions">
-          <button @click="confirmAction" class="confirm-btn">
-            <span class="material-symbols-outlined">check</span>
-            Áp dụng
-          </button>
-          <button @click="cancelAction" class="cancel-btn">
-            <span class="material-symbols-outlined">close</span>
-            Huỷ
-          </button>
         </div>
       </div>
     </div>
@@ -153,6 +135,7 @@
 
 <script setup>
 import { appConfirm } from '@/utils/dialog'
+import { useToast } from 'vue-toastification'
 import { ref, computed, watch, nextTick } from 'vue'
 import { escapeHtml, sanitizeHtml } from '@/utils/sanitize'
 import { chatWithAIStream, applyAIAction } from '@/api/ai-copilot'
@@ -180,6 +163,10 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['context-removed', 'action-requested'])
+const toast = useToast()
+const ACTION_VERB = { create: 'Tạo', update: 'Sửa', delete: 'Xoá' }
+const ACTION_NOUN = { usecase: 'use case', testcase: 'test case' }
+const actionTitle = (a) => a.summary || a.data?.name || a.data?.title || (a.targetId ? `#${a.targetId.slice(-6)}` : '')
 
 // Storage key for chat sessions
 const getStorageKey = () => {
@@ -225,7 +212,6 @@ const activeChatId = ref(chatSessions.value[0]?.id || `chat-${Date.now()}`)
 const inputMessage = ref('')
 const SUGGESTIONS = ['Tóm tắt các use case của dự án', 'Use case nào còn thiếu luồng ngoại lệ?', 'Gợi ý test case cho use case đang chọn']
 const loading = ref(false)
-const pendingAction = ref(null)
 const messagesContainer = ref(null)
 const inputRef = ref(null)
 
@@ -320,12 +306,6 @@ const sendMessage = async () => {
   const userMessage = trimmedMessage
   inputMessage.value = ''
   
-  console.log('Sending message:', {
-    messageLength: userMessage.length,
-    messagePreview: userMessage.substring(0, 50),
-    projectId: props.projectId,
-    versionId: props.versionId
-  })
   
   // Update chat title if first message
   if (activeChat.value.messages.length === 0 && activeChat.value.title === 'New Chat') {
@@ -394,16 +374,6 @@ const sendMessage = async () => {
     }
     
     // Debug log
-    console.log('Sending chat request (final):', {
-      projectId: chatData.projectId,
-      versionId: chatData.versionId,
-      messageLength: chatData.message.length,
-      message: chatData.message,
-      messageType: typeof chatData.message,
-      contextLength: chatData.context.length,
-      conversationHistoryLength: chatData.conversationHistory.length,
-      chatDataKeys: Object.keys(chatData)
-    })
     
     await chatWithAIStream(
       chatData,
@@ -413,8 +383,9 @@ const sendMessage = async () => {
         saveChatSessions()
         scrollToBottom()
       },
-      () => {
-        // Streaming complete
+      (done) => {
+        // Streaming complete: đề xuất thao tác do máy chủ tách từ câu trả lời
+        assistantMessage.actions = (done?.actions || []).map((a) => ({ ...a, state: 'pending' }))
         loading.value = false
         saveChatSessions()
         scrollToBottom()
@@ -441,59 +412,42 @@ const sendMessage = async () => {
 
 // Format message (markdown support)
 const formatMessage = (content) => {
-  // Simple markdown formatting
-  return sanitizeHtml(escapeHtml(content)
+  // Khối ```forgeai-action hiện thành thẻ đề xuất riêng, không hiện JSON thô trong câu trả lời
+  const text = String(content || '').replace(/```forgeai-action[\s\S]*?(```|$)/g, '').replace(/\n{3,}/g, '\n\n').trim()
+  return sanitizeHtml(escapeHtml(text)
     .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
     .replace(/\*(.*?)\*/g, '<em>$1</em>')
     .replace(/`(.*?)`/g, '<code>$1</code>')
     .replace(/\n/g, '<br>'))
 }
 
-// Apply action
-const applyAction = async (action) => {
-  try {
-    await applyAIAction({
-      projectId: props.projectId,
-      versionId: props.versionId,
-      action
-    })
-    
-    activeChat.value.messages.push({
-      role: 'assistant',
-      content: `✓ Action applied successfully: ${action.type} on ${action.target}`,
-      timestamp: new Date().toISOString()
-    })
-    saveChatSessions()
-    
-    pendingAction.value = null
-    emit('action-requested', action)
-  } catch (error) {
-    console.error('Action error:', error)
-    activeChat.value.messages.push({
-      role: 'assistant',
-      content: 'Chưa áp dụng được thao tác. Vui lòng thử lại.',
-      timestamp: new Date().toISOString()
-    })
-    saveChatSessions()
-  }
-}
-
-const rejectAction = () => {
-  pendingAction.value = null
-  messages.value.push({
-    role: 'assistant',
-    content: 'Action cancelled.'
+// Áp dụng một đề xuất: hỏi xác nhận, gọi máy chủ (máy chủ kiểm tra lại quyền và dữ liệu)
+const applyAction = async (message, action) => {
+  const what = `${ACTION_VERB[action.type]} ${ACTION_NOUN[action.target]} "${actionTitle(action)}"`
+  const ok = await appConfirm(`${what}? Nếu phiên bản đang xem đã chốt, thay đổi sẽ đi vào một bản nháp mới.`, {
+    title: 'Áp dụng đề xuất của AI',
+    ...(action.type === 'delete' ? {} : { confirmLabel: 'Áp dụng' }),
   })
-}
-
-const confirmAction = () => {
-  if (pendingAction.value) {
-    applyAction(pendingAction.value)
+  if (!ok) return
+  action.state = 'applying'
+  saveChatSessions()
+  try {
+    const { data } = await applyAIAction({ projectId: props.projectId, versionId: props.versionId, action })
+    const r = data?.data || {}
+    action.state = 'applied'
+    action.result = r.bumped ? `${r.message} (vào bản nháp ${r.versionNumber})` : r.message || 'Đã áp dụng'
+    toast.success(action.result)
+    emit('action-requested', r)
+  } catch (error) {
+    action.state = 'error'
+    action.result = error.response?.data?.error || error.response?.data?.message || 'Chưa áp dụng được thao tác. Vui lòng thử lại.'
   }
+  saveChatSessions()
 }
 
-const cancelAction = () => {
-  pendingAction.value = null
+const rejectAction = (message, action) => {
+  action.state = 'rejected'
+  saveChatSessions()
 }
 
 // Remove context
@@ -761,11 +715,22 @@ watch(() => activeChat.value.messages, () => {
   font-family: monospace;
 }
 
-.action-buttons {
-  display: flex;
-  gap: 8px;
-  margin-top: 12px;
-}
+.ai-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.ai-action { border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); padding: 10px 12px; }
+.ai-action.is-applied { border-color: color-mix(in srgb, var(--success) 45%, var(--border)); }
+.ai-action.is-rejected { opacity: 0.6; }
+.ai-action-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; font-size: 13px; }
+.ai-action-kind { flex: 0 0 auto; padding: 1px 8px; border-radius: 999px; background: var(--sunken); font-size: 11.5px; font-weight: 600; }
+.ai-action-kind.delete { background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger); }
+.ai-action-title { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.ai-action-detail { margin-top: 6px; font-size: 12px; color: var(--muted); }
+.ai-action-detail summary { cursor: pointer; }
+.ai-action-detail pre { max-height: 220px; overflow: auto; margin: 6px 0 0; padding: 8px; border-radius: var(--radius-sm); background: var(--sunken); font-size: 11.5px; white-space: pre-wrap; }
+.ai-action-btns { display: flex; gap: 8px; margin-top: 8px; }
+.ai-action-note { display: flex; align-items: center; gap: 4px; margin: 8px 0 0; font-size: 12.5px; color: var(--muted); }
+.ai-action-note .material-symbols-outlined { font-size: 16px; }
+.ai-action-note.ok { color: var(--success); }
+.ai-action-note.err { color: var(--danger); }
 
 .action-btn {
   padding: 6px 12px;
@@ -783,13 +748,23 @@ watch(() => activeChat.value.messages, () => {
 }
 
 .action-btn.apply {
-  background: var(--success);
-  color: white;
+  background: var(--ink);
+  color: var(--ink-text);
+}
+
+.action-btn.apply.danger {
+  background: var(--danger);
+  color: var(--ink-text);
 }
 
 .action-btn.reject {
-  background: var(--danger);
-  color: white;
+  background: var(--sunken);
+  color: var(--text);
+}
+
+.action-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .action-btn:hover {
@@ -830,68 +805,14 @@ watch(() => activeChat.value.messages, () => {
   }
 }
 
-.action-review-panel {
-  border-top: 1px solid var(--border);
-  background: var(--surface);
-  padding: 16px;
-}
 
-.review-header h4 {
-  margin: 0 0 12px 0;
-  color: var(--muted);
-  font-size: 14px;
-}
 
-.action-preview {
-  background: var(--surface);
-  padding: 12px;
-  border-radius: var(--radius-sm);
-  margin-bottom: 12px;
-  font-size: 12px;
-  color: var(--muted);
-}
 
-.action-preview pre {
-  margin: 8px 0 0 0;
-  padding: 8px;
-  background: var(--surface);
-  border-radius: var(--radius-sm);
-  overflow-x: auto;
-}
 
-.review-actions {
-  display: flex;
-  gap: 8px;
-}
 
-.confirm-btn,
-.cancel-btn {
-  flex: 1;
-  padding: 8px;
-  border: none;
-  border-radius: 999px;
-  cursor: pointer;
-  font-size: 13px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-}
 
-.confirm-btn .material-symbols-outlined,
-.cancel-btn .material-symbols-outlined {
-  font-size: 18px;
-}
 
-.confirm-btn {
-  background: var(--success);
-  color: white;
-}
 
-.cancel-btn {
-  background: var(--danger);
-  color: white;
-}
 
 .input-area {
   display: flex;

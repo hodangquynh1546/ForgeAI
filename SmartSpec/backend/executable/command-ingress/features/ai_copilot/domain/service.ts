@@ -10,17 +10,16 @@ import Usecase from "../../../../../internal/model/usecase";
 import Testcase from "../../../../../internal/model/testcase";
 import Database from "../../../../../internal/model/database";
 import AICopilotChat from "../../../../../internal/model/ai_copilot_chat";
+import Project from "../../../../../internal/model/project";
+import User from "../../../../../internal/model/user";
+import { VersionService } from "../../version/domain/service";
+import { LogService } from "../../log/domain/service";
+import { AuthError } from "../../auth/domain/errors";
+import { AIAction, describeAction, normalizeAction, parseActions, pickFields, validateAction } from "./actions";
 
 interface ChatMessage {
   role: "user" | "assistant";
   content: string;
-}
-
-interface AIAction {
-  type: "create" | "update" | "delete";
-  target: string; // usecase, testcase, table, column, etc.
-  targetId?: string;
-  data: any;
 }
 
 interface ProjectContext {
@@ -35,6 +34,8 @@ export class AICopilotService {
   private usecaseService = new UsecaseService();
   private testcaseService = new TestcaseService();
   private databaseService = new DatabaseCoreService();
+  private versionService = new VersionService();
+  private logService = new LogService();
 
   /**
    * Chat with AI Copilot
@@ -60,11 +61,10 @@ export class AICopilotService {
       conversationHistory
     );
 
-    // Call Gemini
-    const response = await this.callGemini(conversationPrompt, projectId, userId);
-
-    // Parse response for actions
-    const actions = this.parseActions(response);
+    // Giữ nguyên văn bản (cleanJsonResponse sẽ cắt mất các khối đề xuất)
+    const r = await aiComplete({ feature: "ai_copilot", userId: userId ?? null, projectId, prompt: conversationPrompt, maxTokens: 16000 });
+    const response = r.text;
+    const actions = parseActions(response);
 
     return {
       content: response,
@@ -83,7 +83,7 @@ export class AICopilotService {
     conversationHistory: ChatMessage[] = [],
     onChunk: (chunk: string) => void,
     userId: string | null = null
-  ): Promise<void> {
+  ): Promise<{ actions: AIAction[] }> {
     // Load project data
     const projectData = await this.loadProjectData(projectId, versionId);
 
@@ -97,28 +97,94 @@ export class AICopilotService {
       conversationHistory
     );
 
-    // Call Gemini with streaming
-    await this.callGeminiStream(conversationPrompt, onChunk, projectId, userId);
+    let full = "";
+    await this.callGeminiStream(conversationPrompt, (chunk) => {
+      full += chunk;
+      onChunk(chunk);
+    }, projectId, userId);
+    return { actions: parseActions(full) };
   }
 
   /**
-   * Apply AI action
+   * Áp dụng một đề xuất của Trợ lý AI sau khi người dùng bấm "Áp dụng".
+   * Ghi qua đúng các service mà người dùng sửa tay đang dùng: phiên bản đã chốt tự tạo bản nháp mới (id bị clone,
+   * nên mã mục được ánh xạ lại), có bản ghi thay đổi chờ duyệt, nhật ký, realtime và đồng bộ Công việc.
+   * Người xem bị chặn ở `guardProjectResources` (POST ghi).
    */
-  async applyAction(
-    projectId: string,
-    versionId: string | null,
-    action: AIAction
-  ): Promise<any> {
-    switch (action.type) {
-      case "create":
-        return this.createItem(projectId, versionId, action);
-      case "update":
-        return this.updateItem(projectId, versionId, action);
-      case "delete":
-        return this.deleteItem(projectId, versionId, action);
-      default:
-        throw new Error(`Unknown action type: ${action.type}`);
+  async applyAction(projectId: string, versionId: string | null, raw: any, userId: string): Promise<any> {
+    const action = normalizeAction(raw);
+    if (!action) throw new AuthError(400, "INVALID_ACTION", "Đề xuất không hợp lệ: chỉ hỗ trợ tạo/sửa/xoá use case hoặc test case");
+    const errors = validateAction(action);
+    if (errors.length) throw new AuthError(400, "INVALID_ACTION", errors.join("; "));
+    if (!versionId) throw new AuthError(400, "VERSION_REQUIRED", "Hãy chọn phiên bản trước khi áp dụng đề xuất");
+    const version: any = await Version.findById(versionId).lean();
+    if (!version || String(version.project_id) !== String(projectId)) throw new AuthError(404, "VERSION_NOT_FOUND", "Không tìm thấy phiên bản trong dự án này");
+    const project: any = await Project.findById(projectId).select("status").lean();
+    if (project?.status?.is_trashed) throw new AuthError(409, "PROJECT_TRASHED", "Dự án đang ở thùng rác");
+
+    const data = pickFields(action.target, action.data);
+    let name = "";
+    let result: any;
+    if (action.target === "usecase") {
+      if (action.type === "create") {
+        const dup = await Usecase.findOne({ version_id: versionId, name: String(data.name).trim() }).select("_id").lean();
+        if (dup) throw new AuthError(409, "DUPLICATE", `Phiên bản đã có use case tên "${data.name}"`);
+        if (!data.actor) data.actor = { name: "Người dùng" };
+        result = await this.usecaseService.addUsecaseToVersion(versionId, userId, data as any);
+        name = data.name;
+      } else {
+        const uc: any = await Usecase.findOne({ _id: action.targetId, version_id: versionId }).lean();
+        if (!uc) throw new AuthError(404, "NOT_FOUND", "Use case không thuộc phiên bản đang xem (có thể đã bị xoá hoặc đổi phiên bản)");
+        name = data.name ?? uc.name;
+        if (action.type === "update") {
+          const { _id, project_id, version_id, lineage_id, implementation, createdAt, updatedAt, __v, ...current } = uc; // eslint-disable-line @typescript-eslint/no-unused-vars
+          result = await this.usecaseService.updateUsecaseInVersion(versionId, String(uc._id), userId, { ...current, ...data } as any);
+        } else {
+          result = await this.usecaseService.deleteUsecaseFromVersion(versionId, String(uc._id), userId);
+        }
+      }
+      if (result && result.success === false) throw new AuthError(result.statusCode ?? 400, "APPLY_FAILED", String(result.message ?? "Không áp dụng được"));
+    } else if (action.type === "create") {
+      let target = String(versionId);
+      let ucMap: Map<string, string> | undefined;
+      if (version.version_temporary === false) {
+        const bumped: any = await this.versionService.bumpVersion(target, userId, "minor");
+        if (!bumped?.data?.newVersion) throw new Error(bumped?.message || "Không tạo được bản nháp mới từ phiên bản đã chốt");
+        target = String(bumped.data.newVersion._id);
+        ucMap = bumped.data.idMaps?.usecaseMap;
+      }
+      const ids: string[] = Array.isArray(data.source_requirement_ids) ? data.source_requirement_ids.map(String) : [];
+      data.source_requirement_ids = ids.map((id) => ucMap?.get(id) ?? id);
+      const saved = await this.testcaseService.saveTestCases(String(projectId), target, [{ ...data, test_type: data.test_type ?? "integration", priority: data.priority ?? "medium", status: "not_executed" }], userId);
+      result = { versionId: target, testcase: Array.isArray(saved) ? saved[0] : saved };
+      name = data.title;
+    } else {
+      const tc: any = await Testcase.findOne({ _id: action.targetId, project_id: projectId, version_id: versionId }).select("_id title").lean();
+      if (!tc) throw new AuthError(404, "NOT_FOUND", "Test case không thuộc phiên bản đang xem (có thể đã bị xoá hoặc đổi phiên bản)");
+      name = data.title ?? tc.title;
+      result = action.type === "update"
+        ? await this.testcaseService.updateTestCase(String(tc._id), data, userId)
+        : await this.testcaseService.deleteTestCase(userId, String(tc._id));
     }
+
+    // Bản nháp mà thay đổi đã đi vào (phiên bản đã chốt → bản nháp mới nhất của dự án)
+    const latest: any = version.version_temporary === false
+      ? await Version.findOne({ project_id: projectId, version_temporary: true }).sort({ created_at: -1, _id: -1 }).select("_id version_number").lean()
+      : version;
+    const who: any = await User.findById(userId).select("name").lean();
+    await this.logService.createLog({
+      project_id: projectId, user_id: userId, action: "generate_output", target_id: String(latest?._id ?? versionId),
+      target_type: action.target === "usecase" ? "requirement_model" : "testcases", version_number: latest?.version_number ?? version.version_number,
+      affects_requirement: action.target === "usecase", level: "info", performed_by_ai: true,
+      details: { message: `${who?.name ?? "Một thành viên"} đã áp dụng đề xuất của Trợ lý AI: ${describeAction(action, name)}` },
+    } as any).catch((e: any) => logger.warn(`copilot log failed: ${e?.message ?? e}`));
+
+    return {
+      message: `Đã ${describeAction(action, name)}`,
+      versionId: String(latest?._id ?? versionId),
+      bumped: version.version_temporary === false,
+      versionNumber: latest?.version_number ?? version.version_number,
+    };
   }
 
   /**
@@ -196,6 +262,8 @@ export class AICopilotService {
       // Load use cases from version
       if (versionId) {
         const version = await Version.findById(versionId).lean();
+        // versionId đến từ body: phải thuộc đúng dự án trên URL (đã kiểm tra quyền), không đọc chéo dự án khác
+        if (version && String(version.project_id) !== String(projectId)) throw new AuthError(404, "VERSION_NOT_FOUND", "Không tìm thấy phiên bản trong dự án này");
         if (version) {
           const usecases = await Usecase.find({ version_id: version._id }).lean();
           data.usecases = usecases;
@@ -221,6 +289,7 @@ export class AICopilotService {
         }
       }
     } catch (error) {
+      if (error instanceof AuthError) throw error;
       logger.error("Error loading project data:", error);
     }
 
@@ -231,38 +300,43 @@ export class AICopilotService {
     projectData: ProjectContext,
     context: any[]
   ): string {
+    const clip = (v: unknown, n = 160) => String(v ?? "").replace(/\s+/g, " ").slice(0, n);
+    const ucs = projectData.usecases;
+    const tcs = projectData.testcases;
+    const tables = projectData.database?.tables ?? [];
     let prompt = "## Project Context\n\n";
+    prompt += `Use cases: ${ucs.length} · Test cases: ${tcs.length} · Database tables: ${tables.length}\n\n`;
 
+    // Danh sách gọn để AI dùng đúng mã khi đề xuất sửa/xoá (giới hạn để không vượt ngữ cảnh)
+    if (ucs.length) {
+      prompt += "### Use cases (id | name | priority | actor | #main_flow steps)\n";
+      prompt += ucs.slice(0, 200).map((u: any) => `- ${u._id} | ${clip(u.name, 120)} | ${u.priority ?? ""} | ${clip(u.actor?.name, 40)} | ${(u.main_flow ?? []).length}`).join("\n") + "\n\n";
+    }
+    if (tcs.length) {
+      prompt += "### Test cases (id | title | type | priority | status | use case ids)\n";
+      prompt += tcs.slice(0, 200).map((t: any) => `- ${t._id} | ${clip(t.title, 120)} | ${t.test_type ?? ""} | ${t.priority ?? ""} | ${t.status ?? ""} | ${(t.source_requirement_ids ?? []).join(",")}`).join("\n") + "\n\n";
+    }
+    if (tables.length) {
+      prompt += "### Database tables\n" + tables.slice(0, 60).map((t: any) => `- ${t.name}(${(t.columns ?? []).map((c: any) => c.name).slice(0, 15).join(", ")})`).join("\n") + "\n\n";
+    }
+
+    // Chi tiết đầy đủ của các mục người dùng chọn làm ngữ cảnh
     if (context.length > 0) {
-      prompt += "### Selected Items:\n";
-      context.forEach((ctx) => {
-        prompt += `- ${ctx.type}: ${ctx.name} (ID: ${ctx.id})\n`;
-      });
-      prompt += "\n";
+      prompt += "### Selected items (full detail)\n";
+      for (const ctx of context.slice(0, 10)) {
+        const id = String(ctx.id ?? "");
+        const item =
+          ctx.type === "testcase" ? tcs.find((t: any) => String(t._id) === id)
+          : ctx.type === "table" ? tables.find((t: any) => String(t._id ?? t.name) === id || t.name === ctx.name)
+          : ucs.find((u: any) => String(u._id) === id);
+        if (!item) {
+          prompt += `- ${ctx.type}: ${ctx.name} (ID: ${id})\n`;
+          continue;
+        }
+        const { implementation, bug, execution_history, audit, ...rest } = item as any; // eslint-disable-line @typescript-eslint/no-unused-vars
+        prompt += `#### ${ctx.type} ${id}\n${JSON.stringify(rest).slice(0, 6000)}\n\n`;
+      }
     }
-
-    prompt += `### Project Overview:\n`;
-    prompt += `- Use Cases: ${projectData.usecases.length}\n`;
-    prompt += `- Test Cases: ${projectData.testcases.length}\n`;
-    prompt += `- Database Tables: ${projectData.database?.tables?.length || 0}\n`;
-    prompt += `- Requirements: ${projectData.requirements.length}\n\n`;
-
-    if (projectData.usecases.length > 0) {
-      prompt += `### Use Cases (sample):\n${JSON.stringify(
-        projectData.usecases.slice(0, 5),
-        null,
-        2
-      )}\n\n`;
-    }
-
-    if (projectData.database?.tables) {
-      prompt += `### Database Schema:\n${JSON.stringify(
-        projectData.database.tables.slice(0, 3),
-        null,
-        2
-      )}\n\n`;
-    }
-
     return prompt;
   }
 
@@ -271,48 +345,38 @@ export class AICopilotService {
     contextPrompt: string,
     history: ChatMessage[]
   ): string {
-    let prompt = `You are an AI Copilot assistant for a software requirements management system.
-Your role is to help users manage their project data including:
-- Use Cases
-- Test Cases
-- Database Schema
-- Requirements
+    return `You are the AI assistant of ForgeAI, a software requirements platform. You help the user understand and improve
+the project's use cases, test cases and database design. Answer in the user's language (Vietnamese by default), concise, with markdown.
 
 ${contextPrompt}
+## Proposing changes
+You cannot change data yourself. When the user asks to create, update or delete a use case or test case (or clearly
+wants it), explain briefly, then add ONE fenced block per change using the language tag \`forgeai-action\`:
 
-## Instructions:
-1. Understand the user's request
-2. If the request involves creating, updating, or deleting data, provide an action in JSON format
-3. Be helpful, concise, and accurate
-4. When suggesting changes, explain why
-
-## Available Actions:
-- CREATE: Create new use case, test case, table, etc.
-- UPDATE: Update existing item
-- DELETE: Delete item
-
-## Action Format:
-If you need to perform an action, include it in your response as:
-\`\`\`json
-{
-  "type": "create|update|delete",
-  "target": "usecase|testcase|table|column",
-  "targetId": "optional-id-for-update-delete",
-  "data": { ... }
-}
+\`\`\`forgeai-action
+{"type":"create|update|delete","target":"usecase|testcase","targetId":"<24-char id from the lists above, for update/delete>","summary":"<one short line in the user's language>","data":{...}}
 \`\`\`
 
+Rules:
+- Only targets "usecase" and "testcase". For the database, explain in text only.
+- targetId MUST be an id from the lists above; never invent ids. For "update", put only the fields that change in data.
+- Use case data fields: name, description, goal, business_reason, priority (low|medium|high), actor {"name"}, preconditions [string],
+  main_flow [{"step":1,"actor":"...","action":"...","expected_result":"..."}] (required, at least one step, for create),
+  alternative_flows [{"id":"A1","at_step":2,"condition":"...","system_response":"..."}], exceptions [{"id":"E1","at_step":2,"description":"...","system_response":"..."}],
+  postconditions [string], rules [{"id":"R1","description":"..."}].
+- Test case data fields: title (required), description, test_type (unit|integration|api|ui|performance|security), priority (low|medium|high|critical),
+  preconditions [string], steps [{"step_number":1,"action":"...","expected_immediate_result":"..."}] (required, for create),
+  expected_results {"business_level":"..."}, source_requirement_ids [use case ids it tests], database_tables [table names].
+- At most 5 blocks per answer. Do not put blocks for questions that only need an explanation.
+- The user reviews each proposal and clicks "Áp dụng". A finalized version automatically gets a new draft version.
+
 ## Conversation History:
-${history
-  .map((msg) => `${msg.role}: ${msg.content}`)
-  .join("\n")}
+${history.map((msg) => `${msg.role}: ${msg.content}`).join("\n")}
 
 ## User Message:
 ${message}
 
 ## Your Response:`;
-
-    return prompt;
   }
 
   private buildAnalysisPrompt(
@@ -338,89 +402,6 @@ Provide analysis in JSON format:
   "summary": "...",
   "recommendations": [...]
 }`;
-  }
-
-  private parseActions(response: string): AIAction[] {
-    const actions: AIAction[] = [];
-
-    // Try to extract JSON action blocks
-    const jsonBlockRegex = /```json\s*([\s\S]*?)\s*```/g;
-    let match;
-
-    while ((match = jsonBlockRegex.exec(response)) !== null) {
-      try {
-        const action = JSON.parse(match[1]);
-        if (action.type && action.target) {
-          actions.push(action);
-        }
-      } catch (e) {
-        // Ignore invalid JSON
-      }
-    }
-
-    return actions;
-  }
-
-  private async createItem(
-    projectId: string,
-    versionId: string | null,
-    action: AIAction
-  ): Promise<any> {
-    // TODO: Implement based on target type
-    switch (action.target) {
-      case "usecase":
-        // return await this.usecaseService.createUsecase(versionId, action.data);
-        break;
-      case "testcase":
-        // return await this.testcaseService.createTestCase(projectId, versionId, action.data);
-        break;
-      default:
-        throw new Error(`Cannot create ${action.target}`);
-    }
-  }
-
-  private async updateItem(
-    projectId: string,
-    versionId: string | null,
-    action: AIAction
-  ): Promise<any> {
-    if (!action.targetId) {
-      throw new Error("targetId required for update");
-    }
-
-    // TODO: Implement based on target type
-    switch (action.target) {
-      case "usecase":
-        // return await this.usecaseService.updateUsecase(versionId, action.targetId, action.data);
-        break;
-      case "testcase":
-        // return await this.testcaseService.updateTestCase(action.targetId, action.data);
-        break;
-      default:
-        throw new Error(`Cannot update ${action.target}`);
-    }
-  }
-
-  private async deleteItem(
-    projectId: string,
-    versionId: string | null,
-    action: AIAction
-  ): Promise<any> {
-    if (!action.targetId) {
-      throw new Error("targetId required for delete");
-    }
-
-    // TODO: Implement based on target type
-    switch (action.target) {
-      case "usecase":
-        // return await this.usecaseService.deleteUsecase(versionId, action.targetId);
-        break;
-      case "testcase":
-        // return await this.testcaseService.deleteTestCase(action.targetId);
-        break;
-      default:
-        throw new Error(`Cannot delete ${action.target}`);
-    }
   }
 
   /** Mọi lệnh gọi của Copilot đi qua Cổng AI của Lõi (Claude, key theo nhóm, ghi mức dùng theo dự án). */

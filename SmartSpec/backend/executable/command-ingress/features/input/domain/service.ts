@@ -270,7 +270,7 @@ export class InputHandleService {
           "minor"
         );
 
-        if (!bumpRes.data) throw new Error("Auto bump failed");
+        if (!bumpRes.data?.newVersion) throw new Error(bumpRes.message || "Auto bump failed");
 
         version = bumpRes.data.newVersion;
         versionId = version._id.toString();

@@ -41,6 +41,7 @@ const projectLogSchema = new Schema({
             "invite_member", "accept_invite", "reject_invite","cancel_invite", 
             "remove_member", "leave_project","change_member_role", // target_type member in project
 
+            "support_update", // target_type support: admin đóng/mở lại/giao cuộc trò chuyện hỗ trợ
             "create_table","update_table","delete_table","create_column","update_column","delete_column","create_relation","update_relation","delete_relation"
         ],
         required: true
@@ -59,7 +60,8 @@ const projectLogSchema = new Schema({
         "requirement_model", // thuộc version
         "member", // thuộc project
         "databases","testcases", "activity_diagrams", "usecase_diagrams", "sequence_diagrams", // thuộc output\
-        "tables","cloumn","relationship"
+        "tables","cloumn","relationship",
+        "support"
         ],
         required: true
     },

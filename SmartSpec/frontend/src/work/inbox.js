@@ -8,13 +8,15 @@ import { smartspecProjectOf } from './projectMap'
  * không làm hỏng nguồn kia: lỗi được trả về trong `errors`.
  */
 
-// Tiêu đề do backend SmartSpec sinh bằng tiếng Anh
-const SPEC_TITLES = {
+// Tiêu đề do backend SmartSpec sinh bằng tiếng Anh (giữ làm khoá ổn định), hiển thị bằng tiếng Việt
+export const SPEC_TITLES = {
   'Request to join': 'Lời mời tham gia dự án',
   'New Member Joined Project': 'Thành viên mới tham gia dự án',
   'Invitation Declined': 'Lời mời bị từ chối',
   'Project Access Removed': 'Bạn bị gỡ khỏi dự án',
   'Member Left Project': 'Thành viên rời dự án',
+  'Project Role Changed': 'Vai trò trong dự án đã đổi',
+  'Project Limit Reached': 'Đã đủ số dự án được phép',
 }
 
 export const SOURCE_LABELS = { spec: 'Đặc tả', work: 'Công việc' }
@@ -101,6 +103,10 @@ export async function markAllRead(items) {
  * Công việc: liên kết WorkHub (/issues/<id>, /projects/<id>/…) đổi sang trang của dự án SmartSpec tương ứng.
  */
 export async function targetOf(item) {
+  if (item.type === 'SUPPORT') { // quản trị viên trả lời: mở khung chat hỗ trợ thay vì chuyển trang
+    window.dispatchEvent(new CustomEvent('forge:support', { detail: { tab: 'admin' } }))
+    return null
+  }
   if (item.source === 'spec') {
     if (item.link.startsWith('/')) return item.link
     return ['INVITATION', 'RESPOND TO INVITATION', 'LEAVE THE PROJECT'].includes(item.type) ? '/dashboard' : null

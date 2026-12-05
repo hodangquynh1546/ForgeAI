@@ -72,6 +72,14 @@ export default function initShareProjectRoute(
       controller.cancelInvite(req as any, res, next)
   );
 
+  // PUT /api/projects/:projectId/members/:memberId/role { role: "editor" | "viewer" } chủ dự án đổi vai trò
+  router.put(
+    "/:projectId/members/:memberId/role",
+    requireAuthorizedUser,
+    (req: Request, res: Response, next: NextFunction) =>
+      controller.changeMemberRole(req as any, res, next)
+  );
+
   // DELETE /api/projects/:projectId/members/:memberId xoá thành viên khỏi dự án
   router.delete(
     "/:projectId/members/:memberId",

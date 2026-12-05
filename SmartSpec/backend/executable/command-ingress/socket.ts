@@ -59,6 +59,18 @@ export function initSocket(server: HttpServer) {
         // Join notification room (existing)
         socket.on('notification', () => {
             if (socket.data.userId) socket.join(`user_${socket.data.userId}`); // chỉ phòng của chính mình
+            if (socket.data.role === 'ADMIN') socket.join('admins'); // hộp thư hỗ trợ: mọi quản trị viên
+        });
+
+        // Hộp thư hỗ trợ: báo "đang gõ…" cho phía bên kia (người dùng → mọi admin; admin → đúng người dùng)
+        socket.on('support:typing', (p: { userId?: string } = {}) => {
+            const userId = socket.data.userId;
+            if (!userId) return;
+            if (socket.data.role === 'ADMIN') {
+                if (p?.userId && mongoose.isValidObjectId(p.userId)) io.to(`user_${p.userId}`).emit('support:typing', { by: 'admin' });
+            } else {
+                socket.to('admins').emit('support:typing', { by: 'user', userId });
+            }
         });
 
         // ✅ Join project room for realtime collaboration
@@ -114,7 +126,30 @@ export function initSocket(server: HttpServer) {
             logSocketService.leaveProjectRoom(socket, projectId);
         });
 
+        // "Đang sửa" (B2): client báo đang mở form sửa một use case/test case/bảng; chỉ chuyển tiếp trong phòng dự án
+        // mà socket đã được nhận vào (join_project đã kiểm quyền). Client nhắc lại 20 giây/lần, bên nhận coi hết hạn sau 45 giây.
+        socket.on('editing', async (p: { projectId?: string; entity?: string; id?: string; on?: boolean }) => {
+            const userId = socket.data.userId;
+            const room = `project_${p?.projectId}`;
+            if (!userId || !p?.projectId || !p.id || !socket.rooms.has(room)) return;
+            const entity = ['usecase', 'testcase', 'table'].includes(String(p.entity)) ? String(p.entity) : null;
+            if (!entity) return;
+            if (!socket.data.name) {
+                const u: any = await User.findById(userId).select('name email').lean().catch(() => null);
+                socket.data.name = u?.name || u?.email || 'Một thành viên';
+            }
+            const key = `${p.projectId}|${entity}|${String(p.id).slice(0, 100)}`;
+            const mine: Set<string> = (socket.data.editing ??= new Set<string>());
+            if (p.on) mine.add(key); else mine.delete(key);
+            socket.to(room).emit('editing', { projectId: p.projectId, entity, id: String(p.id).slice(0, 100), on: !!p.on, userId, name: socket.data.name, at: Date.now() });
+        });
+
         socket.on('disconnect', async (reason) => {
+            // đang sửa dở mà mất kết nối: báo những người khác thôi hiện "đang sửa"
+            for (const key of Array.from((socket.data.editing as Set<string> | undefined) ?? new Set<string>())) {
+                const [projectId, entity, id] = key.split('|');
+                socket.to(`project_${projectId}`).emit('editing', { projectId, entity, id, on: false, userId: socket.data.userId, name: socket.data.name, at: Date.now() });
+            }
             //logger.info(`❌ User disconnected: ${socket.id}, reason: ${reason}`);
 
             // ✅ Auto cleanup on disconnect - Leave all projects

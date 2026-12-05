@@ -505,7 +505,6 @@ export default {
         if (errorMessage.includes('Preview has been deleted') || 
             errorMessage.includes('Preview not found') ||
             error.response?.status === 404) {
-          console.log('ℹ️ Preview has been deleted (likely after approval)')
           this.changes = []
           this.selectedChangeId = null
         } else {
@@ -570,10 +569,6 @@ export default {
           return
         }
 
-        console.log('🔧 Undo change called:', {
-          versionId: this.versionId,
-          changeId: changeId,
-        })
 
         // Call API to undo change
         await revertChange(this.versionId, changeId)
@@ -634,11 +629,6 @@ export default {
           return
         }
 
-        console.log('🚀 Starting release process...', {
-          versionId: this.versionId,
-          versionType: this.selectedBumpType,
-          changesCount: this.changes.length,
-        })
 
         // Release the preview as new version
         const approveResponse = await approveVersion(
@@ -647,7 +637,6 @@ export default {
           `Phát hành ${this.changes.length} thay đổi`
         )
 
-        console.log('📦 Release response:', approveResponse.data)
 
         // Check response format: backend returns { status: "Success", message: "...", data: {...} }
         const responseStatus = approveResponse.data?.status || approveResponse.data?.success
@@ -671,7 +660,6 @@ export default {
               this.selectedBumpType === 'major' ? this.nextMajorVersion : this.nextMinorVersion
           }
           
-          console.log('✅ Release successful, new version:', newVersion)
 
           // Thông báo thành công
           this.toast.success(
@@ -953,10 +941,6 @@ export default {
     },
 
     async closeModal() {
-      console.log('🔒 Closing preview modal and emitting events', {
-        isApproved: this.isApproved,
-        hasChanges: this.changes.length > 0,
-      })
 
       try {
         // Exit fullscreen if active
@@ -987,7 +971,6 @@ export default {
         // 4. Reset state sau khi đóng
         this.resetModalState()
 
-        console.log('✅ Modal closed successfully')
       } catch (error) {
         console.error('Error closing modal:', error)
         // Vẫn phải đóng modal ngay cả khi có lỗi

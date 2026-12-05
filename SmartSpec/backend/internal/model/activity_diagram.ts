@@ -62,7 +62,7 @@ const activityDiagramSchema = new Schema({
     edges: [edgeSchema],
 
     created_by: { type: Schema.Types.ObjectId, ref: "users" }
-}, { timestamps: { createdAt: "created_at", updatedAt: "updated_at" } });
+}, { timestamps: { createdAt: "created_at", updatedAt: "updated_at" }, optimisticConcurrency: true /* hai người lưu cùng lúc → VersionError (409), không đè mảng nodes/edges */ });
 
 type ActivityDiagramInferType = InferSchemaType<typeof activityDiagramSchema>;
 attachDesignHooks(activityDiagramSchema); // đồng bộ tài liệu thiết kế sang WorkHub khi đổi

@@ -4,34 +4,42 @@
     <div class="testcase-content">
       <!-- Statistics Cards -->
       <div class="stats-grid">
-        <div class="stat-card total">
+        <button type="button" class="stat-card total" :class="{ 'stat-active': statusFilter === '' }" title="Xem tất cả test case" @click="setStatusFilter('')">
           <div class="stat-icon">
             <span class="material-symbols-outlined">format_list_numbered</span>
           </div>
           <div class="stat-info">
             <h3>{{ statistics.total || 0 }}</h3>
             <p>Tổng số test case</p>
+            <div v-if="statistics.total" class="stat-progress" :title="`Đã chạy ${statistics.executed}/${statistics.total}`">
+              <span class="seg passed" :style="{ width: pct(statistics.passed) }"></span>
+              <span class="seg failed" :style="{ width: pct(statistics.failed) }"></span>
+              <span class="seg blocked" :style="{ width: pct(statistics.blocked + statistics.in_progress) }"></span>
+            </div>
+            <small v-if="statistics.total" class="stat-sub">Đã chạy {{ statistics.executed }}/{{ statistics.total }}</small>
           </div>
-        </div>
-        <div class="stat-card passed">
+        </button>
+        <button type="button" class="stat-card passed" :class="{ 'stat-active': statusFilter === 'passed' }" title="Lọc test case đạt" @click="setStatusFilter('passed')">
           <div class="stat-icon">
             <span class="material-symbols-outlined">check_circle</span>
           </div>
           <div class="stat-info">
             <h3>{{ statistics.passed || 0 }}</h3>
             <p>Đạt</p>
+            <small v-if="statistics.executed" class="stat-sub">Tỉ lệ đạt {{ statistics.passRate }}% số đã chạy</small>
           </div>
-        </div>
-        <div class="stat-card failed">
+        </button>
+        <button type="button" class="stat-card failed" :class="{ 'stat-active': statusFilter === 'failed' }" title="Lọc test case thất bại" @click="setStatusFilter('failed')">
           <div class="stat-icon">
             <span class="material-symbols-outlined">cancel</span>
           </div>
           <div class="stat-info">
             <h3>{{ statistics.failed || 0 }}</h3>
             <p>Thất bại</p>
+            <small v-if="statistics.blocked" class="stat-sub">{{ statistics.blocked }} bị chặn</small>
           </div>
-        </div>
-        <!--<div class="stat-card pending">
+        </button>
+        <button type="button" class="stat-card pending" :class="{ 'stat-active': statusFilter === 'not_executed' }" title="Lọc test case chưa chạy" @click="setStatusFilter('not_executed')">
           <div class="stat-icon">
             <span class="material-symbols-outlined">schedule</span>
           </div>
@@ -39,16 +47,7 @@
             <h3>{{ statistics.not_executed || 0 }}</h3>
             <p>Chưa chạy</p>
           </div>
-        </div>-->
-        <!--<div class="stat-card coverage">
-          <div class="stat-icon">
-            <span class="material-symbols-outlined"> full_coverage </span>
-          </div>
-          <div class="stat-info">
-            <h3>{{ coveragePercentage }}%</h3>
-            <p>Độ phủ yêu cầu</p>
-          </div>
-        </div>-->
+        </button>
       </div>
 
       <!-- Export Modal -->
@@ -64,6 +63,15 @@
         @export="handleExport"
         @close="showExportModal = false"
         @clearFilters="clearFilters"
+      />
+      <CoveragePanel
+        v-if="showCoverage"
+        :project-id="String(project._id || route.params.id)"
+        :usecases="requirements"
+        :testcases="statsBase"
+        @generate="openGenerateFor"
+        @filter="filterByUsecase"
+        @close="showCoverage = false"
       />
       <!-- Thanh hành động + bộ lọc đứng yên khi cuộn danh sách -->
       <div class="tc-sticky">
@@ -313,6 +321,27 @@
               </div>
             </div>
           </div>
+          <button
+            class="btn-icon"
+            :class="{ active: showCoverage }"
+            :aria-pressed="showCoverage"
+            title="Độ phủ use case: use case nào đã có test case, kết quả, bảng CSDL, công việc"
+            @click="showCoverage = !showCoverage"
+          >
+            <span class="material-symbols-outlined">fact_check</span>
+          </button>
+          <button
+            v-if="reviewCount || reviewOnly"
+            type="button"
+            class="btn-review"
+            :class="{ active: reviewOnly }"
+            :aria-pressed="reviewOnly"
+            title="Test case có use case nguồn đã đổi hoặc bị xoá"
+            @click="reviewOnly = !reviewOnly"
+          >
+            <span class="material-symbols-outlined">rate_review</span>
+            Cần xem lại {{ reviewCount }}
+          </button>
           <button class="btn-icon" @click="loadTestCases" title="Làm mới" :disabled="loading">
             <span class="material-symbols-outlined" :class="{ spinning: loading }">refresh</span>
           </button>
@@ -352,6 +381,10 @@
             <button class="btn-secondary" @click="bulkExecute('not_executed')" :disabled="loading">
               <span class="material-symbols-outlined">schedule</span>
               Đánh dấu chưa chạy
+            </button>
+            <button v-if="selectedNeedReview" class="btn-secondary" @click="markReviewed(selectedTestCases)" :disabled="loading">
+              <span class="material-symbols-outlined">rate_review</span>
+              Đã xem lại ({{ selectedNeedReview }})
             </button>
             <button class="btn-danger" @click="bulkDelete" :disabled="loading">
               <span class="material-symbols-outlined">delete</span>
@@ -421,6 +454,16 @@
         </div>
       </div>
 
+      <div v-if="usecaseFilter" class="uc-filter-chip" role="status">
+        <span class="material-symbols-outlined">filter_alt</span>
+        Đang xem test case của use case <b>{{ usecaseFilter.name }}</b>
+        <button type="button" @click="usecaseFilter = null">Bỏ lọc</button>
+      </div>
+      <div v-if="reviewOnly" class="uc-filter-chip review" role="status">
+        <span class="material-symbols-outlined">rate_review</span>
+        Đang xem {{ reviewCount }} test case cần xem lại (use case nguồn đã đổi hoặc bị xoá)
+        <button type="button" @click="reviewOnly = false">Bỏ lọc</button>
+      </div>
       <!-- Loading State -->
       <div v-if="loading" class="loading-state">
         <div class="spinner"></div>
@@ -476,7 +519,14 @@
                 </td>
                 <td class="title-column">
                   <div class="testcase-title">
-                    <div class="title-main">{{ formatTestCaseTitle(testcase) }}<WorkhubBugBadge :testcase="testcase" /></div>
+                    <div class="title-main">{{ formatTestCaseTitle(testcase) }}<WorkhubBugBadge :testcase="testcase" /><button
+                        v-if="testcase.review?.needed"
+                        type="button"
+                        class="review-badge"
+                        :title="`${testcase.review.reason}. Bấm để đánh dấu đã xem lại.`"
+                        @click.stop="markReviewed([testcase._id])"
+                      ><span class="material-symbols-outlined" aria-hidden="true">rate_review</span>Cần xem lại</button></div>
+                    <div v-if="testcase.review?.needed" class="review-reason">{{ testcase.review.reason }}</div>
                     <div v-if="testcase.description" class="title-desc">
                       {{ testcase.description }}
                     </div>
@@ -651,7 +701,8 @@
       :project="project"
       :requirements="requirements"
       :database-schema="databaseSchema"
-      @close="showGenerateModal = false"
+      :initial-selected="generateInitial"
+      @close="showGenerateModal = false; generateInitial = []"
       @generate="handleGenerateTestCases"
     />
 
@@ -670,9 +721,21 @@
     <TestcaseDetailModal
       v-if="viewingTestcase"
       :testcase="viewingTestcase"
+      :project-id="String(project?._id || '')"
       @close="viewingTestcase = null"
       @execute="executeTestcase(viewingTestcase._id)"
       @edit="editTestcase(viewingTestcase)"
+      @history="historyTestcase = viewingTestcase"
+    />
+
+    <!-- Lịch sử chỉnh sửa: xem và khôi phục bản cũ -->
+    <RevisionHistory
+      :show="!!historyTestcase"
+      :project-id="String(project?._id || '')"
+      entity="testcase"
+      :item="historyTestcase"
+      @close="historyTestcase = null"
+      @restore="restoreTestcaseRevision"
     />
 
     <!-- Execution Modal -->
@@ -703,12 +766,14 @@
 import { appConfirm } from '@/utils/dialog'
 import { formatErrorForDisplay } from '@/utils/errorMessages'
 import WorkhubBugBadge from '@/components/workhub/WorkhubBugBadge.vue'
+import CoveragePanel from '@/components/testcase/CoveragePanel.vue'
 import { ref, computed, onMounted, onUnmounted, watch, watchEffect } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useToast } from 'vue-toastification'
 import GenerateTestcaseModal from '@/components/testcase/GenerateTestcaseModal.vue'
 import TestcaseFormModal from '@/components/testcase/TestcaseFormModal.vue'
 import TestcaseDetailModal from '@/components/testcase/TestcaseDetailModal.vue'
+import RevisionHistory from '@/components/history/RevisionHistory.vue'
 import TestcaseExecutionModal from '@/components/testcase/TestcaseExecutionModal.vue'
 import ExportOptionsPanel from '@/components/testcase/ExportOptionsPanel.vue'
 import ExportProgressModal from '@/components/testcase/ExportProgressModal.vue'
@@ -730,9 +795,11 @@ export default {
   name: 'TestcaseManagement',
   components: {
     WorkhubBugBadge,
+    CoveragePanel,
     GenerateTestcaseModal,
     TestcaseFormModal,
     TestcaseDetailModal,
+    RevisionHistory,
     TestcaseExecutionModal,
     ExportOptionsPanel,
     ExportProgressModal,
@@ -792,6 +859,41 @@ export default {
 
     // UI states
     const showGenerateModal = ref(false)
+    // Độ phủ use case (ma trận truy vết) và lọc danh sách theo một use case
+    const showCoverage = ref(route.query.coverage === '1')
+    const usecaseFilter = ref(null) // { keys: [_id, lineage_id…], name }
+    // Test case "cần xem lại": use case nguồn đã đổi phần liên quan kiểm thử hoặc bị xoá (backend testcase/domain/review.ts)
+    const reviewOnly = ref(route.query.review === '1')
+    const reviewCount = computed(() => statsBase.value.filter((tc) => tc.review?.needed).length)
+    const selectedNeedReview = computed(() => {
+      const sel = new Set(selectedTestCases.value.map(String))
+      return testCases.value.filter((tc) => sel.has(String(tc._id)) && tc.review?.needed).length
+    })
+    const markReviewed = async (ids) => {
+      const list = (ids || []).map(String)
+      if (!list.length) return
+      try {
+        const { data } = await testcaseApi.markTestcasesReviewed(project.value._id, list)
+        const set = new Set(list)
+        for (const arr of [testCases.value, statsBase.value]) {
+          for (const tc of arr) if (set.has(String(tc._id)) && tc.review) tc.review = { ...tc.review, needed: false }
+        }
+        toast.success(`Đã đánh dấu xem lại ${data?.data?.cleared ?? list.length} test case`)
+        if (reviewOnly.value && !reviewCount.value) reviewOnly.value = false
+      } catch (err) {
+        toast.error(err.response?.data?.message || 'Không đánh dấu được. Hãy thử lại.')
+      }
+    }
+    const generateInitial = ref([])
+    const ucKeys = (uc) => [uc._id, uc.id, uc.lineage_id].filter(Boolean).map(String)
+    const filterByUsecase = (uc) => {
+      usecaseFilter.value = { keys: ucKeys(uc), name: uc.name }
+      pagination.value.currentPage = 1
+    }
+    const openGenerateFor = (ucId) => {
+      generateInitial.value = [String(ucId)]
+      showGenerateModal.value = true
+    }
     const showCreateModal = ref(false)
     const editingTestcase = ref(null)
     const viewingTestcase = ref(null)
@@ -843,13 +945,19 @@ export default {
       versionId: selectedVersionId.value,
     }))
 
+    // Ô thống kê luôn tính trên toàn bộ test case của phiên bản (lần tải gần nhất không lọc),
+    // nên bấm ô "Đạt" để lọc thì các ô khác vẫn giữ số thật.
+    const statsBase = ref([])
     const statistics = computed(() => {
-      const total = testCases.value.length
-      const passed = testCases.value.filter((tc) => tc.status === 'passed').length
-      const failed = testCases.value.filter((tc) => tc.status === 'failed').length
-      const not_executed = testCases.value.filter((tc) => tc.status === 'not_executed').length
-      const in_progress = testCases.value.filter((tc) => tc.status === 'in_progress').length
-      const blocked = testCases.value.filter((tc) => tc.status === 'blocked').length
+      const list = statsBase.value
+      const total = list.length
+      const passed = list.filter((tc) => tc.status === 'passed').length
+      const failed = list.filter((tc) => tc.status === 'failed').length
+      const not_executed = list.filter((tc) => !tc.status || tc.status === 'not_executed').length
+      const in_progress = list.filter((tc) => tc.status === 'in_progress').length
+      const blocked = list.filter((tc) => tc.status === 'blocked').length
+      const executed = passed + failed + blocked
+      const passRate = executed ? Math.round((passed / executed) * 100) : 0
 
       return {
         total,
@@ -858,8 +966,11 @@ export default {
         not_executed,
         in_progress,
         blocked,
+        executed,
+        passRate,
       }
     })
+    const pct = (n) => (statistics.value.total ? `${(n / statistics.value.total) * 100}%` : '0%')
 
     const coveragePercentage = computed(() => {
       if (requirements.value.length === 0) return 0
@@ -876,6 +987,11 @@ export default {
 
     const sortedTestCases = computed(() => {
       let sorted = [...testCases.value]
+      if (usecaseFilter.value) {
+        const keys = new Set(usecaseFilter.value.keys)
+        sorted = sorted.filter((tc) => (tc.source_requirement_ids ?? []).some((id) => keys.has(String(id))))
+      }
+      if (reviewOnly.value) sorted = sorted.filter((tc) => tc.review?.needed)
 
       // Apply sorting
       sorted.sort((a, b) => {
@@ -1054,6 +1170,13 @@ export default {
         // Sử dụng hàm getTestCasesByProject thông thường (vì đã hỗ trợ search)
         const { data } = await testcaseApi.getTestCasesByProject(project.value._id, params)
         testCases.value = data.data || data || []
+        if (!hasActiveFilters.value) statsBase.value = testCases.value
+        else {
+          testcaseApi
+            .getTestCasesByProject(project.value._id, { versionId: selectedVersionId.value })
+            .then(({ data: all }) => (statsBase.value = all.data || all || []))
+            .catch(() => {})
+        }
         openFromQuery()
 
         // Reset selection and pagination
@@ -1176,30 +1299,19 @@ export default {
 
     const getRequirementName = (requirementId) => {
       // Support both _id and id for backward compatibility
-      const requirement = requirements.value.find((req) => {
-        const reqId = String(req._id || req.id || '')
-        const searchId = String(requirementId || '')
-        return reqId === searchId || reqId.toLowerCase() === searchId.toLowerCase()
-      })
+      const searchId = String(requirementId || '').toLowerCase()
+      const requirement = requirements.value.find((req) => ucKeys(req).some((k) => k.toLowerCase() === searchId))
       return requirement?.name || 'Yêu cầu không rõ'
     }
 
-    const handleGenerateTestCases = async (savedTestCases) => {
+    const handleGenerateTestCases = async () => {
       // ✅ MỚI: Test cases đã được save vào DB từ backend, chỉ cần refresh
-      console.log('✅ Test cases generation completed, refreshing list...')
       
       // Đóng modal trước khi refresh để UX mượt hơn
       showGenerateModal.value = false
       
       // Refresh test cases list (đã có loading state trong loadTestCases)
       await loadTestCases()
-      
-      // Toast đã được hiển thị trong modal, không cần hiển thị lại
-      // Chỉ log để debug
-      const count = savedTestCases?.length || 0
-      if (count > 0) {
-        console.log(`✅ Refreshed ${count} new test cases`)
-      }
     }
 
     // const formatGeneratedTestCaseTitle = (testcase) => {
@@ -1219,7 +1331,9 @@ export default {
     const handleSaveTestcase = async (testcaseData) => {
       try {
         if (editingTestcase.value) {
-          await testcaseApi.updateTestCase(editingTestcase.value._id, testcaseData)
+          // mốc của bản đang mở: người khác đã lưu sau đó thì máy chủ trả 409 thay vì ghi đè
+          const base = editingTestcase.value.updatedAt
+          await testcaseApi.updateTestCase(editingTestcase.value._id, base ? { ...testcaseData, base_updated_at: base } : testcaseData)
           toast.success('Đã cập nhật test case')
         } else {
           await testcaseApi.saveTestCases(project.value._id, selectedVersionId.value, {
@@ -1231,6 +1345,12 @@ export default {
         closeModal()
       } catch (error) {
         console.error('Error saving test case:', error)
+        if (error.response?.status === 409) {
+          toast.error(error.response.data?.message || 'Test case đã được người khác sửa. Hãy tải lại rồi sửa lại.')
+          await loadTestCases()
+          closeModal()
+          return
+        }
         const errorMessage = formatErrorForDisplay(error, 'Đã có lỗi xảy ra')
         toast.error(`Lưu test case thất bại: ${errorMessage}`)
       }
@@ -1346,6 +1466,22 @@ export default {
       router.replace({ query: rest })
     }
     watch(() => route.query.open, openFromQuery)
+
+    const historyTestcase = ref(null)
+    // Khôi phục bản cũ: gửi lại nội dung cũ qua đường sửa thường (bản đã chốt → bản nháp, mốc để phát hiện xung đột)
+    const restoreTestcaseRevision = async (snapshot) => {
+      const tc = historyTestcase.value
+      if (!tc?._id) return
+      historyTestcase.value = null
+      viewingTestcase.value = null
+      try {
+        await testcaseApi.updateTestCase(tc._id, { ...snapshot, ...(tc.updatedAt ? { base_updated_at: tc.updatedAt } : {}) })
+        toast.success('Đã khôi phục test case')
+      } catch (error) {
+        toast.error(error.response?.data?.message || formatErrorForDisplay(error, 'Không khôi phục được test case'))
+      }
+      await loadTestCases()
+    }
 
     const viewTestcase = (testcase) => {
       viewingTestcase.value = testcase
@@ -1507,7 +1643,6 @@ export default {
           fromVersionId: oldVersionId,
           timestamp: new Date(),
         })
-        console.log('📡 Emitted VERSION_SWITCHED socket event')
       }
       
       loadAllData()
@@ -1562,7 +1697,6 @@ export default {
         return
       }
 
-      console.log('✅ Version approved event received:', event)
 
       const { versionId, version, newVersion } = event
 
@@ -1583,7 +1717,6 @@ export default {
         
         if (!newVersionObj) {
           // Nếu chưa có trong danh sách, thử fetch lại một lần nữa
-          console.log('🔄 Version not found, fetching project data again...')
           await new Promise((resolve) => setTimeout(resolve, 500))
           await fetchProjectData()
           newVersionObj = versions.value.find((v) => v._id === versionId)
@@ -1595,7 +1728,6 @@ export default {
           if (version.version_temporary === false || version.version_temporary === undefined) {
             versions.value.push(version)
             newVersionObj = version
-            console.log('✅ Added new approved version to list:', versionId)
           }
         }
 
@@ -1702,11 +1834,9 @@ export default {
 
     // ✅ Handle testcase socket events để tự refresh khi có testcase mới
     const handleTestcaseEvent = (event) => {
-      console.log('📥 [TestcaseManagement] Received testcase event:', event.type, event)
       
       // Chỉ xử lý nếu cùng versionId
       if (event.versionId && event.versionId !== selectedVersionId.value) {
-        console.log('⚠️ [TestcaseManagement] Event versionId mismatch, ignoring:', event.versionId, 'vs', selectedVersionId.value)
         return
       }
       
@@ -1720,7 +1850,6 @@ export default {
                            (event.message && event.message.includes('Hoàn thành'))
         
         if (shouldRefresh || isCompleted) {
-          console.log(`🔄 [TestcaseManagement] Refreshing testcase list... (shouldRefresh: ${shouldRefresh}, isCompleted: ${isCompleted})`)
           // Delay một chút để đảm bảo backend đã save xong
           setTimeout(() => {
             loadTestCases()
@@ -1728,7 +1857,6 @@ export default {
         }
       } else if (event.type === 'ESTIMATE_RECEIVED') {
         // Khi nhận estimate, không cần refresh nhưng có thể log
-        console.log('📊 [TestcaseManagement] Estimate received:', event.estimate)
       }
     }
 
@@ -1747,7 +1875,6 @@ export default {
         socket.on('version_event', handleVersionEvent)
         // ✅ Thêm listener cho testcase events
         socket.on('testcase_event', handleTestcaseEvent)
-        console.log('✅ Version socket listeners initialized for TestcaseManagement')
       }
 
       // Add click outside listener for column menu
@@ -1795,12 +1922,33 @@ export default {
       }
     )
 
+    watch(requirements, (list) => {
+      const { usecase, generateFor, ...rest } = route.query
+      if (!list.length || (!usecase && !generateFor)) return
+      const uc = list.find((r) => ucKeys(r).includes(String(usecase || generateFor)))
+      if (uc && usecase) filterByUsecase(uc)
+      if (uc && generateFor) openGenerateFor(String(uc._id))
+      router.replace({ query: rest })
+    })
+
     watch(selectedTestCases, (newSelection) => {
       selectAll.value =
         newSelection.length > 0 && newSelection.length === paginatedTestCases.value.length
     })
 
     return {
+      // Độ phủ use case
+      showCoverage,
+      usecaseFilter,
+      reviewOnly,
+      reviewCount,
+      selectedNeedReview,
+      markReviewed,
+      generateInitial,
+      filterByUsecase,
+      openGenerateFor,
+      statsBase,
+      route,
       // Data
       project,
       versions,
@@ -1845,6 +1993,7 @@ export default {
 
       // Computed
       statistics,
+      pct,
       hasActiveFilters,
       coveragePercentage,
 
@@ -1870,6 +2019,8 @@ export default {
       clearSelection,
       deleteTestcase,
       viewTestcase,
+      historyTestcase,
+      restoreTestcaseRevision,
       editTestcase,
       closeModal,
       loadTestCases,
@@ -1907,1455 +2058,4 @@ export default {
 }
 </script>
 
-<style scoped>
-/* Modern UI Styles */
-.testcase-management-view {
-  padding: 30px;
-  min-height: 100vh;
-  background: var(--sunken);
-  animation: fadeIn 0.5s ease;
-}
-
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-.export-panel-toggle {
-  display: flex;
-  justify-content: center;
-  margin: 1rem 0;
-}
-
-.btn-text {
-  background: none;
-  border: none;
-  color: var(--text-secondary);
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-size: 0.875rem;
-  padding: 0.5rem;
-  transition: all 0.2s ease;
-}
-
-.btn-text:hover {
-  color: var(--text-primary);
-  transform: translateY(-1px);
-}
-
-
-.testcase-content {
-  padding: 2rem;
-  max-width: 1400px;
-  margin: 0 auto;
-}
-
-
-.header-left h2 {
-  font-size: 1.75rem;
-  font-weight: 700;
-  color: var(--text-primary);
-  margin: 0 0 0.25rem 0;
-}
-
-.subtitle {
-  color: var(--text-secondary);
-  margin: 0;
-}
-
-.header-actions {
-  display: flex;
-  gap: 0.75rem;
-  flex-wrap: wrap;
-}
-
-.btn-primary,
-.btn-secondary {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.75rem 1.5rem;
-  border: none;
-  border-radius: 999px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.btn-primary {
-  background: var(--ink);
-  color: var(--ink-text);
-  box-shadow: 0 4px 12px rgba(10, 10, 10, 0.25);
-}
-
-.btn-primary:hover {
-  background: var(--ink);
-  color: var(--ink-text);
-  transform: translateY(-2px);
-  box-shadow: var(--shadow);
-}
-
-.btn-secondary {
-  background: var(--bg);
-  color: var(--text);
-  border: 1px solid var(--border);
-}
-
-.btn-secondary:hover:not(:disabled) {
-  background: var(--sunken);
-  border-color: var(--border-strong);
-}
-
-.btn-secondary:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.btn-secondary.success {
-  background: var(--success-light);
-  color: var(--success-color);
-  border: 1px solid var(--success-color);
-}
-
-.btn-secondary.success:hover {
-  background: var(--success-color);
-  color: white;
-}
-
-.btn-secondary.warning {
-  background: var(--warning-light);
-  color: var(--warning-color);
-  border: 1px solid var(--warning-color);
-}
-
-.btn-secondary.warning:hover {
-  background: var(--warning-color);
-  color: white;
-}
-
-.btn-secondary.danger {
-  background: var(--error-light);
-  color: var(--error-color);
-  border: 1px solid var(--error-color);
-}
-
-.btn-secondary.danger:hover {
-  background: var(--error-color);
-  color: white;
-}
-
-.btn-danger {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 16px;
-  background: var(--danger);
-  color: white;
-  border: none;
-  border-radius: 999px;
-  cursor: pointer;
-  transition: background 0.3s ease;
-}
-
-.btn-danger:hover:not(:disabled) {
-  background: var(--danger);
-}
-
-.btn-danger:disabled {
-  background: #fca5a5;
-  cursor: not-allowed;
-}
-
-.btn-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 2.5rem;
-  height: 2.5rem;
-  border: none;
-  border-radius: var(--radius-sm);
-  background: var(--background-color);
-  color: var(--text-secondary);
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.btn-icon:hover {
-  background: var(--border-color);
-  color: var(--text-primary);
-}
-
-.btn-icon.success {
-  color: var(--success-color);
-}
-
-.btn-icon.success:hover {
-  background: var(--success-light);
-}
-
-.btn-icon.danger {
-  color: var(--error-color);
-}
-
-.btn-icon.danger:hover {
-  background: var(--error-light);
-}
-
-/* Stats Grid */
-.stats-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 20px;
-  margin-bottom: 32px;
-}
-
-.stat-card {
-  background: var(--surface);
-  padding: 24px;
-  border-radius: var(--radius);
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  box-shadow: 0 2px 8px rgba(10, 10, 10, 0.1);
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  border: 2px solid transparent;
-  position: relative;
-  overflow: hidden;
-}
-
-.stat-card::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 4px;
-  background: linear-gradient(90deg, transparent, rgba(10, 10, 10, 0.3), transparent);
-  transform: translateX(-100%);
-  transition: transform 0.5s ease;
-}
-
-.stat-card:hover::before {
-  transform: translateX(100%);
-}
-
-.stat-card:hover {
-  transform: translateY(-4px);
-  box-shadow: var(--shadow);
-  border-color: rgba(10, 10, 10, 0.2);
-}
-
-.stat-card.total {
-  border-left: 4px solid var(--ink);
-  background: var(--surface);
-}
-
-.stat-card.passed {
-  border-left: 4px solid var(--success);
-  background: var(--surface);
-}
-
-.stat-card.failed {
-  border-left: 4px solid var(--danger);
-  background: var(--surface);
-}
-
-.stat-card.pending {
-  border-left: 4px solid var(--warning);
-  background: var(--surface);
-}
-
-.stat-card.coverage {
-  border-left: 4px solid var(--ink);
-  background: var(--surface);
-}
-
-.stat-icon {
-  width: 56px;
-  height: 56px;
-  border-radius: var(--radius);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  position: relative;
-  overflow: hidden;
-}
-
-.stat-icon::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.3) 0%, transparent 100%);
-  opacity: 0;
-  transition: opacity 0.3s ease;
-}
-
-.stat-card:hover .stat-icon {
-  transform: scale(1.1) rotate(5deg);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
-}
-
-.stat-card:hover .stat-icon::before {
-  opacity: 1;
-}
-
-.stat-card.total .stat-icon {
-  background: var(--ink);
-  color: var(--ink-text);
-}
-
-.stat-card.passed .stat-icon {
-  background: var(--success);
-  color: white;
-}
-
-.stat-card.failed .stat-icon {
-  background: var(--danger);
-  color: white;
-}
-
-.stat-card.pending .stat-icon {
-  background: var(--warning);
-  color: white;
-}
-
-.stat-card.coverage .stat-icon {
-  background: var(--ink);
-  color: var(--ink-text);
-}
-
-.stat-info h3 {
-  font-size: 1.75rem;
-  font-weight: 700;
-  margin-bottom: 4px;
-  background: var(--ink);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-  line-height: 1;
-}
-
-.stat-info p {
-  color: var(--muted);
-  font-size: 0.875rem;
-  margin: 0;
-  font-weight: 500;
-}
-
-/* Filters Section */
-.filters-section {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.75rem 1rem;
-  margin-bottom: 1rem;
-  padding: 1rem 1.25rem;
-  background: var(--surface);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  transition: box-shadow 0.3s ease;
-}
-
-.filters-section:hover {
-  box-shadow: var(--shadow);
-}
-
-.filter-group {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  flex: 1;
-}
-
-.search-input-wrapper {
-  position: relative;
-  flex: 1;
-  max-width: 300px;
-}
-
-.search-icon {
-  position: absolute;
-  left: 0.75rem;
-  top: 50%;
-  transform: translateY(-50%);
-  color: var(--text-tertiary);
-}
-
-.search-input {
-  width: 100%;
-  padding: 0.75rem 0.75rem 0.75rem 2.5rem;
-  border: 1.5px solid var(--border);
-  border-radius: var(--radius-field);
-  font-size: 0.875rem;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  background: var(--surface);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
-}
-
-.search-input:focus {
-  outline: none;
-  border-color: var(--ink);
-  box-shadow: 0 0 0 4px rgba(10, 10, 10, 0.1), 0 4px 12px rgba(10, 10, 10, 0.15);
-  transform: translateY(-1px);
-}
-
-.filter-select {
-  padding: 0.75rem 1rem;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-  color: var(--text-primary);
-  font-size: 0.875rem;
-  cursor: pointer;
-  min-width: 120px;
-}
-
-.filter-select:focus {
-  outline: none;
-  border-color: var(--ink);
-}
-
-/* Filter Icon Buttons */
-.filter-icon-wrapper {
-  position: relative;
-  display: inline-block;
-}
-
-.filter-icon-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0.75rem;
-  border: 1.5px solid var(--border);
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--text-secondary);
-  cursor: pointer;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  width: 40px;
-  height: 40px;
-  position: relative;
-  overflow: hidden;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
-}
-
-.filter-icon-btn::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: -100%;
-  width: 100%;
-  height: 100%;
-  background: linear-gradient(90deg, transparent, rgba(10, 10, 10, 0.1), transparent);
-  transition: left 0.5s;
-}
-
-.filter-icon-btn:hover:not(:disabled)::before {
-  left: 100%;
-}
-
-.filter-icon-btn:hover:not(:disabled) {
-  background: var(--bg);
-  border-color: var(--ink);
-  color: var(--ink);
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(10, 10, 10, 0.15);
-}
-
-.filter-icon-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.filter-icon-btn .material-symbols-outlined {
-  font-size: 20px;
-}
-
-.filter-dropdown-menu {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-field);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
-  min-width: 180px;
-  max-width: 300px;
-  max-height: 400px;
-  overflow-y: auto;
-  z-index: 1000;
-  animation: slideDown 0.2s ease-out;
-}
-
-@keyframes slideDown {
-  from {
-    opacity: 0;
-    transform: translateY(-10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.filter-option {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  padding: 10px 16px;
-  border: none;
-  background: var(--surface);
-  color: var(--text);
-  font-size: 0.875rem;
-  text-align: left;
-  cursor: pointer;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  position: relative;
-  border-left: 3px solid transparent;
-}
-
-.filter-option::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 0;
-  background: rgba(10, 10, 10, 0.06);
-  transition: width 0.3s ease;
-}
-
-.filter-option:hover::before {
-  width: 100%;
-}
-
-.filter-option:hover {
-  background: var(--bg);
-  padding-left: 20px;
-}
-
-.filter-option.active {
-  background: var(--sunken);
-  color: var(--ink);
-  font-weight: 600;
-  border-left-color: var(--ink);
-  padding-left: 20px;
-}
-
-.filter-option .material-symbols-outlined {
-  font-size: 18px;
-  color: var(--muted);
-}
-
-.filter-option.active .material-symbols-outlined {
-  color: var(--ink);
-}
-
-.clear-filters {
-  padding: 0.75rem 1rem;
-}
-
-.view-actions {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-}
-
-/* Sorting Section */
-.sorting-section {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  padding: 1rem 1.5rem;
-  background: var(--bg);
-  border-bottom: 1px solid var(--border);
-}
-
-.sort-label {
-  font-weight: 500;
-  color: var(--muted);
-  font-size: 0.875rem;
-}
-
-.sort-options {
-  display: flex;
-  gap: 0.5rem;
-}
-
-.sort-option {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-  padding: 0.5rem 1rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-  color: var(--ink);
-  font-size: 0.875rem;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.sort-option:hover {
-  border-color: var(--ink);
-  color: var(--ink);
-}
-
-.sort-option.active {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: var(--ink-text);
-}
-
-.sort-option.sort-desc .sort-icon {
-  transform: rotate(180deg);
-}
-
-.sort-icon {
-  font-size: 1rem;
-  transition: transform 0.2s ease;
-}
-
-/* Table */
-.testcases-table {
-  background: var(--surface);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  overflow: hidden;
-  transition: box-shadow 0.3s ease;
-  width: 100%;
-}
-
-.testcases-table:hover {
-  box-shadow: var(--shadow);
-}
-
-.table-container {
-  max-height: 600px;
-  overflow-y: auto;
-  overflow-x: auto;
-  width: 100%;
-}
-
-table {
-  width: 100%;
-  min-width: 0;
-  border-collapse: collapse;
-  table-layout: auto;
-}
-
-thead {
-  position: sticky;
-  top: 0;
-  background: var(--surface);
-  z-index: 10;
-}
-
-th {
-  padding: 1rem;
-  text-align: left;
-  font-weight: 600;
-  color: var(--muted);
-  font-size: 0.875rem;
-  border-bottom: 1px solid var(--border);
-  white-space: nowrap;
-}
-
-td {
-  padding: 1rem;
-  border-bottom: 1px solid var(--border);
-}
-
-.checkbox-column {
-  width: 40px;
-  text-align: center;
-}
-
-.id-column {
-  width: 80px;
-  text-align: center;
-  font-weight: 500;
-  color: var(--muted);
-}
-
-.title-column {
-  min-width: 150px;
-  max-width: 300px;
-}
-
-.type-column,
-.priority-column {
-  width: 120px;
-  text-align: left;
-}
-
-.status-column {
-  width: 80px;
-  text-align: center;
-}
-
-.tables-column {
-  min-width: 150px;
-  max-width: 250px;
-}
-
-.requirements-column {
-  min-width: 150px;
-  max-width: 250px;
-}
-
-.date-column {
-  width: 140px;
-}
-
-.actions-column {
-  width: 140px;
-}
-
-.testcase-row {
-  transition: background-color 0.2s ease;
-}
-
-.testcase-row.row-even {
-  background-color: var(--surface);
-}
-
-.testcase-row.row-odd {
-  background-color: var(--bg);
-}
-
-.testcase-row:hover {
-  background: var(--sunken);
-}
-
-.testcase-row.selected {
-  background: var(--sunken);
-}
-
-.testcase-title {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-}
-
-.testcase-title .title-main {
-  font-weight: 500;
-  color: var(--text);
-}
-
-.testcase-title .title-desc {
-  font-size: 0.75rem;
-  color: var(--muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.testcase-id {
-  font-weight: 500;
-  color: var(--ink);
-  font-size: 0.875rem;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-}
-
-/* Status Icons */
-.status-icon-wrapper {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.status-icon {
-  font-size: 1.5rem;
-  border-radius: 50%;
-}
-
-.status-icon.passed {
-  color: var(--success);
-}
-
-.status-icon.failed {
-  color: var(--danger);
-}
-
-.status-icon.blocked {
-  color: var(--warning);
-}
-
-.status-icon.not_executed {
-  color: var(--muted);
-}
-
-.status-icon.in_progress {
-  color: var(--ink);
-  animation: pulse 2s infinite;
-}
-
-@keyframes pulse {
-  0% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.5;
-  }
-  100% {
-    opacity: 1;
-  }
-}
-
-/* Badges */
-.type-badge,
-.priority-badge {
-  display: inline-block;
-  padding: 0.375rem 0.875rem;
-  border-radius: var(--radius-field);
-  font-size: 0.75rem;
-  font-weight: 600;
-  text-transform: none; /* nhãn tiếng Việt đã đúng chính tả */
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-  transition: all 0.2s ease;
-}
-
-.type-badge:hover,
-.priority-badge:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
-}
-
-.type-badge.unit {
-  background: var(--success-light);
-  color: var(--success-color);
-}
-
-.type-badge.integration {
-  background: var(--info-light);
-  color: var(--info-color);
-}
-
-.type-badge.api {
-  background: var(--primary-light);
-  color: var(--ink);
-}
-
-.type-badge.ui {
-  background: var(--warning-light);
-  color: var(--warning-color);
-}
-
-.type-badge.performance {
-  background: var(--purple-light);
-  color: var(--purple-color);
-}
-
-.type-badge.security {
-  background: var(--error-light);
-  color: var(--error-color);
-}
-
-.priority-badge.critical {
-  background: var(--error-light);
-  color: var(--error-color);
-}
-
-.priority-badge.high {
-  background: var(--warning-light);
-  color: var(--warning-color);
-}
-
-.priority-badge.medium {
-  background: var(--info-light);
-  color: var(--info-color);
-}
-
-.priority-badge.low {
-  background: var(--success-light);
-  color: var(--success-color);
-}
-
-.database-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem;
-}
-
-.table-tag {
-  display: inline-block;
-  padding: 0.25rem 0.5rem;
-  background: var(--sunken);
-  color: var(--muted);
-  border-radius: var(--radius-sm);
-  font-size: 0.75rem;
-}
-
-.no-tables {
-  color: var(--muted);
-  font-style: italic;
-}
-
-.requirement-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem;
-}
-
-.requirement-tag {
-  display: inline-block;
-  padding: 0.25rem 0.5rem;
-  background: var(--sunken);
-  color: var(--ink);
-  border-radius: var(--radius-sm);
-  font-size: 0.75rem;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-}
-
-.no-requirements {
-  color: var(--muted);
-  font-style: italic;
-}
-
-.last-executed {
-  font-size: 0.875rem;
-  color: var(--muted);
-}
-
-.action-buttons {
-  display: flex;
-  gap: 0.25rem;
-}
-
-/* Loading States */
-.loading-state,
-.loading-more {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 3rem;
-  color: var(--text-secondary);
-}
-
-.spinner {
-  width: 2rem;
-  height: 2rem;
-  border: 2px solid var(--border-color);
-  border-top: 2px solid var(--ink);
-  border-radius: 50%;
-  animation: spin 1s linear infinite;
-  margin-bottom: 1rem;
-}
-
-.spinner.small {
-  width: 1.5rem;
-  height: 1.5rem;
-}
-
-.spinning {
-  animation: spin 1s linear infinite;
-}
-
-@keyframes spin {
-  0% {
-    transform: rotate(0deg);
-  }
-  100% {
-    transform: rotate(360deg);
-  }
-}
-
-/* Empty State */
-.empty-state {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 4rem 2rem;
-  text-align: center;
-}
-
-.empty-state .material-symbols-outlined {
-  font-size: 4rem;
-  color: var(--text-tertiary);
-  margin-bottom: 1rem;
-  background: var(--sunken);
-  width: 120px;
-  height: 120px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
-  animation: float 3s ease-in-out infinite;
-  position: relative;
-}
-
-.empty-state .material-symbols-outlined::before {
-  content: '';
-  position: absolute;
-  inset: -10px;
-  border-radius: 50%;
-  background: var(--ink);
-  opacity: 0.1;
-  z-index: -1;
-  animation: pulse 2s ease-in-out infinite;
-}
-
-@keyframes float {
-  0%, 100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-10px);
-  }
-}
-
-@keyframes pulse {
-  0%, 100% {
-    transform: scale(1);
-    opacity: 0.1;
-  }
-  50% {
-    transform: scale(1.1);
-    opacity: 0.2;
-  }
-}
-
-.empty-state h3 {
-  font-size: 1.25rem;
-  background: var(--ink);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-  margin: 0 0 0.5rem 0;
-  font-weight: 700;
-}
-
-.empty-state p {
-  color: var(--text-secondary);
-  margin: 0 0 2rem 0;
-  max-width: 400px;
-}
-
-.empty-state-actions {
-  display: flex;
-  gap: 1rem;
-}
-.empty-state-actions button:hover {
-  opacity: 0.9;
-  border: 1px solid var(--ink);
-  color: var(--text);
-}
-
-/* Bulk Actions */
-.bulk-actions {
-  position: fixed;
-  bottom: 20px;
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  background: var(--surface);
-  padding: 1rem 1.5rem;
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  border: 2px solid var(--ink);
-  width: 80%;
-  max-width: 900px;
-  z-index: 1000;
-  animation: slideUp 0.3s ease-out;
-}
-
-@keyframes slideUp {
-  from {
-    opacity: 0;
-    transform: translateX(-50%) translateY(20px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(-50%) translateY(0);
-  }
-}
-
-.bulk-info {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  color: var(--ink);
-  font-weight: 500;
-}
-
-.bulk-buttons {
-  display: flex;
-  gap: 0.5rem;
-}
-
-.bulk-buttons .btn-danger {
-  background: var(--sunken);
-  color: var(--danger);
-  border: 1px solid var(--danger);
-}
-
-.bulk-buttons .btn-danger:hover:not(:disabled) {
-  background: var(--danger);
-  color: white;
-}
-
-/* Pagination Styles */
-.pagination {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 1rem 1.5rem;
-  border-top: 1px solid var(--border);
-  background: var(--bg);
-}
-
-.pagination-info {
-  color: var(--text-secondary);
-  font-size: 0.875rem;
-}
-
-.pagination-controls {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.page-numbers {
-  display: flex;
-  gap: 0.25rem;
-}
-
-.page-number {
-  padding: 0.5rem 0.75rem;
-  border: 1.5px solid var(--border);
-  background: var(--surface);
-  color: var(--text-primary);
-  border-radius: var(--radius-field);
-  cursor: pointer;
-  font-size: 0.875rem;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
-}
-
-.page-number:hover {
-  border-color: var(--ink);
-  color: var(--ink);
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(10, 10, 10, 0.15);
-}
-
-.page-number.active {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: var(--ink-text);
-  box-shadow: 0 4px 12px rgba(10, 10, 10, 0.25);
-}
-
-.page-number:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.page-size-selector {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.page-size-selector label {
-  color: var(--text-secondary);
-  font-size: 0.875rem;
-}
-
-.page-size-select {
-  padding: 0.5rem;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-  color: var(--text-primary);
-  font-size: 0.875rem;
-}
-
-/* Responsive */
-@media (max-width: 1024px) {
-  .testcase-content {
-    padding: 1rem;
-  }
-
-  .action-buttons-group {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .action-buttons-group .btn-primary,
-  .action-buttons-group .btn-secondary {
-    width: 100%;
-    justify-content: center;
-  }
-
-  .filters-section {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .filter-group {
-    flex-wrap: wrap;
-  }
-
-  .search-input-wrapper {
-    max-width: none;
-  }
-
-  .requirements-column {
-    display: none;
-  }
-}
-
-@media (max-width: 768px) {
-  .navigation-tabs {
-    padding: 0 1rem;
-  }
-
-  .stats-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .sorting-section {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .sort-options {
-    flex-wrap: wrap;
-  }
-
-  .table-container {
-    overflow-x: auto;
-  }
-
-  .bulk-actions {
-    flex-direction: column;
-    gap: 1rem;
-    align-items: stretch;
-    width: 90%;
-  }
-
-  .bulk-buttons {
-    justify-content: center;
-    flex-wrap: wrap;
-  }
-
-  .pagination {
-    flex-direction: column;
-    gap: 1rem;
-  }
-
-  .pagination-controls {
-    order: -1;
-  }
-
-  .page-size-selector {
-    order: 1;
-  }
-}
-.tc-actions-sep { width: 1px; height: 24px; background: var(--border); margin: 0 4px; }
-.export-section {
-  display: flex;
-  justify-content: flex-end;
-  margin-bottom: 1.5rem;
-  padding: 1.5rem;
-  background: var(--surface);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  transition: box-shadow 0.3s ease;
-}
-
-.export-section:hover {
-  box-shadow: var(--shadow);
-}
-
-.action-buttons-group {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  width: 100%;
-}
-
-.export-btn {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.75rem 1.5rem;
-  background: var(--surface);
-  color: var(--ink);
-  border: 1.5px solid var(--ink);
-  border-radius: 999px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  box-shadow: 0 2px 8px rgba(10, 10, 10, 0.15);
-}
-
-.export-btn:hover:not(:disabled) {
-  background: var(--ink);
-  color: var(--ink-text);
-  transform: translateY(-2px);
-  box-shadow: var(--shadow);
-}
-
-.export-btn:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-/* Column Visibility Menu */
-.column-visibility-menu {
-  position: relative;
-}
-
-.column-menu-dropdown {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
-  background: var(--surface);
-  border-radius: var(--radius-field);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
-  border: 1px solid var(--border);
-  min-width: 280px;
-  z-index: 1000;
-  animation: slideDown 0.2s ease-out;
-}
-
-@keyframes slideDown {
-  from {
-    opacity: 0;
-    transform: translateY(-10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.column-menu-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 16px 20px;
-  border-bottom: 1px solid var(--border);
-}
-
-.column-menu-header h4 {
-  margin: 0;
-  font-size: 1rem;
-  font-weight: 600;
-  color: var(--text);
-}
-
-.btn-close-menu {
-  background: none;
-  border: none;
-  padding: 4px;
-  cursor: pointer;
-  color: var(--muted);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--radius-sm);
-  transition: all 0.2s;
-}
-
-.btn-close-menu:hover {
-  background: var(--sunken);
-  color: var(--text);
-}
-
-.column-menu-content {
-  padding: 8px 0;
-  max-height: 300px;
-  overflow-y: auto;
-}
-
-.column-menu-item {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 20px;
-  cursor: pointer;
-  transition: background-color 0.2s;
-  user-select: none;
-}
-
-.column-menu-item:hover:not(.disabled) {
-  background: var(--background-color);
-}
-
-.column-menu-item.disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.column-menu-item input[type="checkbox"] {
-  width: 18px;
-  height: 18px;
-  cursor: pointer;
-  accent-color: #1a365d;
-}
-
-.column-menu-item.disabled input[type="checkbox"] {
-  cursor: not-allowed;
-}
-
-.column-label {
-  flex: 1;
-  font-size: 0.875rem;
-  color: var(--text);
-  font-weight: 500;
-}
-
-.required-badge {
-  font-size: 0.75rem;
-  color: var(--muted);
-  font-style: italic;
-}
-
-.column-menu-footer {
-  padding: 12px 20px;
-  border-top: 1px solid var(--border);
-}
-
-.btn-reset-columns {
-  width: 100%;
-  padding: 8px 16px;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  color: var(--text);
-  font-size: 0.875rem;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.btn-reset-columns:hover {
-  background: var(--sunken);
-  border-color: var(--ink);
-  color: var(--ink);
-}
-</style>
+<style scoped src="./TestcaseManagement.css"></style>

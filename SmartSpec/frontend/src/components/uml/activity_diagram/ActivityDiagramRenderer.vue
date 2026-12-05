@@ -1878,12 +1878,9 @@ export default {
       return new Promise((resolve) => {
         setTimeout(async () => {
           try {
-            console.log('🖼️ ActivityDiagramRenderer: Starting preview generation...')
             const allElements = [...this.positionedNodes]
-            console.log('🖼️ ActivityDiagramRenderer: Elements count:', allElements.length)
             
             if (allElements.length === 0) {
-              console.log('🖼️ ActivityDiagramRenderer: No elements, returning null')
               resolve(null)
               return
             }
@@ -1923,7 +1920,6 @@ export default {
               return
             }
 
-            console.log('🖼️ ActivityDiagramRenderer: Bounds:', bounds)
 
             const padding = 80
             const contentWidth = Math.max(bounds.maxX - bounds.minX + padding * 2, 400)
@@ -1937,7 +1933,6 @@ export default {
               return
             }
 
-            console.log('🖼️ ActivityDiagramRenderer: Content size:', contentWidth, 'x', contentHeight)
 
             const svgString = this.generateExportSVG(bounds, padding, contentWidth, contentHeight)
             
@@ -1967,7 +1962,6 @@ export default {
                 ctx.drawImage(img, 0, 0, contentWidth, contentHeight)
 
                 const base64 = canvas.toDataURL('image/png', 0.8)
-                console.log('🖼️ ActivityDiagramRenderer: Preview generation completed successfully')
                 resolve(base64)
               } catch (error) {
                 console.error('🖼️ ActivityDiagramRenderer: Error drawing image to canvas:', error)
@@ -2897,7 +2891,7 @@ export default {
 
 .toolbar-btn:hover:not(:disabled) {
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
   transform: translateY(-1px);
   box-shadow: 0 4px 12px rgba(10, 10, 10, 0.2);
 }
@@ -2908,7 +2902,7 @@ export default {
 
 .toolbar-btn.active {
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
   box-shadow: 0 2px 8px rgba(10, 10, 10, 0.2);
 }
 
@@ -2976,13 +2970,13 @@ export default {
   align-items: center;
   gap: 6px;
   padding: 4px 10px;
-  background: rgba(255, 255, 255, 0.6);
+  background: color-mix(in srgb, var(--surface) 60%, transparent);
   border-radius: var(--radius-sm);
   transition: all 0.3s ease;
 }
 
 .status-item:hover {
-  background: rgba(255, 255, 255, 0.9);
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
   transform: translateY(-1px);
 }
 
@@ -3024,14 +3018,14 @@ export default {
 }
 
 .node-action {
-  fill: white;
+  fill: var(--surface);
   stroke: var(--ink);
   stroke-width: 2;
 }
 
 .node-decision,
 .node-merge {
-  fill: white;
+  fill: var(--surface);
   stroke: var(--ink);
   stroke-width: 2;
 }
@@ -3044,7 +3038,7 @@ export default {
 }
 
 .node-object {
-  fill: white;
+  fill: var(--surface);
   stroke: var(--warning);
   stroke-width: 2;
 }
@@ -3403,7 +3397,7 @@ export default {
 }
 
 .management-modal-content {
-  background: white;
+  background: var(--surface);
   border-radius: var(--radius);
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
   width: 90%;
@@ -3476,7 +3470,7 @@ export default {
 }
 
 .tab-btn.active {
-  background: white;
+  background: var(--surface);
   color: var(--ink);
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
 }
@@ -3549,7 +3543,7 @@ export default {
 }
 
 .item-card:hover {
-  background: white;
+  background: var(--surface);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
   border-color: var(--border-strong);
 }
@@ -3589,7 +3583,7 @@ export default {
 
 .lane-badge {
   padding: 2px 8px;
-  background: #fef3c7;
+  background: var(--warning-soft);
   color: var(--danger);
   border-radius: var(--radius-sm);
   font-size: 12px;
@@ -3664,7 +3658,7 @@ export default {
 }
 
 .form-modal-content {
-  background: white;
+  background: var(--surface);
   border-radius: var(--radius);
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
   width: 90%;
@@ -3741,7 +3735,7 @@ export default {
   padding: 10px 20px;
   border: 1.5px solid var(--border);
   border-radius: 999px;
-  background: white;
+  background: var(--surface);
   color: var(--text);
   font-size: 14px;
   font-weight: 500;
@@ -3759,7 +3753,7 @@ export default {
   border: none;
   border-radius: 999px;
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
   font-size: 14px;
   font-weight: 500;
   cursor: pointer;
@@ -3797,7 +3791,7 @@ export default {
 
 .btn-manage {
   background: var(--ink);
-  color: white;
+  color: var(--ink-text);
   border: none;
 }
 
@@ -3824,4 +3818,17 @@ export default {
     opacity: 1;
   }
 }
+
+/* Nền tối: màu vẽ cố định trong SVG (kể cả màu gắn từ script) đổi theo theme. Ảnh xem trước và tệp PNG/SVG xuất ra
+   dựng chuỗi SVG riêng với màu sáng nên không bị ảnh hưởng. */
+:global(:root[data-theme='dark'] .activity-diagram-renderer [stroke='#e5e7eb']),
+:global(:root[data-theme='dark'] .activity-diagram-renderer [stroke='#d1d5db']) { stroke: var(--border); }
+:global(:root[data-theme='dark'] .activity-diagram-renderer [fill='#374151']),
+:global(:root[data-theme='dark'] .activity-diagram-renderer [fill='#1f2937']),
+:global(:root[data-theme='dark'] .activity-diagram-renderer [fill='#1e40af']) { fill: var(--muted); }
+:global(:root[data-theme='dark'] .activity-diagram-renderer [stroke='#374151']),
+:global(:root[data-theme='dark'] .activity-diagram-renderer [stroke='#1f2937']) { stroke: var(--muted); }
+:global(:root[data-theme='dark'] .activity-diagram-renderer [fill='white']),
+:global(:root[data-theme='dark'] .activity-diagram-renderer [fill='#ffffff']),
+:global(:root[data-theme='dark'] .activity-diagram-renderer [fill='#fff']) { fill: var(--surface); }
 </style>

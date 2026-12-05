@@ -94,7 +94,23 @@ export class SyncEngine {
   /** Number of WorkHub projects being created by us right now: discovery must not mistake them for people's projects. */
   private provisioning = 0;
 
-  constructor(private cfg: Config, private store: Store, private wh: WorkHubClient) {}
+  constructor(private cfg: Config, private store: Store, private wh: WorkHubClient) {
+    wh.onRevoked = (pat) => this.forgetRevoked(pat);
+  }
+
+  /**
+   * WorkHub no longer accepts this person's integration token (revoked there, or the account was locked/recreated):
+   * forget the link so SmartSpec shows "not linked" and links again on the next sign-in, instead of failing every sync.
+   */
+  forgetRevoked(pat: string) {
+    for (const u of this.store.allUsers()) {
+      let token = "";
+      try { token = decrypt(u.token_enc, this.cfg.secret); } catch { continue; }
+      if (token !== pat) continue;
+      this.store.deleteUser(u.ss_user_id);
+      console.warn(`integration token of ${u.email} was refused by WorkHub: link removed, waiting for the next sign-in`);
+    }
+  }
 
   // ---------- account linking ----------
 

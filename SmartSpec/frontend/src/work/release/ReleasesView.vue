@@ -23,15 +23,20 @@ const environments = ref(['preview'])
 
 async function load() {
   try {
+    let sprintErr = null
     const [r, s, st] = await Promise.all([
       axiosClient.get(`${base.value}/releases`),
-      axiosClient.get(`${base.value}/sprints`).catch(() => ({ data: { data: [] } })),
+      axiosClient.get(`${base.value}/sprints`).catch((e) => {
+        sprintErr = e
+        return { data: { data: [] } }
+      }),
+      // cài đặt deploy chỉ người quản lý đọc được: không có thì dùng môi trường mặc định
       axiosClient.get(`${base.value}/settings`).catch(() => null),
     ])
     releases.value = r.data.data
     sprints.value = s.data.data ?? []
     if (st) environments.value = st.data.data.environments
-    error.value = null
+    error.value = sprintErr ? apiError(sprintErr, 'Không tải được danh sách sprint (không chọn được sprint cho bản phát hành)') : null
   } catch (e) {
     error.value = apiError(e, 'Không tải được bản phát hành')
     releases.value ??= []

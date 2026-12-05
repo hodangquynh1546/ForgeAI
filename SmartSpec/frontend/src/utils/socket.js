@@ -26,9 +26,11 @@ export function initSocketConnection() {
       socket.emit("join_system_logs")
     })
     socket.on("log_event", (event) => {
+      // eslint-disable-next-line no-console -- chỉ in ở môi trường dev
       if (import.meta.env.DEV) console.debug(event.projectId ? "📘 [Project Log Event]:" : "🌍 [System Log Event]:", event)
     })
     socket.on("disconnect", () => {
+      // eslint-disable-next-line no-console -- chỉ in ở môi trường dev
       if (import.meta.env.DEV) console.debug("Socket disconnected")
     })
   }

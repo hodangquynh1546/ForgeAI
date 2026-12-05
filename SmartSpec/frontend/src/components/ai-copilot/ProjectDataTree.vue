@@ -209,7 +209,6 @@ const loadData = async () => {
         // Parse response: could be usecasesRes.data.data or usecasesRes.data
         const usecasesData = usecasesRes.data?.data || usecasesRes.data || []
         treeData.value.usecases = Array.isArray(usecasesData) ? usecasesData : []
-        console.log('✅ Loaded use cases:', treeData.value.usecases.length)
       } catch (error) {
         console.error('Error loading use cases:', error)
         treeData.value.usecases = []
@@ -223,7 +222,6 @@ const loadData = async () => {
       // Parse response: could be testcasesRes.data.data or testcasesRes.data
       const testcasesData = testcasesRes.data?.data || testcasesRes.data || []
       treeData.value.testcases = Array.isArray(testcasesData) ? testcasesData : []
-      console.log('✅ Loaded test cases:', treeData.value.testcases.length)
     } catch (error) {
       console.error('Error loading test cases:', error)
       treeData.value.testcases = []
@@ -259,7 +257,6 @@ const loadData = async () => {
               }))
             }))
           }
-          console.log('✅ Loaded database with', db.tables?.length || 0, 'tables')
         } else {
           treeData.value.database = null
         }
@@ -273,12 +270,6 @@ const loadData = async () => {
     // TODO: Load from inputs API if needed
     treeData.value.requirements = []
     
-    console.log('✅ Project data loaded:', {
-      usecases: treeData.value.usecases.length,
-      testcases: treeData.value.testcases.length,
-      database: treeData.value.database ? 'loaded' : 'none',
-      requirements: treeData.value.requirements.length
-    })
   } catch (error) {
     console.error('Error loading project data:', error)
   } finally {
@@ -305,7 +296,6 @@ const handleItemDeleted = async (item, type) => {
         appAlert('Không tìm thấy mã use case')
         return
       }
-      console.log('Deleting usecase:', { versionId: props.versionId, usecaseId })
       await usecaseApi.deleteUsecase(props.versionId, usecaseId)
     } else if (type === 'testcase') {
       await testcaseApi.deleteTestCase(item._id)

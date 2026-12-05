@@ -3,13 +3,17 @@ import { UserController } from "./controller";
 import { requireAuthorizedUser, requireInteractiveSession, requireRole } from "../../../middlewares/auth";
 import User from "../../../../../internal/model/user";
 import { projectQuotaOf } from "../../../shared/projectQuota";
+import { emailOffOf, parseEmailOff } from "../../../shared/emailPrefs";
 
 const THEMES = ["light", "dark", "system"];
 const LANGS = ["vi", "en", "ja"];
 const prefsOf = (u: any) => ({
   theme: THEMES.includes(u?.setting?.theme) ? u.setting.theme : "light",
   language: LANGS.includes(u?.setting?.language) ? u.setting.language : "vi",
+  pinnedProjects: (u?.setting?.pinned_projects ?? []).map(String),
+  emailOff: emailOffOf(u), // loại email không bắt buộc người dùng đã tắt (shared/emailPrefs.ts)
 });
+const MAX_PINS = 20;
 
 const initUserRoute: (controller: UserController) => express.Router = (
   controller
@@ -35,6 +39,19 @@ const initUserRoute: (controller: UserController) => express.Router = (
     if (req.body?.language !== undefined) {
       if (!LANGS.includes(req.body.language)) return void res.status(400).json({ success: false, message: "Ngôn ngữ phải là vi, en hoặc ja" });
       $set["setting.language"] = req.body.language;
+    }
+    // Dự án ghim lên đầu trang chủ: danh sách mã dự án theo thứ tự ghim
+    if (req.body?.pinnedProjects !== undefined) {
+      const ids = req.body.pinnedProjects;
+      if (!Array.isArray(ids) || ids.length > MAX_PINS || !ids.every((x: any) => typeof x === "string" && /^[a-f0-9]{24}$/i.test(x))) {
+        return void res.status(400).json({ success: false, message: `Danh sách dự án ghim không hợp lệ (tối đa ${MAX_PINS} dự án)` });
+      }
+      $set["setting.pinned_projects"] = Array.from(new Set(ids));
+    }
+    if (req.body?.emailOff !== undefined) {
+      const off = parseEmailOff(req.body.emailOff);
+      if (!off) return void res.status(400).json({ success: false, message: "Danh sách loại email không hợp lệ" });
+      $set["setting.email_off"] = off;
     }
     const u: any = await User.findByIdAndUpdate(req.getSubject(), { $set }, { new: true }).select("setting").lean();
     res.json({ success: true, data: prefsOf(u) });

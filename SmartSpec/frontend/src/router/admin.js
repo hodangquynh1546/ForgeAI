@@ -12,9 +12,12 @@ const adminRoutes = [
       { path: '', name: 'AdminDashboard', component: () => import('../admin/OverviewView.vue') },
       { path: 'users', name: 'AdminUsers', component: () => import('../admin/UsersView.vue') },
       { path: 'users/:id', name: 'AdminUser', component: () => import('../admin/UserDetailView.vue') },
+      { path: 'plans', name: 'AdminPlans', component: () => import('../admin/PlansView.vue') },
+      { path: 'support', name: 'AdminSupport', component: () => import('../admin/SupportView.vue') },
       { path: 'projects', name: 'AdminProjects', component: () => import('../admin/ProjectsView.vue') },
       { path: 'ai', name: 'AdminAi', component: () => import('../admin/AiView.vue') },
       { path: 'logs', name: 'AdminLogs', component: () => import('../admin/LogsView.vue') },
+      { path: 'system', name: 'AdminSystem', component: () => import('../admin/SystemView.vue') },
     ],
   },
 ]

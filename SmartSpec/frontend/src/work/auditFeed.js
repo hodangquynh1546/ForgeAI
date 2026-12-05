@@ -18,6 +18,10 @@ export async function loadWorkAudit(ssProjectId, size = 200) {
   }
   if (!whId) return { items: [], note: null }
   try {
+    // Chỉ quản lý dự án (UPDATE_PROJECT) đọc được nhật ký: hỏi quyền trước để thành viên thường không gọi rồi nhận 403
+    // (mỗi lần mở tab Nhật ký trước đây sinh một cảnh báo "Missing project permission" bên WorkHub).
+    const project = await wh(`/api/projects/${whId}`)
+    if (!(project?.permissions ?? []).includes('UPDATE_PROJECT')) return { items: [], note: 'Nhật ký phần Công việc chỉ hiện với quản lý dự án.' }
     const page = await wh(`/api/projects/${whId}/audit-log?size=${size}`)
     // Dự án Công việc được tạo kèm dự án Đặc tả: nhật ký Đặc tả đã có dòng "đã tạo dự án", bỏ bản trùng bên Công việc
     const items = (page.items ?? []).filter((e) => !/^project[._]create$/i.test(String(e.action ?? '')))

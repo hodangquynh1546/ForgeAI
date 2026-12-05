@@ -3,6 +3,7 @@ import { Router, Request, Response, NextFunction } from "express";
 import { VersionController } from "./controller";
 import { requireAuthorizedUser } from "../../../middlewares/auth";
 import { guardProjectResources } from "../../../middlewares/projectAccess";
+import { compareVersions } from "../domain/compare";
 
 export default function initVersionRoute(controller: VersionController) {
   const router = Router();
@@ -61,6 +62,17 @@ export default function initVersionRoute(controller: VersionController) {
     (req: Request, res: Response, next: NextFunction) =>
       controller.rollbackVersion(req as any, res, next)
   );
+
+  // So sánh với phiên bản khác cùng dự án: GET /:versionId/compare/:otherId (versionId = bản mới, otherId = bản cũ)
+  router.get("/:versionId/compare/:otherId", async (req: Request, res: Response) => {
+    try {
+      const data = await compareVersions(req.params.otherId, req.params.versionId);
+      if (!data) return void res.status(404).json({ success: false, message: "Không tìm thấy hai phiên bản cùng dự án để so sánh" });
+      res.json({ success: true, data });
+    } catch (e: any) {
+      res.status(500).json({ success: false, message: e?.message ?? "Lỗi" });
+    }
+  });
 
   // ✅ Version Actions
   router.post(

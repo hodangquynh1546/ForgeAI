@@ -94,7 +94,8 @@
           </div>
         </div>
 
-        <MyAiUsage />
+        <!-- quản trị viên không dùng AI theo hạn mức người dùng: không hiện khối mức dùng của mình -->
+        <MyAiUsage v-if="!isAdminAccount" />
 
         <div class="security-section">
           <h3>Bảo mật</h3>
@@ -248,15 +249,10 @@ export default {
     await this.fetchUser()
 
     // Debug sau khi fetch user
-    console.log('🔍 After fetchUser:', {
-      avatar_url: this.localUser.avatar_url,
-      fullUrl: this.getFullAvatarUrl(this.localUser.avatar_url),
-    })
   },
   methods: {
     // Lấy full URL cho avatar
     getFullAvatarUrl(avatarUrl) {
-      console.log('🖼️ Original avatar_url from DB:', avatarUrl)
 
       if (!avatarUrl) return ''
       if (avatarUrl.startsWith('http')) return avatarUrl
@@ -267,7 +263,6 @@ export default {
       const baseUrl = (import.meta.env.VITE_BACKEND_URL ?? 'http://localhost:8000')
       const fullUrl = `${baseUrl}${cleanUrl}`
 
-      console.log('🔗 Constructed avatar URL:', fullUrl)
       return fullUrl
     },
 
@@ -293,9 +288,6 @@ export default {
         const user = res.data?.data
         
         // Debug: Log toàn bộ response để kiểm tra
-        console.log('📥 Full API Response:', res.data)
-        console.log('👤 User data:', user)
-        console.log('📅 User.dob raw:', user?.dob, 'Type:', typeof user?.dob)
         
         if (!user) {
           console.warn('⚠️ No user data in response')
@@ -306,18 +298,15 @@ export default {
         
         // Xử lý dob từ nhiều format khác nhau
         if (user.dob) {
-          console.log('🔍 Processing dob:', user.dob)
           
           // Case 1: Đã là string YYYY-MM-DD
           if (typeof user.dob === 'string') {
             if (/^\d{4}-\d{2}-\d{2}$/.test(user.dob)) {
               // Format YYYY-MM-DD
               formatted = user.dob
-              console.log('✅ Found YYYY-MM-DD format:', formatted)
             } else if (/^\d{4}-\d{2}-\d{2}T/.test(user.dob)) {
               // Format ISO string YYYY-MM-DDTHH:mm:ss.sssZ
               formatted = user.dob.split('T')[0]
-              console.log('✅ Found ISO format, extracted:', formatted)
             } else {
               // Thử parse như ISO string
           const d = new Date(user.dob)
@@ -327,7 +316,6 @@ export default {
                 const month = String(d.getUTCMonth() + 1).padStart(2, '0')
                 const day = String(d.getUTCDate()).padStart(2, '0')
                 formatted = `${year}-${month}-${day}`
-                console.log('✅ Parsed from string (UTC) to:', formatted)
               } else {
                 console.warn('⚠️ Cannot parse dob string:', user.dob)
               }
@@ -342,14 +330,12 @@ export default {
               const month = String(d.getUTCMonth() + 1).padStart(2, '0')
               const day = String(d.getUTCDate()).padStart(2, '0')
               formatted = `${year}-${month}-${day}`
-              console.log('✅ Parsed from Date object (UTC) to:', formatted)
             }
           }
           // Case 3: Có thể là object với các field day, month, year
           else if (typeof user.dob === 'object' && user.dob.day && user.dob.month && user.dob.year) {
             const { day, month, year } = user.dob
             formatted = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
-            console.log('✅ Constructed from object to:', formatted)
           }
           // Case 4: Fallback - thử parse bất kỳ giá trị nào
           else {
@@ -360,7 +346,6 @@ export default {
               const month = String(d.getUTCMonth() + 1).padStart(2, '0')
               const day = String(d.getUTCDate()).padStart(2, '0')
               formatted = `${year}-${month}-${day}`
-              console.log('✅ Fallback parse (UTC) to:', formatted)
             } else {
               console.error('❌ Cannot parse dob:', user.dob)
             }
@@ -376,7 +361,6 @@ export default {
           if (parts.length === 3) {
             const [year, month, day] = parts.map(Number)
             dobObject = { day, month, year }
-            console.log('✅ Final dobObject:', dobObject)
           }
         }
 
@@ -391,8 +375,6 @@ export default {
         this.formattedDOB = formatted
         this.twoFAEnabled = user.isTwoFactorEnabled || false
         
-        console.log('✅ Final formattedDOB:', this.formattedDOB)
-        console.log('✅ Final localUser.dob:', this.localUser.dob)
       } catch (err) {
         console.error('❌ Error fetching user:', err.response?.data || err.message)
         this.showNotification({

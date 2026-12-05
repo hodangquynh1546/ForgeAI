@@ -266,7 +266,6 @@ export default {
       try {
         await navigator.clipboard.writeText(this.generateTableSQL())
         // You might want to add a toast notification here
-        console.log('SQL copied to clipboard')
       } catch (err) {
         console.error('Failed to copy SQL:', err)
       }

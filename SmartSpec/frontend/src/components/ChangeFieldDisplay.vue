@@ -21,94 +21,48 @@
   </div>
 </template>
 
-<script>
+<script setup>
+import { computed } from 'vue'
 import FieldValueRenderer from './FieldValueRenderer.vue'
 import { fieldLabel } from '@/utils/fieldLabels'
 import { isVisibleEntry } from '@/utils/hideTechnical'
 
-export default {
-  name: 'ChangeFieldDisplay',
-  components: {
-    FieldValueRenderer,
-  },
-  props: {
-    data: {
-      type: Object,
-      required: true,
-    },
-    entityType: {
-      type: String,
-      default: '',
-    },
-  },
-  computed: {
-    filteredData() {
-      // Chỉ lấy các trường cần thiết dựa trên entityType
-      const importantFields = this.getImportantFields()
-      const filtered = {}
-      
-      for (const key in this.data) {
-        if ((importantFields.includes(key) || this.shouldIncludeField(key)) && isVisibleEntry(key, this.data[key])) {
-          filtered[key] = this.data[key]
-        }
-      }
-      
-      return filtered
-    },
-  },
-  methods: {
-    getImportantFields() {
-      const fieldMap = {
-        requirement: ['name', 'goal', 'priority', 'role', 'tasks'],
-        input: ['name', 'type', 'description', 'format'],
-        output: ['name', 'type', 'description', 'format'],
-        database: ['name', 'description'],
-        table: ['name', 'description', 'columns'],
-        column: ['name', 'type', 'nullable', 'is_primary_key'],
-        relationship: ['from_table', 'to_table', 'type'],
-        testcase: ['title', 'description', 'status', 'priority', 'test_type'],
-        uml: ['name', 'description', 'type'],
-        activity_diagram: ['name', 'description', 'nodes', 'edges'],
-        sequence_diagram: ['name', 'description', 'lifelines', 'messages'],
-        usecase_diagram: ['name', 'description', 'actors', 'usecases'],
-      }
-      
-      return fieldMap[this.entityType] || ['name', 'description', 'id']
-    },
-    shouldIncludeField(key) {
-      // Loại bỏ các trường không cần thiết
-      const excludeFields = [
-        '_id',
-        '__v',
-        'created_at',
-        'updated_at',
-        'created_by',
-        'updated_by',
-        'position',
-        'metadata',
-        'internal',
-      ]
-      
-      return !excludeFields.includes(key) && !key.startsWith('_')
-    },
-    isImportantField(key) {
-      return this.getImportantFields().includes(key)
-    },
-    getFieldClass(key) {
-      return {
-        'field-important': this.isImportantField(key),
-        'field-secondary': !this.isImportantField(key),
-      }
-    },
-    formatFieldName(key) {
-      // Format field name để hiển thị đẹp hơn
-      return fieldLabel(key)
-    },
-    getFieldComponent() {
-      return 'FieldValueRenderer'
-    },
-  },
+const props = defineProps({
+  data: { type: Object, required: true },
+  entityType: { type: String, default: '' },
+})
+
+// Trường quan trọng theo loại đối tượng (luôn hiện, gắn nhãn "Quan trọng")
+const FIELD_MAP = {
+  requirement: ['name', 'goal', 'priority', 'role', 'tasks'],
+  input: ['name', 'type', 'description', 'format'],
+  output: ['name', 'type', 'description', 'format'],
+  database: ['name', 'description'],
+  table: ['name', 'description', 'columns'],
+  column: ['name', 'type', 'nullable', 'is_primary_key'],
+  relationship: ['from_table', 'to_table', 'type'],
+  testcase: ['title', 'description', 'status', 'priority', 'test_type'],
+  uml: ['name', 'description', 'type'],
+  activity_diagram: ['name', 'description', 'nodes', 'edges'],
+  sequence_diagram: ['name', 'description', 'lifelines', 'messages'],
+  usecase_diagram: ['name', 'description', 'actors', 'usecases'],
 }
+// Trường kỹ thuật không hiện
+const EXCLUDE = ['_id', '__v', 'created_at', 'updated_at', 'created_by', 'updated_by', 'position', 'metadata', 'internal']
+
+const importantFields = computed(() => FIELD_MAP[props.entityType] || ['name', 'description', 'id'])
+const shouldIncludeField = (key) => !EXCLUDE.includes(key) && !key.startsWith('_')
+const isImportantField = (key) => importantFields.value.includes(key)
+const getFieldClass = (key) => ({ 'field-important': isImportantField(key), 'field-secondary': !isImportantField(key) })
+const formatFieldName = (key) => fieldLabel(key)
+
+const filteredData = computed(() => {
+  const out = {}
+  for (const key in props.data) {
+    if ((isImportantField(key) || shouldIncludeField(key)) && isVisibleEntry(key, props.data[key])) out[key] = props.data[key]
+  }
+  return out
+})
 </script>
 
 <style scoped>

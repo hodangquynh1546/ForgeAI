@@ -110,8 +110,8 @@ async function savePolicy() {
   saving.value = true
   try {
     await axiosClient.put(`/api/admin/users/${id.value}/ai-policy`, policyBody(policy.value))
-    toast.success('Đã lưu giới hạn AI')
-    await Promise.all([loadPolicy(), loadOverview()])
+    toast.success(account.value.planId ? 'Đã lưu giới hạn AI, tài khoản chuyển sang Tuỳ chỉnh' : 'Đã lưu giới hạn AI')
+    await Promise.all([loadPolicy(), loadOverview(), loadAccount()])
   } catch (e) {
     toast.error(apiError(e, 'Không lưu được giới hạn'))
   } finally {
@@ -197,11 +197,37 @@ const ROLE = { owner: 'Chủ dự án', editor: 'Người chỉnh sửa', viewer
 // Giới hạn số dự án + giá thuê bao của tài khoản. Người dùng tự tạo dự án hoặc nhận lời mời trong giới hạn này.
 const account = ref({ maxProjects: '', monthlyPrice: '', projectsUsed: 0, busy: false })
 const currency = ref('VND')
+const plans = ref([])
+const planChoice = ref('') // gói đang chọn trong ô (chưa áp dụng); '' = Tuỳ chỉnh
 async function loadAccount() {
-  const [{ data: a }, { data: b }] = await Promise.all([axiosClient.get('/api/admin/accounts'), axiosClient.get('/api/admin/billing')])
+  const [{ data: a }, { data: b }, { data: pl }] = await Promise.all([
+    axiosClient.get('/api/admin/accounts'),
+    axiosClient.get('/api/admin/billing'),
+    axiosClient.get('/api/admin/plans'),
+  ])
   const mine = a.data.find((x) => x.id === id.value) ?? {}
-  account.value = { maxProjects: mine.maxProjects ?? '', monthlyPrice: mine.monthlyPrice ?? '', projectsUsed: mine.projectsUsed ?? 0, busy: false, defaultPrice: b.data.defaultPrice }
+  account.value = { maxProjects: mine.maxProjects ?? '', monthlyPrice: mine.monthlyPrice ?? '', projectsUsed: mine.projectsUsed ?? 0, busy: false, defaultPrice: b.data.defaultPrice, planId: mine.planId ?? null }
   currency.value = b.data.currency
+  plans.value = pl.data.plans
+  planChoice.value = mine.planId ?? ''
+}
+const currentPlan = computed(() => plans.value.find((p) => p.id === account.value.planId) ?? null)
+const planMoney = (v) => `${fmtNumber(v)} ${currency.value}`
+async function applyPlan() {
+  const target = plans.value.find((p) => p.id === planChoice.value)
+  const msg = target
+    ? `Gán gói ${target.name} cho tài khoản này? Giá, số dự án tối đa và giới hạn AI được thay bằng giá trị của gói (phạm vi dự án dùng AI giữ nguyên).`
+    : 'Chuyển tài khoản sang Tuỳ chỉnh? Giá trị hiện tại giữ nguyên, sau này sửa gói sẽ không áp vào tài khoản này nữa.'
+  if (!(await appConfirm(msg, { confirmLabel: target ? 'Gán gói' : 'Chuyển' }))) return
+  account.value.busy = true
+  try {
+    await axiosClient.put(`/api/admin/users/${id.value}/plan`, { planId: planChoice.value || null })
+    toast.success(target ? `Đã gán gói ${target.name}` : 'Đã chuyển sang Tuỳ chỉnh')
+    await Promise.all([loadAccount(), loadPolicy(), loadOverview()])
+  } catch (e) {
+    toast.error(apiError(e, 'Không gán được gói'))
+    account.value.busy = false
+  }
 }
 async function saveAccount() {
   account.value.busy = true
@@ -350,6 +376,19 @@ const workTotals = computed(() => {
             </tbody>
           </table>
         </div>
+        <form class="ad-add-member" @submit.prevent="applyPlan">
+          <span class="material-symbols-outlined" aria-hidden="true">workspace_premium</span>
+          <label>Gói tài khoản
+            <select v-model="planChoice">
+              <option value="">Tuỳ chỉnh (đặt riêng)</option>
+              <option v-for="p in plans" :key="p.id" :value="p.id">{{ p.name }} · {{ planMoney(p.monthlyPrice) }}/tháng</option>
+            </select>
+          </label>
+          <button class="wk-btn wk-btn-small" type="submit" :disabled="account.busy || planChoice === (account.planId ?? '')">Áp dụng</button>
+          <span class="wk-small wk-muted">
+            {{ currentPlan ? `Đang dùng gói ${currentPlan.name}. Sửa riêng số dự án, giá hoặc giới hạn AI bên dưới sẽ chuyển sang Tuỳ chỉnh.` : 'Đang ở Tuỳ chỉnh: giá và giới hạn đặt riêng.' }}
+          </span>
+        </form>
         <form class="ad-add-member" @submit.prevent="saveAccount">
           <span class="material-symbols-outlined" aria-hidden="true">tune</span>
           <label>Số dự án tối đa

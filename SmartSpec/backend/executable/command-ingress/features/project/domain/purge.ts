@@ -18,6 +18,8 @@ import Usecase from "../../../../../internal/model/usecase";
 import UsecaseDiagram from "../../../../../internal/model/usecase_diagram";
 import Version from "../../../../../internal/model/version";
 import WorkDesignDoc from "../../../../../internal/model/work_design_doc";
+import EntityRevision from "../../../../../internal/model/entity_revision";
+import SpecComment from "../../../../../internal/model/spec_comment";
 
 /**
  * Xoá vĩnh viễn một dự án đã ở thùng rác: mọi dữ liệu gắn `project_id` (đặc tả, sơ đồ, CSDL, test case, nhập liệu,
@@ -27,7 +29,7 @@ import WorkDesignDoc from "../../../../../internal/model/work_design_doc";
  */
 const MODELS = [
   Usecase, Testcase, UsecaseDiagram, ActivityDiagram, SequenceDiagram, Database, Preview, Input, ProjectLog, AiCopilotChat,
-  AiRun, CiReport, Release, Deployment, DeployError, DeploySetting, WorkDesignDoc, Version,
+  AiRun, CiReport, Release, Deployment, DeployError, DeploySetting, WorkDesignDoc, EntityRevision, SpecComment, Version,
 ] as const;
 
 export async function purgeProject(projectId: string | Types.ObjectId): Promise<Record<string, number>> {

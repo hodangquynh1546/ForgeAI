@@ -93,3 +93,16 @@ describe("design export → Markdown/Mermaid", () => {
     expect(slug("Kịch bản Thanh toán!")).toBe("kich-ban-thanh-toan");
   });
 });
+
+describe("tài liệu tải về (standalone)", () => {
+  it("không có dòng WorkHub, không sơ đồ Mermaid, không cắt bớt", () => {
+    const db = { name: "Shop", tables: [{ name: "users", columns: [{ name: "id", type: "uuid" }] }], relationships: [] };
+    const d = databaseDocument(db, new Map(), { standalone: true });
+    expect(d).not.toMatch(/WorkHub/);
+    expect(d).not.toMatch(/mermaid/);
+    expect(d).toMatch(/Từ điển dữ liệu/);
+    const long = Array.from({ length: 400 }, (_, i) => ({ name: `UC ${i}`, description: "x".repeat(400) }));
+    expect(srsDocument("Shop", "1.0", long, { standalone: true })).not.toMatch(/đã cắt bớt/);
+    expect(srsDocument("Shop", "1.0", long)).toMatch(/đã cắt bớt/);
+  });
+});

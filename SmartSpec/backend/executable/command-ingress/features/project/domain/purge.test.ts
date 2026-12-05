@@ -8,6 +8,7 @@ const KEPT = new Set([
   "api_usage.ts", // lịch sử chi phí AI cho báo cáo quản trị
   "ai_resource_group.ts", // nhóm hạn mức tham chiếu nhiều dự án
   "github_installation.ts", // lần cài GitHub App dùng chung cho nhiều dự án
+  "support_message.ts", // tin nhắn hỗ trợ của người dùng; project_id chỉ là ngữ cảnh trang đang mở, không thuộc dự án
 ]);
 
 describe("xoá vĩnh viễn dự án", () => {

@@ -135,7 +135,15 @@ public class IssueService {
 		issue.setDescription(Strings.trimToNull(request.description()));
 		issue.setParentId(request.parentId());
 		issue.setPriority((request.priority() != null) ? request.priority() : IssuePriority.MEDIUM);
-		issue.setAssigneeId(request.assigneeId());
+		UUID assignee = request.assigneeId();
+		if (assignee == null && request.parentId() != null) {
+			// việc con mới chưa chọn người: nhận người phụ trách của task cha
+			Issue parent = issues.findById(request.parentId()).orElse(null);
+			if (parent != null && cascadesAssignee(parent.getType())) {
+				assignee = parent.getAssigneeId();
+			}
+		}
+		issue.setAssigneeId(assignee);
 		issue.setStartDate(request.startDate());
 		issue.setDueDate(request.dueDate());
 		issue.setStoryPoints(request.storyPoints());
@@ -433,12 +441,36 @@ public class IssueService {
 		UUID previous = issue.getAssigneeId();
 		issue.setAssigneeId(assigneeId);
 		history.saveTo(activity);
+		cascadeAssignee(userId, issue, assigneeId);
 		if (assigneeId != null && !assigneeId.equals(previous)) {
 			notifications.notify(assigneeId, NotificationType.ISSUE_ASSIGNED,
 					"Bạn được giao " + IssueMapper.key(loaded.access().project(), issue) + ": " + issue.getTitle(), null,
 					"/issues/" + issue.getId(), issue.getProjectId(), userId, null);
 		}
 		return mapper.toResponse(loaded.access().project(), issue, true);
+	}
+
+	/**
+	 * Giao task cha (story/task/bug/spike) cho ai thì mọi việc con của nó cũng giao cho người đó (bỏ giao cũng vậy).
+	 * Epic/Feature không lan xuống: con của chúng là các story thường do nhiều người làm.
+	 */
+	private void cascadeAssignee(UUID userId, Issue parent, UUID assigneeId) {
+		if (!cascadesAssignee(parent.getType())) {
+			return;
+		}
+		for (Issue child : issues.findAllByParentIdOrderByBacklogRankAscIdAsc(parent.getId())) {
+			if (Objects.equals(child.getAssigneeId(), assigneeId)) {
+				continue;
+			}
+			History h = new History(child.getId(), userId);
+			h.value("assignee", userName(child.getAssigneeId()), userName(assigneeId));
+			child.setAssigneeId(assigneeId);
+			h.saveTo(activity);
+		}
+	}
+
+	private static boolean cascadesAssignee(IssueType type) {
+		return type != null && type != IssueType.EPIC && type != IssueType.FEATURE;
 	}
 
 	// ---- backlog order ----

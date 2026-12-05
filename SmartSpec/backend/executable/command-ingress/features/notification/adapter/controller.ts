@@ -8,7 +8,6 @@ import responseValidationError from "../../../shared/response";
 import { HttpRequest } from "../../../types";
 import { handleServiceResponse } from "../../../services/httpHandlerResponse";
 import { StatusCodes } from "http-status-codes";
-import { th } from "@faker-js/faker/.";
 import user from "@/internal/model/user";
 
 class NotificationController extends BaseController {

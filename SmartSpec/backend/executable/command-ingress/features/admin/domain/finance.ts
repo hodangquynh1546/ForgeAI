@@ -103,6 +103,9 @@ async function revenueSeries(months: string[], billing: BillingSettings): Promis
 }
 
 /** Đếm theo tháng (giờ VN) cho một collection, trường ngày tạo có thể là created_at hoặc createdAt. */
+/** Chỉ bản gốc (không tính bản sao khi tạo phiên bản mới: bản sao có lineage_id = id bản gốc, khác _id của nó). */
+const ORIGINALS = { $expr: { $or: [{ $eq: [{ $ifNull: ["$lineage_id", null] }, null] }, { $eq: ["$lineage_id", "$_id"] }] } };
+
 async function perMonth(model: any, since: Date, match: Record<string, unknown> = {}): Promise<Map<string, number>> {
   const rows = await model.aggregate([
     { $addFields: { _at: { $ifNull: ["$created_at", "$createdAt", "$audit.created_at", { $toDate: "$_id" }] } } },
@@ -125,7 +128,7 @@ export async function dashboardCharts(monthsBack = 12) {
       { $match: { created_at: { $gte: since } } },
       { $group: { _id: { $dateToString: { format: "%Y-%m", date: "$created_at", timezone: "+07:00" } }, cost: { $sum: { $ifNull: ["$cost_usd", 0] } }, calls: { $sum: 1 } } },
     ]),
-    perMonth(User, since, NOT_ADMIN), perMonth(Project, since), perMonth(Usecase, since), perMonth(Testcase, since),
+    perMonth(User, since, NOT_ADMIN), perMonth(Project, since), perMonth(Usecase, since, ORIGINALS), perMonth(Testcase, since, ORIGINALS),
     ApiUsage.aggregate([
       { $match: { created_at: { $gte: daySince } } },
       { $group: { _id: { $dateToString: { format: "%Y-%m-%d", date: "$created_at", timezone: "+07:00" } },

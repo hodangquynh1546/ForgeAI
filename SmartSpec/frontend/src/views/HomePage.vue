@@ -1,5 +1,6 @@
 <template>
   <div class="homepage">
+    <PageBackdrop />
     <div class="app-container">
       <Sidebar
         :user="user"
@@ -60,10 +61,15 @@
           </div>
 
           <div v-else class="header-actions">
-            <button @click="openInvitationsModal" class="btn-icon invitations-btn">
+            <button
+              @click="openInvitationsModal"
+              class="btn-icon invitations-btn"
+              :title="myInvitations.length ? `Bạn có ${myInvitations.length} lời mời vào dự án đang chờ` : 'Lời mời dự án'"
+              :aria-label="myInvitations.length ? `Lời mời dự án: ${myInvitations.length} đang chờ bạn trả lời` : 'Lời mời dự án'"
+            >
               <span class="material-symbols-outlined">group</span>
-              <span v-if="sentInvitations.length > 0" class="invitation-badge">
-                {{ sentInvitations.length }}
+              <span v-if="myInvitations.length > 0" class="invitation-badge">
+                {{ myInvitations.length }}
               </span>
             </button>
 
@@ -78,7 +84,7 @@
 
         <div class="content-area">
           <!-- Filter Section -->
-          <div class="filter-section" v-if="currentView !== 'trash'">
+          <div class="filter-section">
             <div class="filter-controls">
               <div class="search-input-container">
                 <span class="material-symbols-outlined search-icon">search</span>
@@ -168,6 +174,20 @@
                 </div>
               </div>
             </div>
+            <div class="quick-filters" role="group" aria-label="Lọc nhanh">
+              <button
+                v-for="f in QUICK_FILTERS"
+                :key="f.key"
+                type="button"
+                class="quick-chip"
+                :class="{ on: quickFilter === f.key }"
+                :aria-pressed="quickFilter === f.key"
+                @click="setQuickFilter(f.key)"
+              >
+                <span v-if="f.icon" class="material-symbols-outlined" aria-hidden="true">{{ f.icon }}</span>
+                {{ f.label }}<span v-if="f.key !== 'all'" class="quick-count">{{ quickCount(f.key) }}</span>
+              </button>
+            </div>
             <div class="filter-stats">
               <span class="stat-text">{{ filteredProjects.length }} dự án</span>
               <span v-if="languageFilter" class="language-badge" :class="languageFilter">
@@ -186,6 +206,9 @@
                 v-for="p in filteredProjects"
                 :key="p._id"
                 :project="p"
+                :summary="summaries[p._id] || null"
+                :pinned="pinnedIds.includes(p._id)"
+                @toggle-pin="togglePin"
                 :show-multi-select="isMultiSelectMode"
                 :is-selected="selectedProjects.includes(p._id)"
                 @open="openProject"
@@ -198,6 +221,10 @@
                 @selection-toggle="handleSelectionToggle"
                 @open-preview="openPreviewModal"
               />
+            </div>
+            <div v-else-if="quickFilter !== 'all' && currentView !== 'trash' && currentProjects.length" class="quick-empty">
+              {{ quickFilter === 'pinned' ? 'Chưa ghim dự án nào ở mục này.' : 'Không có dự án nào cần chú ý.' }}
+              <button type="button" class="quick-chip" @click="setQuickFilter('all')">Xem tất cả</button>
             </div>
             <div v-else class="empty-state">
               <div class="empty-icon">
@@ -205,10 +232,16 @@
               </div>
               <h3>Chưa có dự án gần đây</h3>
               <p>Các dự án bạn làm việc gần đây sẽ hiện ở đây</p>
-              <button class="btn-primary" @click="openNewProjectModal">
-                <span class="material-symbols-outlined">add</span>
-                Tạo dự án mới
-              </button>
+              <div class="empty-actions">
+                <button class="btn-primary" @click="openNewProjectModal">
+                  <span class="material-symbols-outlined">add</span>
+                  Tạo dự án mới
+                </button>
+                <router-link to="/help" class="btn-guide">
+                  <span class="material-symbols-outlined">menu_book</span>
+                  Hướng dẫn bắt đầu
+                </router-link>
+              </div>
             </div>
           </div>
 
@@ -216,15 +249,21 @@
           <div v-if="currentView === 'my-projects'" class="projects-view">
             <div class="section-header">
               <h2>Dự án của tôi</h2>
-              <span v-if="quota && quota.limit !== null" class="quota-pill" :class="{ full: quotaFull }" :title="'Tính cả dự án tự tạo và dự án được mời vào'">
+              <span v-if="quota && quota.limit !== null" class="quota-pill" :class="{ full: quotaFull, near: quotaNear }" :title="'Tính cả dự án tự tạo và dự án được mời vào'">
                 Đang dùng {{ quota.used }}/{{ quota.limit }} dự án
               </span>
+              <button v-if="quotaFull || quotaNear" type="button" class="quota-ask" @click="askMoreProjects">
+                <span class="material-symbols-outlined" aria-hidden="true">support_agent</span>Xin nâng giới hạn
+              </button>
             </div>
             <div v-if="filteredProjects.length > 0" class="projects-grid">
               <ProjectCard
                 v-for="p in filteredProjects"
                 :key="p._id"
                 :project="p"
+                :summary="summaries[p._id] || null"
+                :pinned="pinnedIds.includes(p._id)"
+                @toggle-pin="togglePin"
                 :show-multi-select="isMultiSelectMode"
                 :is-selected="selectedProjects.includes(p._id)"
                 @open="openProject"
@@ -238,16 +277,26 @@
                 @open-preview="openPreviewModal"
               />
             </div>
+            <div v-else-if="quickFilter !== 'all' && currentView !== 'trash' && currentProjects.length" class="quick-empty">
+              {{ quickFilter === 'pinned' ? 'Chưa ghim dự án nào ở mục này.' : 'Không có dự án nào cần chú ý.' }}
+              <button type="button" class="quick-chip" @click="setQuickFilter('all')">Xem tất cả</button>
+            </div>
             <div v-else class="empty-state">
               <div class="empty-icon">
                 <span class="material-symbols-outlined">create_new_folder</span>
               </div>
               <h3>Chưa có dự án</h3>
               <p>Tạo dự án đầu tiên để bắt đầu</p>
-              <button class="btn-primary" @click="openNewProjectModal">
-                <span class="material-symbols-outlined">add</span>
-                Tạo dự án mới
-              </button>
+              <div class="empty-actions">
+                <button class="btn-primary" @click="openNewProjectModal">
+                  <span class="material-symbols-outlined">add</span>
+                  Tạo dự án mới
+                </button>
+                <router-link to="/help" class="btn-guide">
+                  <span class="material-symbols-outlined">menu_book</span>
+                  Hướng dẫn bắt đầu
+                </router-link>
+              </div>
             </div>
           </div>
 
@@ -261,6 +310,9 @@
                 v-for="p in filteredProjects"
                 :key="p._id"
                 :project="p"
+                :summary="summaries[p._id] || null"
+                :pinned="pinnedIds.includes(p._id)"
+                @toggle-pin="togglePin"
                 :show-multi-select="isMultiSelectMode"
                 :is-selected="selectedProjects.includes(p._id)"
                 @open="openProject"
@@ -273,6 +325,10 @@
                 @selection-toggle="handleSelectionToggle"
                 @open-preview="openPreviewModal"
               />
+            </div>
+            <div v-else-if="quickFilter !== 'all' && currentView !== 'trash' && currentProjects.length" class="quick-empty">
+              {{ quickFilter === 'pinned' ? 'Chưa ghim dự án nào ở mục này.' : 'Không có dự án nào cần chú ý.' }}
+              <button type="button" class="quick-chip" @click="setQuickFilter('all')">Xem tất cả</button>
             </div>
             <div v-else class="empty-state">
               <div class="empty-icon">
@@ -289,11 +345,14 @@
               <h2>Dự án trong thùng rác</h2>
               <p>Dự án đã chuyển vào thùng rác</p>
             </div>
-            <div v-if="trashedProjects.length > 0" class="projects-grid">
+            <div v-if="filteredProjects.length > 0" class="projects-grid">
               <ProjectCard
-                v-for="p in trashedProjects"
+                v-for="p in filteredProjects"
                 :key="p._id"
                 :project="p"
+                :summary="summaries[p._id] || null"
+                :pinned="pinnedIds.includes(p._id)"
+                @toggle-pin="togglePin"
                 :is-trashed="true"
                 :show-multi-select="isMultiSelectMode"
                 :is-selected="selectedProjects.includes(p._id)"
@@ -306,6 +365,17 @@
                 @delete-permanently="confirmDeletePermanently"
                 @selection-toggle="handleSelectionToggle"
               />
+            </div>
+            <div v-else-if="quickFilter !== 'all' && trashedProjects.length" class="quick-empty">
+              {{ quickFilter === 'pinned' ? 'Chưa ghim dự án nào ở mục này.' : 'Không có dự án nào cần chú ý.' }}
+              <button type="button" class="quick-chip" @click="setQuickFilter('all')">Xem tất cả</button>
+            </div>
+            <div v-else-if="trashedProjects.length" class="empty-state">
+              <div class="empty-icon">
+                <span class="material-symbols-outlined">search_off</span>
+              </div>
+              <h3>Không có dự án phù hợp</h3>
+              <p>Không có dự án nào trong thùng rác khớp bộ lọc hiện tại</p>
             </div>
             <div v-else class="empty-state">
               <div class="empty-icon">
@@ -362,6 +432,7 @@
 import { useToast } from 'vue-toastification'
 import Sidebar from '@/components/Sidebar.vue'
 import PersonalInfor from '../components/PersonalInfor.vue'
+import PageBackdrop from '../components/PageBackdrop.vue'
 import AccountMenu from '../components/AccountMenu.vue'
 import NotificationBell from '@/components/NotificationBell.vue'
 
@@ -376,6 +447,7 @@ const toInvitation = (inv) => ({
 import ProjectSharingModal from '@/components/ProjectSharingModal.vue'
 import NewProjectModal from '@/components/NewProjectForm.vue'
 import ProjectCard from '@/components/ProjectCard.vue'
+import { attentionReasons } from '@/utils/projectAttention'
 import axiosClient from '@/utils/axiosClient'
 import AppModal from '@/components/AppModal.vue'
 import InvitationsModal from '@/components/InvitationsModal.vue'
@@ -387,6 +459,7 @@ import {
   deleteProject,
   getCurrentUser,
   getTrashedProjects,
+  getProjectSummaries,
   restoreProject as apiRestoreProject,
   updateProject,
 } from '@/api/project'
@@ -400,13 +473,16 @@ import {
 } from '@/api/share'
 import { logout as authLogout } from '@/utils/authGuard'
 import { socket } from '@/utils/socket'
+import { SPEC_TITLES } from '@/work/inbox'
 import eventBus from '@/utils/eventBus'
 import { ref } from 'vue'
 import { useStickyChain } from '@/utils/stickyStack'
+import { openSupport } from '@/composables/useSupport'
 
 export default {
   name: 'Homepage',
   components: {
+    PageBackdrop,
     Sidebar,
     NewProjectModal,
     ProjectCard,
@@ -426,6 +502,15 @@ export default {
   },
   data() {
     return {
+      summaries: {}, // số liệu thẻ dự án: GET /api/projects/summary
+      pinnedIds: [], // dự án ghim lên đầu (lưu theo tài khoản)
+      // Lọc nhanh: tất cả / đã ghim / cần chú ý (test lỗi, cần xem lại, chưa có test) — nhớ trong phiên
+      quickFilter: sessionStorage.getItem('homeQuickFilter') || 'all',
+      QUICK_FILTERS: [
+        { key: 'all', label: 'Tất cả' },
+        { key: 'pinned', label: 'Đã ghim', icon: 'push_pin' },
+        { key: 'attention', label: 'Cần chú ý', icon: 'priority_high' },
+      ],
       quota: null, // { limit, used }: giới hạn số dự án do quản trị viên đặt
       isNewProjectModalVisible: false,
       showPersonalInfo: false,
@@ -476,21 +561,22 @@ export default {
   },
   mounted() {
     this.checkMobile()
+    this.showInviteLinkResult()
     window.addEventListener('resize', this.checkMobile)
     document.addEventListener('click', this.handleClickOutside)
 
     this.onSocketNotification = (data) => {
-      console.log('📩 Realtime notification received:', data)
-      this.toast.info(`${data.title}: ${data.message}`, {
-        dangerouslyHTMLString: true,
-      })
+      // văn bản thuần: tên dự án/người dùng nằm trong nội dung, không được hiểu là HTML
+      this.toast.info(`${SPEC_TITLES[data.title] ?? data.title}: ${data.message ?? ''}`)
       if (data.type === 'invitation' || data.title?.includes('Request to join')) {
         this.fetchMyInvitationsRealtime()
       }
       if (
         data.title?.includes('Joined') ||
         data.title?.includes('Declined') ||
-        data.title?.includes('Left')
+        data.title?.includes('Left') ||
+        data.title?.includes('Removed') ||
+        data.title?.includes('Role')
       ) {
         this.fetchInitialData()
       }
@@ -507,6 +593,11 @@ export default {
     quotaFull() {
       return !!this.quota && this.quota.limit !== null && this.quota.used >= this.quota.limit
     },
+    // đã dùng ≥ 80%: nhắc trước khi chạm trần
+    quotaNear() {
+      const q = this.quota
+      return !!q && q.limit !== null && q.limit > 0 && !this.quotaFull && q.used / q.limit >= 0.8
+    },
     currentProjects() {
       switch (this.currentView) {
         case 'recent-projects':
@@ -515,6 +606,8 @@ export default {
           return this.myProjects
         case 'shared-projects':
           return this.sharedProjects
+        case 'trash':
+          return this.trashedProjects // cùng bộ lọc tìm/ngôn ngữ/sắp xếp/ghim/cần chú ý như các mục khác
         default:
           return []
       }
@@ -534,13 +627,24 @@ export default {
           false
       )
 
+      const quick = this.quickFilter
+      if (quick === 'pinned') filtered = filtered.filter((p) => this.pinnedIds.includes(p._id))
+      else if (quick === 'attention') filtered = filtered.filter((p) => attentionReasons(this.summaries[p._id]).length)
+
       // Filter by language
       if (this.languageFilter) {
         filtered = filtered.filter((project) => project.language === this.languageFilter)
       }
 
-      // Sort projects
+      // Sort projects (dự án ghim luôn lên đầu, theo thứ tự ghim gần nhất trước)
+      const pinRank = (p) => {
+        const i = this.pinnedIds.indexOf(p._id)
+        return i === -1 ? Infinity : i
+      }
       filtered.sort((a, b) => {
+        const pa = pinRank(a)
+        const pb = pinRank(b)
+        if (pa !== pb) return pa === Infinity ? 1 : pb === Infinity ? -1 : pa - pb
         if (this.sortBy === 'name') {
           return a.name?.localeCompare(b.name || '') || 0
         }
@@ -562,7 +666,6 @@ export default {
     if (socket) {
       socket.off('notification', this.onSocketNotification)
     socket.off('projects_changed', this.onProjectsChanged)
-      console.log('🧹 Socket listener removed on unmount')
     }
   },
   watch: {
@@ -575,21 +678,19 @@ export default {
         this.openNewProjectModal()
       },
     },
-    filteredProjects: {
-      handler(newVal) {
-        console.log('🔄 filteredProjects updated:', newVal.length, 'projects')
-      },
-      deep: true,
-    },
-    currentProjects: {
-      handler(newVal) {
-        console.log('🔄 currentProjects updated:', newVal.length, 'projects')
-      },
-      deep: true,
-    },
   },
 
   methods: {
+    setQuickFilter(k) {
+      this.quickFilter = k
+      sessionStorage.setItem('homeQuickFilter', k)
+    },
+    quickCount(k) {
+      const list = this.currentProjects || []
+      if (k === 'pinned') return list.filter((p) => this.pinnedIds.includes(p._id)).length
+      if (k === 'attention') return list.filter((p) => attentionReasons(this.summaries[p._id]).length).length
+      return list.length
+    },
     // Filter dropdown methods
     toggleLanguageFilter() {
       this.showLanguageFilter = !this.showLanguageFilter
@@ -723,7 +824,6 @@ export default {
      * Xử lý khi modal sắp đóng - refresh data trước khi đóng
      */
     async handlePreviewModalClosing(previewInfo) {
-      console.log('🔄 Preview modal closing, refreshing data...', previewInfo)
       
       // Refresh data ngay lập tức trước khi modal đóng hoàn toàn
       await this.refreshProjectDataImmediately(previewInfo)
@@ -733,7 +833,6 @@ export default {
      * Đóng Preview Modal
      */
     async closePreviewModal() {
-      console.log('🔒 Closing preview modal')
       
       // Đóng modal trước
       this.isPreviewModalVisible = false
@@ -745,7 +844,6 @@ export default {
         versionData: null,
       }
       
-      console.log('✅ Modal closed')
     },
 
     /**
@@ -756,7 +854,6 @@ export default {
       
       for (let attempt = 1; attempt <= maxRetries; attempt++) {
         try {
-          console.log(`🔄 Refreshing project data (attempt ${attempt}/${maxRetries})...`)
           
           // Refresh tất cả data
           await this.fetchInitialData()
@@ -764,7 +861,6 @@ export default {
           // Thêm delay nhỏ để đảm bảo Vue đã update DOM
           await new Promise(resolve => setTimeout(resolve, 100))
           
-          console.log('✅ Project data refreshed successfully')
           break // Thành công, thoát khỏi vòng lặp
           
         } catch (error) {
@@ -784,7 +880,6 @@ export default {
      * Xử lý khi có changes được updated trong modal
      */
     async handleChangesUpdated(event) {
-      console.log('🔄 Changes updated in modal, refreshing data...', event)
       
       // Emit event để ProjectCard có thể refresh
       if (event && event.projectId) {
@@ -798,7 +893,6 @@ export default {
      * Xử lý khi changes được approved
      */
     async handlePreviewApproved(result) {
-      console.log('✅ Changes approved:', result)
       this.toast.success(`Đã tạo phiên bản ${result.newVersion}!`)
       
       // Refresh project data để cập nhật version mới và changes count
@@ -810,11 +904,6 @@ export default {
           projectId: this.previewData.projectId,
           versionId: result.version._id,
           version: result.version,
-          newVersion: result.newVersion,
-        })
-        console.log('📢 Emitted version-approved event:', {
-          projectId: this.previewData.projectId,
-          versionId: result.version._id,
           newVersion: result.newVersion,
         })
 
@@ -829,9 +918,19 @@ export default {
             version: result.version,
             timestamp: new Date(),
           })
-          console.log('📡 Emitted VERSION_CREATED socket event')
         }
       }
+    },
+
+    /** Quay về từ link Chấp nhận/Từ chối trong email lời mời (máy chủ chuyển về đây kèm kết quả). */
+    showInviteLinkResult() {
+      const { invite, message, ...rest } = this.$route.query
+      if (!invite) return
+      const text = String(message || '')
+      if (invite === 'accepted') this.toast.success(text || 'Bạn đã tham gia dự án')
+      else if (invite === 'rejected') this.toast.info(text || 'Đã từ chối lời mời')
+      else this.toast.error(text || 'Link mời không còn hiệu lực', { timeout: 9000 })
+      this.$router.replace({ query: rest })
     },
 
     checkMobile() {
@@ -842,14 +941,31 @@ export default {
       try {
         const invRes = await getMyInvitations()
         this.myInvitations = (invRes.data?.data || []).map(toInvitation)
-        console.log('🔄 Invitations updated via realtime socket')
       } catch (error) {
         console.error('❌ Failed to fetch invitations via socket:', error)
       }
     },
 
+    async loadCardExtras() {
+      const [sum, pref] = await Promise.allSettled([getProjectSummaries(), axiosClient.get('/api/users/me/preferences')])
+      if (sum.status === 'fulfilled') this.summaries = sum.value.data?.data || {}
+      if (pref.status === 'fulfilled') this.pinnedIds = pref.value.data?.data?.pinnedProjects || []
+    },
+    async togglePin(projectId) {
+      const before = this.pinnedIds
+      const pinned = before.includes(projectId)
+      if (!pinned && before.length >= 20) return this.toast.info('Chỉ ghim được tối đa 20 dự án.')
+      this.pinnedIds = pinned ? before.filter((id) => id !== projectId) : [projectId, ...before]
+      try {
+        await axiosClient.put('/api/users/me/preferences', { pinnedProjects: this.pinnedIds })
+      } catch (err) {
+        this.pinnedIds = before
+        this.toast.error(err.response?.data?.message || 'Không lưu được dự án ghim.')
+      }
+    },
     async fetchInitialData() {
       this.loadQuota()
+      this.loadCardExtras()
       try {
         const [userRes, myRes, sharedRes, recentRes, trashedRes, invRes] = await Promise.all([
           getCurrentUser(),
@@ -868,12 +984,6 @@ export default {
 
         this.myInvitations = (invRes.data?.data || []).map(toInvitation)
 
-        console.log('📥 Loaded data:', {
-          myProjects: this.myProjects.length,
-          sharedProjects: this.sharedProjects.length,
-          recentProjects: this.recentProjects.length,
-          trashedProjects: this.trashedProjects.length,
-        })
 
         this.loadSentInvitations()
 
@@ -889,7 +999,6 @@ export default {
 
     async handleLeaveProject(projectId) {
       try {
-        console.log('Leaving project:', projectId)
         await leaveProject(projectId)
         this.toast.success('Bạn đã rời dự án.')
         this.fetchInitialData()
@@ -908,12 +1017,6 @@ export default {
 
     async handleAcceptInvitation(inv) {
       try {
-        console.log('🎯 Accepting invitation:', {
-          id: inv.id,
-          project_id: inv.project_id,
-          memberId: inv.invitee?._id,
-          token: inv.invite_token ? '***' : 'MISSING',
-        })
 
         if (!inv.project_id || !inv.invitee?._id) {
           console.error('❌ Missing required data for acceptance:', inv)
@@ -954,12 +1057,6 @@ export default {
 
     async handleRejectInvitation(inv) {
       try {
-        console.log('🎯 Rejecting invitation:', {
-          id: inv.id,
-          project_id: inv.project_id,
-          memberId: inv.invitee?._id,
-          token: inv.invite_token ? '***' : 'MISSING',
-        })
 
         if (!inv.project_id || !inv.invitee?._id) {
           console.error('❌ Missing required data for rejection:', inv)
@@ -1035,10 +1132,15 @@ export default {
       }
     },
 
+    askMoreProjects() {
+      const q = this.quota
+      openSupport('admin', `Chào quản trị viên, tài khoản của tôi đang dùng ${q.used}/${q.limit} dự án. Nhờ anh/chị nâng giới hạn số dự án giúp tôi. Cảm ơn!`)
+    },
+
     async openNewProjectModal() {
       await this.loadQuota()
       if (this.quotaFull) {
-        this.toast.error(`Bạn đã dùng đủ ${this.quota.limit} dự án được phép (tính cả dự án được mời vào). Rời hoặc xoá bớt một dự án, hoặc nhờ quản trị viên nâng giới hạn.`, { timeout: 8000 })
+        this.toast.error(`Bạn đã dùng đủ ${this.quota.limit} dự án được phép (tính cả dự án được mời vào). Rời hoặc xoá bớt một dự án, hoặc bấm "Xin nâng giới hạn" để nhắn quản trị viên.`, { timeout: 8000 })
         return
       }
       this.isNewProjectModalVisible = true
@@ -1163,17 +1265,14 @@ export default {
     },
 
     async logout() {
-      console.log('🚪 Logged out')
       if (socket && socket.connected) {
         socket.disconnect()
-        console.log('🔌 Socket disconnected on logout')
       }
       await authLogout()
       this.$router.push('/login')
     },
 
     handleAvatarUpdated(avatarData) {
-      console.log('🔄 Avatar updated in PersonalInfo:', avatarData)
 
       if (this.user && avatarData.avatar_url) {
         this.user.avatar_url = avatarData.avatar_url
@@ -1186,7 +1285,6 @@ export default {
       try {
         const userRes = await getCurrentUser()
         this.user = userRes.data.data
-        console.log('✅ User data refreshed after avatar update')
       } catch (error) {
         console.error('❌ Failed to refresh user data:', error)
       }
@@ -1270,6 +1368,16 @@ export default {
 </script>
 
 <style scoped>
+.quick-filters { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0 4px; }
+.quick-chip { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 12px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text); font: inherit; font-size: 12.5px; cursor: pointer; }
+.quick-chip .material-symbols-outlined { font-size: 15px; }
+.quick-chip.on { background: var(--ink); color: var(--ink-text); border-color: var(--ink); }
+.quick-empty { display: flex; align-items: center; gap: 12px; padding: 32px 0; color: var(--muted); font-size: 14px; }
+.empty-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+.btn-guide { display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 13px; text-decoration: none; }
+.btn-guide:hover { background: var(--sunken); }
+.btn-guide .material-symbols-outlined { font-size: 17px; }
+.quick-count { margin-left: 2px; font-variant-numeric: tabular-nums; opacity: 0.75; }
 .homepage {
   font-family: var(--font-body);
   background: var(--bg);
@@ -1295,7 +1403,10 @@ export default {
 
 .main-content {
   flex: 1;
-  background-color: var(--bg);
+  /* trong suốt để thấy nền logo (PageBackdrop) như trang đăng nhập */
+  background-color: transparent;
+  position: relative;
+  z-index: 1;
   margin-left: 250px;
   display: flex;
   flex-direction: column;
@@ -1312,7 +1423,8 @@ export default {
 .page-header {
   padding: 18px var(--gutter);
   border-bottom: 1px solid var(--border);
-  background: var(--surface);
+  background: color-mix(in srgb, var(--surface) 72%, transparent);
+  backdrop-filter: blur(8px);
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -1994,4 +2106,8 @@ export default {
 }
 .quota-pill { margin-left: 10px; padding: 2px 10px; border-radius: 999px; font-size: 12px; background: var(--sunken); color: var(--muted); border: 1px solid var(--border); }
 .quota-pill.full { color: var(--danger); border-color: var(--danger); }
+.quota-pill.near { color: var(--warning); border-color: var(--warning); }
+.quota-ask { margin-left: 8px; display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px; border-radius: 999px; font-size: 12px; border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; }
+.quota-ask:hover { background: var(--sunken); }
+.quota-ask .material-symbols-outlined { font-size: 15px; }
 </style>

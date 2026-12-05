@@ -1,3 +1,4 @@
+import { ConflictError } from "../../../shared/conflict";
 import logger from "../../../../../lib/logger";
 import DatabaseModel from "../../../../../internal/model/database";
 import { Table, TablePositionUpdate } from "./interfaces";
@@ -58,8 +59,12 @@ export class TableManagementService {
 
         if (!version.version_temporary) {
             const bumpRes = await this.versionService.bumpVersion(version._id.toString(), userId, "minor");
-            if (!bumpRes.data) throw new Error("Auto bump failed");
+            if (!bumpRes.data?.newVersion) throw new Error(bumpRes.message || "Auto bump failed");
             version = bumpRes.data.newVersion;
+            // Ghi vào CSDL của bản nháp, không phải của bản đã chốt (trước đây sửa thẳng bản chốt, bản nháp không đổi)
+            const mappedDb = bumpRes.data.idMaps?.dbMap?.get(String(databaseId));
+            if (!mappedDb) throw new Error("Database not found in the new draft version");
+            databaseId = mappedDb;
         }
 
         // 2️⃣ Ghi preview
@@ -120,11 +125,24 @@ export class TableManagementService {
         const existingTable = database.tables.find(t => t.name === tableName);
         if (!existingTable) throw new Error("Table not found");
 
+        // Khoá lạc quan theo bảng: client gửi `base_rev` = rev của bảng lúc mở form
+        const rawBase = (tableData as any)?.base_rev;
+        delete (tableData as any)?.base_rev;
+        const baseRev = rawBase === undefined || rawBase === null || rawBase === "" ? null : Number(rawBase);
+        const tableConflict = () =>
+            new ConflictError(
+                `Bảng '${tableName}' vừa được người khác sửa. Bản mới nhất đã được tải lại, hãy sửa lại trên bản đó.`,
+                "STALE_TABLE",
+                { table: tableName }
+            );
+        if (baseRev !== null && Number((existingTable as any).rev ?? 0) !== baseRev) throw tableConflict();
+
         // 3. Giữ nguyên position từ table hiện tại nếu không có position mới
-        const updatedTableData = {
+        const updatedTableData: any = {
             ...tableData,
             position: tableData.position || existingTable.position // Giữ position cũ nếu không có mới
         };
+        delete updatedTableData.rev;
 
         // 4. Validate structure với data đã được merge position
         this.validationService.validateTableStructure(updatedTableData);
@@ -165,8 +183,12 @@ export class TableManagementService {
 
         if (!version.version_temporary) {
             const bumpRes = await this.versionService.bumpVersion(version._id.toString(), userId, "minor");
-            if (!bumpRes.data) throw new Error("Auto bump failed");
+            if (!bumpRes.data?.newVersion) throw new Error(bumpRes.message || "Auto bump failed");
             version = bumpRes.data.newVersion;
+            // Ghi vào CSDL của bản nháp, không phải của bản đã chốt (trước đây sửa thẳng bản chốt, bản nháp không đổi)
+            const mappedDb = bumpRes.data.idMaps?.dbMap?.get(String(databaseId));
+            if (!mappedDb) throw new Error("Database not found in the new draft version");
+            databaseId = mappedDb;
         }
 
         // 2️⃣ Ghi preview
@@ -183,14 +205,24 @@ export class TableManagementService {
         const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
         const normalizedName = (tableName || '').trim();
 
+        // rev của bảng ở CSDL đích (bản nháp có thể đã được người khác sửa sau khi tách)
+        const target = await DatabaseModel.findById(databaseId).lean();
+        const targetTable: any = target?.tables?.find((t: any) => String(t.name).toLowerCase() === normalizedName.toLowerCase());
+        const targetRev = Number(targetTable?.rev ?? 0);
+        if (baseRev !== null && targetTable && targetRev !== baseRev) throw tableConflict();
+        updatedTableData.rev = targetRev + 1;
+        const revMatch = targetRev === 0 ? { $in: [0, null] } : targetRev;
+
+        // ghi nguyên tử: chỉ khi rev chưa đổi kể từ lúc đọc (hai lần lưu đồng thời: lần sau không khớp)
         const result = await DatabaseModel.updateOne(
             {
                 _id: databaseId,
-                "tables.name": { $regex: `^${escape(normalizedName)}$`, $options: 'i' }
+                tables: { $elemMatch: { name: { $regex: `^${escape(normalizedName)}$`, $options: 'i' }, rev: revMatch } }
             },
             { $set: { "tables.$": updatedTableData } }
         );
 
+        if (result.matchedCount === 0 && targetTable) throw tableConflict();
         if (result.matchedCount === 0) {
             logger.warn(`[updateTableInDatabase] Table not found by name="${tableName}". Skipping update.`);
             return await DatabaseModel.findById(databaseId);
@@ -230,15 +262,14 @@ export class TableManagementService {
         // 1️⃣ Bump version nếu cần
         let version = await Version.findById(database.version_id);
         if (!version) throw new Error("Version not found");
-        const deleteTable = DatabaseModel.findByIdAndUpdate(
-            databaseId,
-            { $pull: { tables: { name: tableName } } },
-            { new: true }
-        );
         if (!version.version_temporary) {
             const bumpRes = await this.versionService.bumpVersion(version._id.toString(), userId, "minor");
-            if (!bumpRes.data) throw new Error("Auto bump failed");
+            if (!bumpRes.data?.newVersion) throw new Error(bumpRes.message || "Auto bump failed");
             version = bumpRes.data.newVersion;
+            // Ghi vào CSDL của bản nháp, không phải của bản đã chốt (trước đây sửa thẳng bản chốt, bản nháp không đổi)
+            const mappedDb = bumpRes.data.idMaps?.dbMap?.get(String(databaseId));
+            if (!mappedDb) throw new Error("Database not found in the new draft version");
+            databaseId = mappedDb;
         }
 
         // 2️⃣ Ghi preview
@@ -251,7 +282,8 @@ export class TableManagementService {
         };
         await this.versionService.createOrUpdatePreview(version._id.toString(), userId, changePayload);
 
-        return deleteTable;
+        // $pull nguyên tử trên CSDL đích (bản nháp nếu vừa bump): người khác sửa bảng khác cùng lúc không bị đè
+        return DatabaseModel.findByIdAndUpdate(databaseId, { $pull: { tables: { name: tableName } } }, { new: true });
     }
 
     /**
@@ -264,7 +296,8 @@ export class TableManagementService {
                 $set: {
                     "tables.$.position": position
                 }
-            }
+            },
+            { timestamps: false } // vị trí là bố cục, không phải thiết kế: không đổi mốc khoá lạc quan (updatedAt)
         );
 
         if (result.matchedCount === 0) {
@@ -306,7 +339,8 @@ export class TableManagementService {
                         $set: {
                             "tables.$.position": update.position
                         }
-                    }
+                    },
+                    { timestamps: false } // bố cục: không đổi updatedAt
                 );
 
                 if (result.matchedCount > 0) {

@@ -51,21 +51,17 @@ export const getUserInfo = () => {
  * Middleware để bảo vệ admin routes
  */
 export const adminGuard = (to, from, next) => {
-  console.log('🔐 Checking admin access...')
   
   if (!isAuthenticated()) {
-    console.log('❌ Not authenticated, redirecting to login')
     next('/login')
     return
   }
   
   if (!isAdmin()) {
-    console.log('❌ Not admin, redirecting to access denied')
     next('/admin/access-denied')
     return
   }
   
-  console.log('✅ Admin access granted')
   next()
 }
 
@@ -73,15 +69,12 @@ export const adminGuard = (to, from, next) => {
  * Middleware để bảo vệ authenticated routes
  */
 export const authGuard = (to, from, next) => {
-  console.log('🔐 Checking authentication...')
   
   if (!isAuthenticated()) {
-    console.log('❌ Not authenticated, redirecting to login')
     // Đăng nhập xong quay lại đúng trang (ví dụ liên kết lời mời /invitations/:token)
     next(to.fullPath && to.fullPath !== '/' ? { path: '/login', query: { next: to.fullPath } } : '/login')
     return
   }
-  console.log('✅ Authentication granted')
   next()
 }
 
@@ -91,7 +84,6 @@ export const authGuard = (to, from, next) => {
 export const logout = async () => {
   try {
     const refreshToken = localStorage.getItem('refreshToken')
-    console.log('refreshToken before logout:', refreshToken)
 
     if (refreshToken) {
       await axios.post(((import.meta.env.VITE_BACKEND_URL ?? 'http://localhost:8000')) + '/api/auth/logout', { refresh_token: refreshToken })
@@ -104,7 +96,6 @@ export const logout = async () => {
     localStorage.removeItem('refreshToken')
     localStorage.removeItem('userId')
     localStorage.removeItem('email')
-    console.log('🚪 Logged out')
   }
 }
 

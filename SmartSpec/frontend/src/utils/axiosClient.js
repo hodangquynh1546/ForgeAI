@@ -20,6 +20,31 @@ axiosClient.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
+const PUBLIC_PATH = /^\/(login|register|forgot-password|reset-password|verify|oauth)/;
+
+/**
+ * Làm mới token đúng một lần cho mọi request cùng gặp 401 (trước đây mỗi request tự gọi /auth/token: refresh token
+ * xoay vòng nên lần gọi thứ hai bị từ chối và đá người dùng ra trang đăng nhập).
+ */
+let refreshing = null;
+function refreshOnce() {
+  if (!refreshing) {
+    refreshing = (async () => {
+      const refreshToken = localStorage.getItem("refreshToken");
+      if (!refreshToken) throw new Error("No refresh token");
+      const res = await axios.post(`${backendBaseURL}/api/auth/token`, { refreshToken });
+      // backend trả cả snake_case và camelCase; chấp nhận cả hai và không bao giờ lưu "undefined"
+      const newAccessToken = res.data.accessToken || res.data.access_token;
+      const newRefreshToken = res.data.refreshToken || res.data.refresh_token;
+      if (!newAccessToken || !newRefreshToken) throw new Error("Refresh response has no tokens");
+      localStorage.setItem("accessToken", newAccessToken);
+      localStorage.setItem("refreshToken", newRefreshToken);
+      return newAccessToken;
+    })().finally(() => { setTimeout(() => { refreshing = null; }, 0); });
+  }
+  return refreshing;
+}
+
 // Xử lý response + refresh token nếu accessToken hết hạn
 axiosClient.interceptors.response.use(
   (response) => response,
@@ -34,34 +59,14 @@ axiosClient.interceptors.response.use(
       originalRequest._retry = true;
 
       try {
-        const refreshToken = localStorage.getItem("refreshToken");
-        if (!refreshToken) {
-          throw new Error("No refresh token");
-        }
-
-        // Gọi API refresh token
-        const res = await axios.post(`${backendBaseURL}/api/auth/token`, {
-          refreshToken,
-        });
-
-        // backend trả cả snake_case và camelCase; chấp nhận cả hai và không bao giờ lưu "undefined"
-        const newAccessToken = res.data.accessToken || res.data.access_token;
-        const newRefreshToken = res.data.refreshToken || res.data.refresh_token;
-        if (!newAccessToken || !newRefreshToken) throw new Error("Refresh response has no tokens");
-
-        // Lưu lại
-        localStorage.setItem("accessToken", newAccessToken);
-        localStorage.setItem("refreshToken", newRefreshToken);
-
-        // Gắn accessToken mới và gửi lại request ban đầu
+        const newAccessToken = await refreshOnce();
         originalRequest.headers["Authorization"] = `Bearer ${newAccessToken}`;
         return axiosClient(originalRequest);
-      } catch (err) {
-        console.error("Refresh token failed", err);
-        // Nếu refresh cũng fail => logout
+      } catch {
+        // Hết phiên: xoá token; chỉ chuyển về /login khi đang ở trang cần đăng nhập (đang ở /login thì không tải lại trang)
         localStorage.removeItem("accessToken");
         localStorage.removeItem("refreshToken");
-        window.location.href = "/login";
+        if (!PUBLIC_PATH.test(window.location.pathname)) window.location.href = "/login";
       }
     }
 

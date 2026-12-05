@@ -151,12 +151,10 @@ export default {
       try {
         // Gọi API để lấy danh sách models
         const response = await axiosClient.get('/api/llm/available-models')
-        console.log('📥 [ModelSelectionModal] API Response:', response.data)
         
         const models = response.data?.data || response.data || []
         this.models = Array.isArray(models) ? models : []
         
-        console.log(`✅ [ModelSelectionModal] Loaded ${this.models.length} models`)
         
         if (this.models.length === 0) {
           console.warn('⚠️ [ModelSelectionModal] No models available. Check if you have API keys configured.')
@@ -189,7 +187,6 @@ export default {
         await axiosClient.post('/api/llm/save-model-preference', {
           modelName: this.selectedModel
         })
-        console.log(`✅ [ModelSelectionModal] Saved model preference to database: ${this.selectedModel}`)
 
         // Lưu vào localStorage (backup)
         localStorage.setItem('selectedLLMModel', this.selectedModel)
@@ -213,7 +210,6 @@ export default {
         const modelName = response.data?.data?.modelName
         
         if (modelName) {
-          console.log(`✅ [ModelSelectionModal] Loaded model preference from database: ${modelName}`)
           this.selectedModel = modelName
           
           // Sync với localStorage
@@ -227,12 +223,7 @@ export default {
       
       // ✅ Fallback: Load từ localStorage nếu không có trong database
       const saved = localStorage.getItem('selectedLLMModel')
-      if (saved) {
-        console.log(`✅ [ModelSelectionModal] Loaded model preference from localStorage: ${saved}`)
-        this.selectedModel = saved
-      } else {
-        console.log('⚠️ [ModelSelectionModal] No model preference found')
-      }
+      if (saved) this.selectedModel = saved
     },
     getModelDisplayName(modelName) {
       const model = this.models.find((m) => m.modelName === modelName)

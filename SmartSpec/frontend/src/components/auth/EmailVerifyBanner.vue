@@ -49,7 +49,7 @@ watch(() => route.path, load)
 </template>
 
 <style scoped>
-.verify-banner { position: fixed; top: 0; left: 0; right: 0; z-index: 4000; display: flex; gap: 12px; align-items: center; justify-content: center; padding: 8px 16px; background: var(--warning-soft); color: var(--warning); font-size: 0.88rem; border-bottom: 1px solid var(--border); }
+.verify-banner { position: fixed; top: 0; left: 0; right: 0; z-index: 900; /* dưới hộp thoại (≥1000), trên nội dung */ display: flex; gap: 12px; align-items: center; justify-content: center; padding: 8px 16px; background: var(--warning-soft); color: var(--warning); font-size: 0.88rem; border-bottom: 1px solid var(--border); }
 .verify-banner button { font: inherit; font-size: 0.82rem; padding: 3px 12px; border-radius: 999px; border: 1px solid currentColor; background: transparent; color: inherit; cursor: pointer; }
 .verify-banner .close { border: 0; padding: 0 6px; font-size: 1.1rem; }
 </style>

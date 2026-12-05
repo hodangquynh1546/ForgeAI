@@ -1,4 +1,5 @@
 import logger from "../../../../../lib/logger";
+import { isNewerVersionError } from "../../../shared/conflict";
 // src/features/database/adapter/controller.ts - UPDATED FOR COMPOSITE KEY
 
 import { Request, Response, NextFunction } from "express";
@@ -59,6 +60,8 @@ export class DatabaseController {
             });
 
         } catch (error: any) {
+
+            if (error?.status === 409 || isNewerVersionError(error)) { res.status(409).json({ message: error.message, code: error.code ?? 'NEWER_VERSION' }); return; }
             logger.error("❌ Error generating database schema:", error);
 
             // ✅ Emit failed event với errors - các biến đã được khai báo ở đầu function
@@ -169,6 +172,7 @@ export class DatabaseController {
                 newVersionId: resultWithDb.newVersionId
             });
         } catch (error: any) {
+            if (error?.status === 409 || isNewerVersionError(error)) { res.status(409).json({ message: error.message, code: error.code ?? 'NEWER_VERSION' }); return; }
             // Xử lý lỗi validation từ service
             if (error.message.includes('foreign key') || error.message.includes('primary key') ||
                 error.message.includes('duplicate') || error.message.includes('invalid') ||
@@ -254,6 +258,8 @@ export class DatabaseController {
             });
 
         } catch (error: any) {
+
+            if (error?.status === 409 || isNewerVersionError(error)) { res.status(409).json({ message: error.message, code: error.code ?? 'NEWER_VERSION' }); return; }
             // Xử lý các lỗi validation từ service
             if (error.message.includes('already exists') ||
                 error.message.includes('invalid') ||
@@ -327,6 +333,8 @@ export class DatabaseController {
             });
 
         } catch (error: any) {
+
+            if (error?.status === 409 || isNewerVersionError(error)) { res.status(409).json({ message: error.message, code: error.code ?? 'NEWER_VERSION' }); return; }
             // Xử lý các lỗi validation từ service
             if (error.message.includes('already exists') ||
                 error.message.includes('invalid') ||
@@ -374,6 +382,8 @@ export class DatabaseController {
             });
 
         } catch (error: any) {
+
+            if (error?.status === 409 || isNewerVersionError(error)) { res.status(409).json({ message: error.message, code: error.code ?? 'NEWER_VERSION' }); return; }
             // Xử lý lỗi foreign key constraint
             if (error.message.includes('referenced by') ||
                 error.message.includes('foreign key') ||
@@ -416,6 +426,7 @@ export class DatabaseController {
             const relationships = await this.databaseService.getTableRelationships(databaseId, tableName);
             res.status(200).json({ data: relationships });
         } catch (error: any) {
+            if (error?.status === 409 || isNewerVersionError(error)) { res.status(409).json({ message: error.message, code: error.code ?? 'NEWER_VERSION' }); return; }
             if (error.message.includes('not found')) {
                 res.status(404).json({ message: viDbMessage(error.message) });
                 return;
@@ -453,6 +464,8 @@ export class DatabaseController {
             });
 
         } catch (error: any) {
+
+            if (error?.status === 409 || isNewerVersionError(error)) { res.status(409).json({ message: error.message, code: error.code ?? 'NEWER_VERSION' }); return; }
             // Trả về validation failed nhưng không phải lỗi server
             if (error.message.includes('does not exist') ||
                 error.message.includes('no primary key') ||
@@ -482,6 +495,7 @@ export class DatabaseController {
             );
             res.status(200).json({ data: tables });
         } catch (error: any) {
+            if (error?.status === 409 || isNewerVersionError(error)) { res.status(409).json({ message: error.message, code: error.code ?? 'NEWER_VERSION' }); return; }
             if (error.message.includes('not found')) {
                 res.status(404).json({ message: viDbMessage(error.message) });
                 return;
@@ -512,6 +526,7 @@ export class DatabaseController {
                 data: updatedDatabase
             });
         } catch (error: any) {
+            if (error?.status === 409 || isNewerVersionError(error)) { res.status(409).json({ message: error.message, code: error.code ?? 'NEWER_VERSION' }); return; }
             if (error.message.includes('not found')) {
                 res.status(404).json({ message: viDbMessage(error.message) });
                 return;
@@ -565,6 +580,8 @@ export class DatabaseController {
             });
 
         } catch (error: any) {
+
+            if (error?.status === 409 || isNewerVersionError(error)) { res.status(409).json({ message: error.message, code: error.code ?? 'NEWER_VERSION' }); return; }
             logger.error('Error in updateMultipleTablePositions controller:', error);
 
             if (error.message.includes('not found')) {
@@ -591,6 +608,8 @@ export class DatabaseController {
             });
 
         } catch (error: any) {
+
+            if (error?.status === 409 || isNewerVersionError(error)) { res.status(409).json({ message: error.message, code: error.code ?? 'NEWER_VERSION' }); return; }
             if (error.message.includes('not found')) {
                 res.status(404).json({ message: viDbMessage(error.message) });
                 return;
@@ -632,6 +651,8 @@ export class DatabaseController {
             });
 
         } catch (error: any) {
+
+            if (error?.status === 409 || isNewerVersionError(error)) { res.status(409).json({ message: error.message, code: error.code ?? 'NEWER_VERSION' }); return; }
             if (error.message.includes('not found')) {
                 res.status(404).json({ message: viDbMessage(error.message) });
                 return;
@@ -673,6 +694,8 @@ export class DatabaseController {
             });
 
         } catch (error: any) {
+
+            if (error?.status === 409 || isNewerVersionError(error)) { res.status(409).json({ message: error.message, code: error.code ?? 'NEWER_VERSION' }); return; }
             if (error.message.includes('not found')) {
                 res.status(404).json({ message: viDbMessage(error.message) });
                 return;
@@ -701,6 +724,8 @@ export class DatabaseController {
             });
 
         } catch (error: any) {
+
+            if (error?.status === 409 || isNewerVersionError(error)) { res.status(409).json({ message: error.message, code: error.code ?? 'NEWER_VERSION' }); return; }
             if (error.message.includes('not found')) {
                 res.status(404).json({ message: viDbMessage(error.message) });
                 return;
@@ -739,6 +764,8 @@ export class DatabaseController {
             });
 
         } catch (error: any) {
+
+            if (error?.status === 409 || isNewerVersionError(error)) { res.status(409).json({ message: error.message, code: error.code ?? 'NEWER_VERSION' }); return; }
             if (error.message.includes('not found')) {
                 res.status(404).json({ message: viDbMessage(error.message) });
                 return;
@@ -784,6 +811,8 @@ export class DatabaseController {
             });
 
         } catch (error: any) {
+
+            if (error?.status === 409 || isNewerVersionError(error)) { res.status(409).json({ message: error.message, code: error.code ?? 'NEWER_VERSION' }); return; }
             // Trả về validation failed nhưng không phải lỗi server
             if (error.message.includes('invalid') ||
                 error.message.includes('duplicate') ||

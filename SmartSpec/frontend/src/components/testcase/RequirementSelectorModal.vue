@@ -287,7 +287,6 @@ export default {
         return
       }
       
-      console.log('📤 Applying selection with requirement IDs:', requirementIds)
       emit('select-requirements', requirementIds)
       emit('close')
       toast.success(`Đã chọn ${requirementIds.length} yêu cầu`)
@@ -303,9 +302,7 @@ export default {
       error.value = null
 
       try {
-        console.log('🔄 Fetching usecases for version:', props.versionId)
         const response = await usecaseApi.getUsecases(props.versionId)
-        console.log('📦 Usecases API response:', response.data)
 
         // Helper function to get usecase ID
         const getUsecaseId = (uc) => {
@@ -331,7 +328,6 @@ export default {
               test_cases_count: usecase.test_cases_count || 0,
             }
           })
-          console.log(`✅ Loaded ${requirements.value.length} usecases as requirements`)
         } else if (response.data && Array.isArray(response.data)) {
           // Fallback for different response structure
           requirements.value = response.data.map((usecase) => {
@@ -350,7 +346,6 @@ export default {
               test_cases_count: usecase.test_cases_count || 0,
             }
           })
-          console.log(`✅ Loaded ${requirements.value.length} usecases as requirements (fallback)`)
         } else {
           requirements.value = []
           console.warn('No usecases data found in response')

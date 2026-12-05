@@ -9,6 +9,22 @@
       </div>
 
       <div class="export-modal-body">
+        <!-- Tài liệu SRS đầy đủ (máy chủ dựng từ cùng nguồn với tài liệu gửi sang Công việc) -->
+        <div v-if="versionId" class="export-section srs-section">
+          <h4>Tài liệu SRS đầy đủ</h4>
+          <p class="srs-hint">Toàn bộ use case theo module, thiết kế CSDL (từ điển dữ liệu, SQL) và kế hoạch kiểm thử của phiên bản đang xem.</p>
+          <div class="srs-actions">
+            <button type="button" class="srs-btn" :disabled="!!srsBusy" @click="exportSrsAs('docx')">
+              <span class="material-symbols-outlined">description</span>
+              {{ srsBusy === 'docx' ? 'Đang tạo…' : 'Tải SRS (.docx)' }}
+            </button>
+            <button type="button" class="srs-btn" :disabled="!!srsBusy" @click="exportSrsAs('pdf')">
+              <span class="material-symbols-outlined">picture_as_pdf</span>
+              {{ srsBusy === 'pdf' ? 'Đang tạo…' : 'In / lưu PDF' }}
+            </button>
+          </div>
+        </div>
+
         <!-- Format Selection -->
         <div class="export-section">
           <h4>Định dạng xuất</h4>
@@ -138,6 +154,8 @@
 
 <script>
 import { useToast } from 'vue-toastification'
+import { exportSrs } from '@/utils/srsExport'
+import { textToDocx } from '@/utils/docx.js'
 
 export default {
   name: 'UsecaseSpecDocExport',
@@ -158,6 +176,10 @@ export default {
       type: Object,
       default: () => ({}),
     },
+    versionId: {
+      type: String,
+      default: '',
+    },
   },
   data() {
     return {
@@ -172,6 +194,7 @@ export default {
       includeProjectInfo: true,
 
       exporting: false,
+      srsBusy: '',
     }
   },
   computed: {
@@ -230,6 +253,23 @@ export default {
       }
     },
 
+    async exportSrsAs(format) {
+      this.srsBusy = format
+      try {
+        const srs = await exportSrs(this.versionId, format)
+        const c = srs.counts
+        this.toast.success(
+          format === 'docx'
+            ? `Đã tải SRS: ${c.usecases} use case, ${c.tables} bảng, ${c.testcases} test case`
+            : 'Đã mở hộp thoại in — chọn "Lưu thành PDF"'
+        )
+      } catch (e) {
+        this.toast.error(e?.response?.data?.message || e?.message || 'Không xuất được SRS')
+      } finally {
+        this.srsBusy = ''
+      }
+    },
+
     async startExport() {
       if (this.useCasesToExport.length === 0) {
         this.toast.error('Chưa chọn use case để xuất')
@@ -258,12 +298,9 @@ export default {
     },
 
     async exportAsDocx() {
-      // Create a simple DOCX using plain text format
+      // Trước đây ghi văn bản thuần với đuôi .docx (Word báo lỗi không mở được): giờ đóng gói DOCX thật
       const content = this.generateDocumentContent()
-      const blob = new Blob([content], {
-        type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-      })
-      this.downloadFile(blob, 'docx')
+      this.downloadFile(textToDocx(content, 'Đặc tả use case'), 'docx')
     },
 
     async exportAsPdf() {
@@ -1246,6 +1283,44 @@ export default {
 
 .export-section {
   margin-bottom: 0;
+}
+.srs-section {
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm, 6px);
+  background: var(--sunken);
+  margin-bottom: 16px;
+}
+.srs-hint {
+  margin: 0 0 10px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.srs-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.srs-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.srs-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.srs-btn .material-symbols-outlined {
+  font-size: 18px;
 }
 
 .export-section h4 {

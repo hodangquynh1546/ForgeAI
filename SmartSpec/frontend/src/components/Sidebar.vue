@@ -6,7 +6,7 @@
         <span class="material-symbols-outlined">menu</span>
       </button>
       <div class="mobile-brand">
-        <h2><img class="brand-logo" src="/logo-mark.png" alt="" width="26" height="26" /> ForgeAI</h2>
+        <h2><AnimatedLogo class="brand-logo" :size="26" /> ForgeAI</h2>
       </div>
     </div>
 
@@ -15,14 +15,14 @@
         <div class="brand">
           <h2>
             <router-link class="logo-link" to="/dashboard" aria-label="Trang dự án">
-              <img class="brand-logo" src="/logo-mark.png" alt="" width="30" height="30" />
+              <AnimatedLogo class="brand-logo" :size="30" />
             </router-link>
             ForgeAI
           </h2>
           <p>Tạo tài liệu đặc tả phần mềm chuyên nghiệp bằng AI</p>
         </div>
         <button class="new-project-btn" @click="$emit('new')">
-          <i class="fa-solid fa-plus"></i> Dự án mới
+          <i class="material-symbols-outlined" aria-hidden="true">add</i> Dự án mới
         </button>
       </div>
 
@@ -35,7 +35,7 @@
               :class="{ active: activeSection === 'recent-projects' }"
               @click.prevent="navigate('recent-projects')"
             >
-              <i class="fa-solid fa-clock"></i>
+              <i class="material-symbols-outlined" aria-hidden="true">schedule</i>
               Gần đây
             </a>
           </li>
@@ -46,7 +46,7 @@
               :class="{ active: activeSection === 'my-projects' }"
               @click.prevent="navigate('my-projects')"
             >
-              <i class="fa-brands fa-space-awesome"></i>
+              <i class="material-symbols-outlined" aria-hidden="true">folder</i>
               Dự án của tôi
             </a>
           </li>
@@ -57,7 +57,7 @@
               :class="{ active: activeSection === 'shared-projects' }"
               @click.prevent="navigate('shared-projects')"
             >
-              <i class="fa-regular fa-star"></i>
+              <i class="material-symbols-outlined" aria-hidden="true">star</i>
               Được chia sẻ
             </a>
           </li>
@@ -68,7 +68,7 @@
               :class="{ active: activeSection === 'trash' }"
               @click.prevent="navigate('trash')"
             >
-              <i class="fa-solid fa-trash-can"></i>
+              <i class="material-symbols-outlined" aria-hidden="true">delete</i>
               Thùng rác
             </a>
           </li>
@@ -93,11 +93,13 @@
 import { isAdmin } from '../utils/authGuard'
 import axiosClient from '@/utils/axiosClient'
 import ModelSelectionModal from './ModelSelectionModal.vue'
+import AnimatedLogo from './AnimatedLogo.vue'
 
 export default {
   name: 'Sidebar',
   components: {
     ModelSelectionModal,
+    AnimatedLogo,
   },
   props: {
     user: {
@@ -132,7 +134,6 @@ export default {
   watch: {
     user: {
       handler(newUser) {
-        console.log('🔄 Sidebar user prop changed:', newUser?.avatar_url)
         if (newUser) {
           this.localUser = { ...newUser }
         }
@@ -173,12 +174,10 @@ export default {
     },
     getFullAvatarUrl(avatarUrl) {
       if (!avatarUrl) {
-        console.log('❌ No avatar_url provided')
         return ''
       }
 
       if (avatarUrl.startsWith('http') || avatarUrl.startsWith('blob:')) {
-        console.log('✅ Already full URL:', avatarUrl)
         return avatarUrl
       }
 
@@ -186,7 +185,6 @@ export default {
       const baseUrl = (import.meta.env.VITE_BACKEND_URL ?? 'http://localhost:8000')
       const fullUrl = `${baseUrl}${cleanUrl}`
 
-      console.log('🔗 Sidebar constructed avatar URL:', fullUrl)
       return fullUrl
     },
     handleAvatarError(event) {
@@ -197,10 +195,8 @@ export default {
     },
     async fetchUser() {
       try {
-        console.log('🔄 Sidebar fetching user data...')
         const res = await axiosClient.get('/api/auth/me')
         this.localUser = res.data?.data || {}
-        console.log('✅ Sidebar user data loaded:', this.localUser)
       } catch (error) {
         console.error('❌ Failed to fetch user in sidebar:', error)
         this.localUser = {
@@ -245,7 +241,6 @@ export default {
       this.showModelModal = true
     },
     handleModelSelected(modelName) {
-      console.log('Model selected:', modelName)
       // Có thể emit event hoặc lưu vào store nếu cần
       this.$emit('model-selected', modelName)
     },
@@ -258,8 +253,8 @@ export default {
   display: block;
 }
 .brand-logo {
+  display: inline-block;
   border-radius: 8px;
-  object-fit: cover;
   vertical-align: middle;
 }
 
@@ -267,7 +262,8 @@ export default {
   position: fixed;
   height: 100vh;
   width: 250px;
-  background: var(--surface);
+  /* bán trong suốt: thấy nền logo (PageBackdrop) phía sau */
+  background: color-mix(in srgb, var(--surface) 72%, transparent);
   display: flex;
   flex-direction: column;
   padding: 20px 16px 0 16px;
@@ -356,7 +352,7 @@ export default {
 .new-project-btn i {
   position: absolute;
   left: 1.4em;
-  font-weight: bold;
+  font-style: normal;
   font-size: 1.3rem;
   transition: transform 0.3s cubic-bezier(0.68, -0.55, 0.265, 1.55);
   z-index: 1;
@@ -430,7 +426,10 @@ export default {
 
 .sidebar-link i {
   margin-right: 10px;
-  width: 16px;
+  width: 18px;
+  font-size: 18px;
+  font-style: normal;
+  vertical-align: -4px;
   text-align: center;
 }
 

@@ -1,4 +1,5 @@
 import { workhubSyncService } from "../../workhub/domain/service";
+import { ConflictError, isStale, takeBaseStamp } from "../../../shared/conflict";
 import logger from "../../../../../lib/logger";
 // TestcaseService.ts
 import { Types } from "mongoose";
@@ -819,8 +820,12 @@ export class TestcaseService {
      * Update test case
      */
     async updateTestCase(id: string, updateData: any, updatedBy?: string) {
-        const forbiddenFields = ['_id', 'project_id', 'version_id', 'created_at', 'created_by'];
+        const baseStamp = takeBaseStamp(updateData); // khoá lạc quan: người khác đã lưu sau khi form mở → 409
+        const forbiddenFields = ['_id', 'project_id', 'version_id', 'lineage_id', 'created_at', 'created_by', 'review', 'bug'];
         forbiddenFields.forEach(field => delete updateData[field]);
+        // Sửa test case = đã xem lại theo use case mới (testcase/domain/review.ts)
+        updateData['review.needed'] = false;
+        updateData['review.cleared_at'] = new Date();
 
         if (updatedBy) {
             updateData.updated_by = updatedBy;
@@ -830,6 +835,14 @@ export class TestcaseService {
         * -----------------------------------------------------*/
         const oldTestcase = await Testcase.findById(id).lean();
         if (!oldTestcase) throw new Error("Testcase not found");
+        const staleCheck = async (current: any) => {
+            if (!isStale(baseStamp, current?.updatedAt)) return;
+            const by = current?.updated_by ? await User.findById(current.updated_by).select('name').lean() as any : null;
+            throw new ConflictError(
+                `${by?.name ?? 'Một thành viên khác'} vừa sửa test case "${current.title ?? ''}" sau khi bạn mở nó. Hãy tải lại để xem bản mới rồi sửa lại.`,
+                'STALE', current);
+        };
+        await staleCheck(oldTestcase);
 
         let version = await Version.findById(oldTestcase.version_id);
         if (!version) throw new Error("Version not found");
@@ -847,7 +860,7 @@ export class TestcaseService {
                 "minor"
             );
 
-            if (!bumpRes.data) throw new Error("Auto bump failed");
+            if (!bumpRes.data?.newVersion) throw new Error(bumpRes.message || "Auto bump failed");
 
             version = bumpRes.data.newVersion;
             versionId = version._id.toString();
@@ -860,6 +873,8 @@ export class TestcaseService {
             if (!newId) throw new Error("Updated testcase ID not found in bump map");
 
             id = newId;
+            // bản nháp được dùng lại có thể đã chứa sửa đổi mới hơn của người khác
+            if (bumpRes.data.reused) await staleCheck(await Testcase.findById(id).lean());
         }
         const updatedTestcase = await Testcase.findByIdAndUpdate(
             id,
@@ -990,7 +1005,7 @@ export class TestcaseService {
                 "minor"
             );
 
-            if (!bumpRes.data) throw new Error("Auto bump failed");
+            if (!bumpRes.data?.newVersion) throw new Error(bumpRes.message || "Auto bump failed");
 
             version = bumpRes.data.newVersion;
             versionId = version._id.toString();

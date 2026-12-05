@@ -74,13 +74,20 @@
 .wk-filters input[type='search'] { flex: 1 1 220px; }
 .wk-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .wk-issue { display: flex; align-items: center; gap: 8px; padding: 7px 4px; border-bottom: 1px solid var(--border); }
+.wk-issue-selected { background: var(--sunken); }
+.wk-select { flex: none; width: 15px; height: 15px; margin: 0 2px; accent-color: var(--ink); cursor: pointer; }
 .wk-issue:last-child { border-bottom: none; }
 .wk-issue.drop-target { box-shadow: inset 0 2px 0 var(--ink); }
 .wk-issue-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .wk-issue-title { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .wk-issue-title a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wk-issue-meta { display: flex; gap: 8px; flex-wrap: wrap; color: var(--muted); font-size: 11.5px; }
-.wk-points { width: 28px; text-align: center; color: var(--muted); font-size: 12px; }
+.wk-points { min-width: 28px; text-align: center; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.wk-points-input { width: 52px; height: 28px; padding: 0 4px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--text); -moz-appearance: textfield; }
+.wk-points-input::-webkit-outer-spin-button, .wk-points-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.wk-points-input:hover { border-color: var(--border); }
+.wk-points-input:focus { border-color: var(--border-strong); background: var(--surface); outline: none; }
+.wk-points-input::placeholder { color: var(--muted); opacity: 0.7; }
 .wk-toggle { width: 18px; border: none; background: none; cursor: pointer; color: var(--muted); padding: 0; flex: none; }
 .wk-drag { cursor: grab; color: var(--muted); user-select: none; flex: none; }
 .wk-sub { list-style: none; margin: 0 0 0 26px; padding: 0; border-left: 1px solid var(--border); }
@@ -970,3 +977,20 @@
   .wk-doc-fixed > .wk-two > .wk-col { min-height: 0; overflow-y: auto; padding: 0 4px 8px 0; }
 }
 @media print { .wk-doc-fixed { height: auto; } .wk-doc-fixed > .wk-two > .wk-col { overflow: visible; } }
+
+/* Điện thoại / máy tính bảng hẹp: thanh tab một dòng cuộn ngang; dòng công việc xếp 2 tầng (tiêu đề, rồi các ô sửa nhanh) */
+@media (max-width: 760px) {
+  .wk-head-main, .wk-tabs { max-width: 100%; }
+  .wk-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .wk-tabs::-webkit-scrollbar { display: none; }
+  .wk-tabs a { flex: none; white-space: nowrap; }
+  .wk-subtabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .wk-subtabs a { flex: none; white-space: nowrap; }
+
+  .wk-issue { flex-wrap: wrap; row-gap: 6px; }
+  .wk-issue-main { flex: 1 1 calc(100% - 120px); }
+  /* hàng 2: Story Points + độ ưu tiên/trạng thái/người phụ trách, thụt vào thẳng hàng tiêu đề */
+  .wk-issue > .wk-points { order: 3; margin-left: 24px; }
+  .wk-issue .wk-inline { order: 4; flex: 1 1 calc(100% - 110px); min-width: 0; display: flex; flex-wrap: wrap; }
+  .wk-issue .wk-inline select { flex: 1 1 104px; min-width: 104px; }
+}

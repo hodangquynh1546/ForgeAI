@@ -1,3 +1,4 @@
+import { withKeyedLock } from "../../../shared/keyedLock";
 import logger from "../../../../../lib/logger";
 import mongoose, { Types } from 'mongoose';
 import Version from "../../../../../internal/model/version";
@@ -19,6 +20,8 @@ import { randomUUID } from "crypto";
 import version from '../../../../../internal/model/version';
 import project from '../../../../../internal/model/project';
 import preview from '../../../../../internal/model/preview';
+
+/** Hàng đợi theo id bản (`shared/keyedLock.ts`, có khoá Redis khi chạy nhiều bản Lõi): `bump:<id bản gốc>` và `preview:<id>`. */
 
 export class VersionService {
   private logService = new LogService();
@@ -160,6 +163,13 @@ export class VersionService {
   }
 
   async createOrUpdatePreview(base_version_id: string, created_by: string, change: PreviewChangeDto) {
+    // Đọc-sửa-ghi cả danh sách thay đổi: hai người lưu cùng lúc thì một thay đổi bị mất (hoặc VersionError).
+    // Xếp hàng theo bản (một tiến trình máy chủ), như bumpVersion.
+    const key = `preview:${base_version_id}`;
+    return withKeyedLock(key, () => this.createOrUpdatePreviewUnlocked(base_version_id, created_by, change));
+  }
+
+  private async createOrUpdatePreviewUnlocked(base_version_id: string, created_by: string, change: PreviewChangeDto) {
     try {
       let version = await Version.findById(base_version_id);
       if (!version) {
@@ -328,6 +338,9 @@ export class VersionService {
       const oldVersionMinor = beforeMinor;
 
       baseVersion.version_temporary = false;
+      (baseVersion as any).approved_by = userId;
+      (baseVersion as any).approved_at = new Date();
+      (baseVersion as any).approve_comment = comment ?? "";
       await baseVersion.save();
       await this.setCurrentVersion(baseVersion.project_id.toString(), baseVersionId, userId);
       // ✅ update preview
@@ -380,6 +393,73 @@ export class VersionService {
    * BaseVersion => NewVersion (copy toàn bộ data)
    */
   public async bumpVersion(baseVersionId: string, userId: string, changeType: "major" | "minor"): Promise<ServiceResponse<any>> {
+    // Nhiều người cùng sửa một bản đã chốt cùng lúc: xếp hàng theo bản gốc để chỉ MỘT bản nháp được tạo,
+    // các yêu cầu sau dùng lại bản đó (một tiến trình máy chủ; chạy nhiều tiến trình thì cần khoá ở DB).
+    const key = String(baseVersionId);
+    return withKeyedLock(`bump:${key}`, () => this.bumpVersionUnlocked(key, userId, changeType));
+  }
+
+  /**
+   * Bản gốc đã có bản nháp con (người khác vừa sửa bản đã chốt): dùng lại bản nháp đó thay vì xoá nó
+   * (trước đây bản nháp bị xoá cùng mọi chỉnh sửa trong đó). Ánh xạ id cũ → id trong bản nháp theo
+   * khoá ổn định: use case/test case theo lineage, CSDL theo tên, đầu vào theo hash/tên tệp.
+   */
+  private async reuseDraft(baseVersion: any, draft: any) {
+    const lineage = (d: any) => String(d.lineage_id || d._id);
+    const mapBy = async (Model: any, keyOf: (d: any) => string | undefined) => {
+      const [base, mine] = await Promise.all([
+        Model.find({ version_id: baseVersion._id }).lean(),
+        Model.find({ version_id: draft._id }).lean(),
+      ]);
+      const byKey = new Map<string, string>();
+      for (const d of mine) {
+        const k = keyOf(d);
+        if (k && !byKey.has(k)) byKey.set(k, String(d._id));
+      }
+      const out = new Map<string, string>();
+      for (const d of base) {
+        const k = keyOf(d);
+        const hit = k ? byKey.get(k) : undefined;
+        if (hit) out.set(String(d._id), hit);
+      }
+      return out;
+    };
+    const [usecaseMap, tcMap, dbMap, inputMap] = await Promise.all([
+      mapBy(Usecase, lineage),
+      mapBy(Testcase, lineage),
+      mapBy(Database, (d) => d.name),
+      mapBy(Input, (d) => d.file_hash || d.text_hash || d.original_filename),
+    ]);
+    // Bản gốc đang là bản cả nhóm làm việc → chuyển sang bản nháp (việc của hệ thống, không cần quyền chủ dự án)
+    await this.moveCurrentToDraft(baseVersion, draft);
+    return new ServiceResponse(
+      ResponseStatus.Success,
+      "Reused the existing draft of this version",
+      {
+        newVersion: draft,
+        reused: true,
+        idMaps: {
+          inputMap, dbMap, databaseMap: dbMap, tcMap, usecaseMap,
+          usecaseUMLmap: new Map(), activityUMLmap: new Map(), sequenceUMLmap: new Map(),
+        },
+      },
+      200
+    );
+  }
+
+  /** Nếu bản gốc đang là bản hiện tại của dự án thì bản nháp vừa tạo/dùng lại trở thành bản hiện tại. */
+  private async moveCurrentToDraft(baseVersion: any, draft: any) {
+    const projectId = String(baseVersion.project_id);
+    const res = await Project.updateOne(
+      { _id: projectId, current_version: baseVersion._id },
+      { $set: { current_version: draft._id } }
+    );
+    if (res.modifiedCount) {
+      versionSocketService.emitVersionSwitched(projectId, "", String(draft._id), String(baseVersion._id));
+    }
+  }
+
+  private async bumpVersionUnlocked(baseVersionId: string, userId: string, changeType: "major" | "minor"): Promise<ServiceResponse<any>> {
     try {
       // 1️⃣ Lấy base version
       const baseVersion = await Version.findById(baseVersionId);
@@ -387,15 +467,17 @@ export class VersionService {
         return new ServiceResponse(ResponseStatus.Failed, "Base version not found", null, 404);
       }
 
-      // 2️⃣ Tính version mới
-      // const { major, minor } = await this.getNextVersion(baseVersion, changeType);
-      const existingVersion = await Version.findOne({
-        parent_version_id: baseVersionId
-      });
+      // 2️⃣ Bản gốc đã có bản con?
+      const existingVersion = await Version.findOne({ parent_version_id: baseVersionId }).sort({ created_at: -1 });
       if (existingVersion) {
-        logger.info("⚠️ Version đã tồn tại. Tiến hành xóa version cũ:", existingVersion._id);
-
-        await this.deleteVersion(existingVersion._id.toString(), userId);
+        if (existingVersion.version_temporary) return await this.reuseDraft(baseVersion, existingVersion);
+        // Bản con đã chốt: bản đang mở là bản cũ, sửa ở đây sẽ tách nhánh lịch sử → yêu cầu mở bản mới nhất
+        return new ServiceResponse(
+          ResponseStatus.Failed,
+          `Phiên bản ${baseVersion.version_number} đã có phiên bản mới hơn (${existingVersion.version_number}). Hãy mở phiên bản mới nhất rồi sửa lại.`,
+          { latestVersionId: String(existingVersion._id) },
+          409
+        );
       }
       // 3️⃣ Tạo version mới
       const newVersion = new Version({
@@ -705,7 +787,9 @@ export class VersionService {
       newVersion.inputs = inputIds;
       await newVersion.save();
 
-      await this.setCurrentVersion(newVersion.project_id.toString(), newVersion._id.toString(), userId);
+      // Trước đây gọi setCurrentVersion (chỉ chủ dự án được): editor sửa bản chốt thì bản nháp không thành bản
+      // hiện tại, người khác vẫn mở bản cũ và lần sửa sau xoá mất bản nháp. Nay chuyển khi bản gốc đang là hiện tại.
+      await this.moveCurrentToDraft(baseVersion, newVersion);
       versionSocketService.emitVersionBumped(
         newVersion.project_id.toString(),
         baseVersionId,
@@ -748,6 +832,7 @@ export class VersionService {
           idMaps: {
             inputMap,
             dbMap,
+            databaseMap: dbMap, // DatabaseCoreService đọc tên này (trước đây undefined → sửa CSDL trên bản chốt luôn lỗi)
             tcMap,
             usecaseMap,
             usecaseUMLmap,
@@ -834,8 +919,14 @@ export class VersionService {
           "updated_at",
           "stage",
           "status",
+          "version_temporary",
+          "parent_version_id",
+          "approved_by",
+          "approved_at",
+          "approve_comment",
         ])
-        .populate("created_by", "name email");
+        .populate("created_by", "name email")
+        .populate("approved_by", "name email");
 
       return new ServiceResponse(ResponseStatus.Success, "Versions retrieved", versions, 200);
     } catch (error: any) {

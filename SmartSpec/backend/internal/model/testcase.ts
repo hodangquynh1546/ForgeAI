@@ -1,4 +1,5 @@
 import { attachDesignHooks } from "../hooks/design-changed";
+import { attachRevisionHooks } from "../hooks/revisions";
 import mongoose, { Schema, model, InferSchemaType } from "mongoose";
 
 const testcaseSchema = new Schema({
@@ -203,6 +204,18 @@ const testcaseSchema = new Schema({
         last_run_at: { type: Date } // lần CI gần nhất báo kết quả cho test case này (khớp mã TC-XXXXXX)
     },
 
+    // === CẦN XEM LẠI (use case nguồn đổi/bị xoá; testcase/domain/review.ts) ===
+    review: {
+        needed: { type: Boolean, default: false },
+        reason: { type: String },
+        kind: { type: String, enum: ["changed", "deleted"] },
+        usecase_name: { type: String },
+        fields: [{ type: String }],
+        flagged_at: { type: Date },
+        cleared_at: { type: Date },
+        cleared_by: { type: Schema.Types.ObjectId, ref: "users" }
+    },
+
     // === PHÂN TÍCH MỞ RỘNG (ANALYTICS / AI FEEDBACK) ===
     insights: {
         stability_score: { type: Number, min: 0, max: 1, default: null },
@@ -251,5 +264,6 @@ testcaseSchema.index({
 });
 
 type TestcaseSchemaInferType = InferSchemaType<typeof testcaseSchema>;
-attachDesignHooks(testcaseSchema); // đồng bộ tài liệu thiết kế sang WorkHub khi đổi
+attachDesignHooks(testcaseSchema);
+attachRevisionHooks(testcaseSchema, "testcase"); // lịch sử nội dung theo lineage (xem/khôi phục bản cũ) // đồng bộ tài liệu thiết kế sang WorkHub khi đổi
 export default model<TestcaseSchemaInferType>("testcases", testcaseSchema);

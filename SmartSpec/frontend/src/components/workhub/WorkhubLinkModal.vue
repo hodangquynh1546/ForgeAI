@@ -4,9 +4,7 @@ import { useToast } from 'vue-toastification'
 import { workhub, linkAccount, workhubErrorMessage } from '@/composables/useWorkhub'
 
 const toast = useToast()
-const mode = ref('login') // 'login' | 'register'
 const email = ref('')
-const fullName = ref('')
 const password = ref('')
 const busy = ref(false)
 const error = ref('')
@@ -25,14 +23,14 @@ watch(
   },
 )
 
-const canSubmit = computed(() => email.value && password.value.length >= 8 && (mode.value === 'login' || fullName.value.trim()))
+const canSubmit = computed(() => email.value && password.value.length >= 8)
 
 async function submit() {
   if (!canSubmit.value || busy.value) return
   busy.value = true
   error.value = ''
   try {
-    const r = await linkAccount({ email: email.value.trim(), password: password.value, register: mode.value === 'register', fullName: fullName.value.trim() })
+    const r = await linkAccount({ email: email.value.trim(), password: password.value, register: false })
     toast.success(`Đã liên kết WorkHub (${r.email}). Đang tạo workspace, team và dự án từ SmartSpec…`)
   } catch (e) {
     error.value = workhubErrorMessage(e)
@@ -55,26 +53,18 @@ function later() {
         <p class="wh-eyebrow">Liên kết WorkHub</p>
         <h1 id="wh-title">Đưa đặc tả thành công việc</h1>
         <p class="wh-muted">
-          Đăng nhập hoặc đăng ký WorkHub một lần. Sau đó mọi dự án SmartSpec của bạn tự động có workspace, team, dự án và
+          Đăng nhập WorkHub một lần (tài khoản do quản trị viên cấp). Sau đó mọi dự án SmartSpec của bạn tự động có workspace, team, dự án và
           backlog tương ứng trong WorkHub, luôn được cập nhật khi đặc tả đổi.
         </p>
 
-        <div class="wh-tabs" role="tablist">
-          <button type="button" role="tab" :aria-selected="mode === 'login'" :class="{ on: mode === 'login' }" @click="mode = 'login'">Đăng nhập</button>
-          <button type="button" role="tab" :aria-selected="mode === 'register'" :class="{ on: mode === 'register' }" @click="mode = 'register'">Đăng ký</button>
-        </div>
 
-        <label v-if="mode === 'register'" class="wh-field">
-          <span>Họ và tên</span>
-          <input v-model="fullName" autocomplete="name" placeholder="Nguyễn Văn A" />
-        </label>
         <label class="wh-field">
           <span>Email WorkHub</span>
           <input v-model="email" type="email" autocomplete="email" placeholder="ban@example.com" />
         </label>
         <label class="wh-field">
           <span>Mật khẩu WorkHub</span>
-          <input v-model="password" type="password" :autocomplete="mode === 'login' ? 'current-password' : 'new-password'" placeholder="Tối thiểu 8 ký tự" />
+          <input v-model="password" type="password" autocomplete="current-password" placeholder="Tối thiểu 8 ký tự" />
         </label>
 
         <p v-if="error" class="wh-error" role="alert">{{ error }}</p>
@@ -82,7 +72,7 @@ function later() {
         <div class="wh-actions">
           <button type="button" class="wh-ghost" @click="later">Để sau</button>
           <button type="submit" class="wh-primary" :disabled="!canSubmit || busy">
-            {{ busy ? 'Đang liên kết…' : mode === 'login' ? 'Đăng nhập và liên kết' : 'Đăng ký và liên kết' }}
+            {{ busy ? 'Đang liên kết…' : 'Đăng nhập và liên kết' }}
           </button>
         </div>
         <p class="wh-fine">Mật khẩu chỉ dùng để đăng nhập WorkHub một lần, SmartSpec không lưu mật khẩu.</p>
@@ -97,9 +87,6 @@ function later() {
 .wh-eyebrow { margin: 0; font-size: 0.72rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
 h1 { font-family: var(--font-display); font-weight: 600; font-size: 1.7rem; line-height: 1.15; letter-spacing: -0.02em; margin: 0; }
 .wh-muted { margin: 0; color: var(--muted); font-size: 0.92rem; }
-.wh-tabs { display: inline-flex; padding: 4px; gap: 4px; background: var(--sunken); border-radius: 999px; justify-self: start; }
-.wh-tabs button { border: 0; background: transparent; color: var(--muted); padding: 6px 16px; border-radius: 999px; font: inherit; font-weight: 500; cursor: pointer; }
-.wh-tabs button.on { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
 .wh-field { display: grid; gap: 6px; font-size: 0.85rem; font-weight: 500; }
 .wh-field input { font: inherit; padding: 11px 14px; border: 1px solid var(--border-strong); border-radius: var(--radius-field); background: var(--surface); color: var(--text); }
 .wh-field input:focus { outline: 2px solid var(--ink); outline-offset: 1px; }

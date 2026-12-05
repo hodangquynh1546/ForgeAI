@@ -11,6 +11,8 @@ type Access = { token: string; exp: number; user: { id: string; email: string; f
 /** Thin client for WorkHub's REST API; acts as a user through a long-lived integration token. */
 export class WorkHubClient {
   private cache = new Map<string, Access>();
+  /** Called when WorkHub refuses an integration token (revoked, or its account was deleted/recreated). */
+  onRevoked?: (pat: string) => void;
 
   constructor(private cfg: Pick<Config, "workhubApi" | "webhookSecret">) {}
 
@@ -66,7 +68,13 @@ export class WorkHubClient {
   private async access(pat: string): Promise<string> {
     const hit = this.cache.get(pat);
     if (hit && hit.exp > Date.now() + 30_000) return hit.token;
-    const r = await this.raw("POST", "/api/integrations/token", { token: pat });
+    let r: any;
+    try {
+      r = await this.raw("POST", "/api/integrations/token", { token: pat });
+    } catch (e) {
+      if (e instanceof WorkHubError && e.status === 401) this.onRevoked?.(pat);
+      throw e;
+    }
     this.cache.set(pat, { token: r.accessToken, exp: Date.now() + r.expiresIn * 1000, user: r.user });
     return r.accessToken;
   }

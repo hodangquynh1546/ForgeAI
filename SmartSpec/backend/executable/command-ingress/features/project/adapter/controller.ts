@@ -56,6 +56,17 @@ export class ProjectController extends BaseController {
     });
   };
 
+  public createDemoProject = async (req: HttpRequest, res: Response, next: NextFunction) => {
+    await this.execWithTryCatchBlock(req, res, next, async (req: HttpRequest, res: Response) => {
+      const ownerId = req.getSubject();
+      if (!ownerId) {
+        handleServiceResponse(new ServiceResponse(ResponseStatus.Failed, 'Unauthorized', null, 401), res);
+        return;
+      }
+      handleServiceResponse(await this.service.createDemoProject(ownerId), res);
+    });
+  };
+
   public updateProject = async (req: HttpRequest, res: Response, next: NextFunction) => {
     await this.execWithTryCatchBlock(req, res, next, async (req: HttpRequest, res: Response) => {
       const userId = req.getSubject();
@@ -127,6 +138,17 @@ export class ProjectController extends BaseController {
       }
       const result = await this.service.getRecentProjects(userId);
       handleServiceResponse(result, res);
+    });
+  };
+
+  public getProjectSummaries = async (req: HttpRequest, res: Response, next: NextFunction) => {
+    await this.execWithTryCatchBlock(req, res, next, async (req: HttpRequest, res: Response) => {
+      const userId = req.getSubject();
+      if (!userId) {
+        handleServiceResponse(new ServiceResponse(ResponseStatus.Failed, 'Unauthorized', null, 401), res);
+        return;
+      }
+      handleServiceResponse(await this.service.getProjectSummaries(userId), res);
     });
   };
 

@@ -54,7 +54,6 @@ export const changeEmail = (newEmail) => {
  * @returns {Promise} API response
  */
 export const getUsers = () => {
-  console.log('Calling getUsers API...');
   return axiosClient.get('/api/users');
 };
 
@@ -64,7 +63,6 @@ export const getUsers = () => {
  * @returns {Promise} API response
  */
 export const getUserById = (id) => {
-  console.log('Calling getUserById API with ID:', id);
   return axiosClient.get(`/api/users/${id}`);
 };
 
@@ -74,7 +72,6 @@ export const getUserById = (id) => {
  * @returns {Promise} API response
  */
 export const createUser = (data) => {
-  console.log('Calling createUser API with data:', data);
   return axiosClient.post(`/api/users`, data);
 };
 
@@ -85,7 +82,6 @@ export const createUser = (data) => {
  * @returns {Promise} API response
  */
 export const updateUser = (id, userData) => {
-  console.log('Calling updateUser API with ID:', id, 'data:', userData);
   return axiosClient.patch(`/api/users/${id}`, userData);
 };
 
@@ -95,7 +91,6 @@ export const updateUser = (id, userData) => {
  * @returns {Promise} API response
  */
 export const deleteUser = (id) => {
-  console.log('Calling deleteUser API with ID:', id);
   return axiosClient.delete(`/api/users/${id}`);
 };
 
@@ -105,7 +100,6 @@ export const deleteUser = (id) => {
  * @returns {Promise} API response
  */
 export const resetUserPassword = (id) => {
-  console.log('Calling resetUserPassword API with ID:', id);
   return axiosClient.put(`/api/users/reset-password/${id}`);
 };
 
@@ -115,7 +109,6 @@ export const resetUserPassword = (id) => {
  * @returns {Promise} API response
  */
 export const searchUsers = (content) => {
-  console.log('Calling searchUsers API with content:', content);
   return axiosClient.post('/api/users/search', { 
     content 
   });
@@ -127,7 +120,6 @@ export const searchUsers = (content) => {
  * @returns {Promise} API response
  */
 export const filterUsers = (filters) => {
-  console.log('Calling filterUsers API with filters:', filters);
   return axiosClient.post('/api/users/filter', filters);
 };
 
@@ -153,22 +145,18 @@ export const searchApiKeys = (content) => axiosClient.post(`/api/keys/search`, {
 
 // ==================== PROJECTS ====================
 export const getAllProjectsForAdmin = () => {
-  console.log("Fetching all projects for admin...");
   return axiosClient.get(`/api/projects/admin/all`);
 };
 
 export const deleteProjectPermanently = (projectId) => {
-  console.log("Deleting project permanently:", projectId);
   return axiosClient.delete(`/api/projects/${projectId}`);
 };
 
 export const restoreProject = (projectId) => {
-  console.log("Restoring project:", projectId);
   return axiosClient.post(`/api/projects/${projectId}/restore`);
 };
 
 export const getProjectDetail = (projectId) => {
-  console.log("Fetching project detail:", projectId);
   return axiosClient.get(`/api/projects/${projectId}`);
 };
 // ==================== SYSTEM ====================

@@ -1,5 +1,6 @@
 <template>
   <div
+    ref="root"
     class="context-menu"
     :style="{
       left: x + 'px',
@@ -13,28 +14,22 @@
   </div>
 </template>
 
-<script>
-export default {
-  name: 'ContextMenu',
-  props: {
-    x: Number,
-    y: Number,
-  },
-  emits: ['add-new-table', 'auto-layout', 'clear-selection', 'export-as-image', 'close'],
-  mounted() {
-    document.addEventListener('click', this.handleClickOutside)
-  },
-  beforeUnmount() {
-    document.removeEventListener('click', this.handleClickOutside)
-  },
-  methods: {
-    handleClickOutside(event) {
-      if (!this.$el.contains(event.target)) {
-        this.$emit('close')
-      }
-    },
-  },
+<script setup>
+import { onBeforeUnmount, onMounted, ref } from 'vue'
+
+defineProps({
+  x: Number,
+  y: Number,
+})
+const emit = defineEmits(['add-new-table', 'auto-layout', 'clear-selection', 'export-as-image', 'close'])
+const root = ref(null)
+
+// bấm ra ngoài menu thì đóng
+function handleClickOutside(event) {
+  if (root.value && !root.value.contains(event.target)) emit('close')
 }
+onMounted(() => document.addEventListener('click', handleClickOutside))
+onBeforeUnmount(() => document.removeEventListener('click', handleClickOutside))
 </script>
 
 <style scoped>

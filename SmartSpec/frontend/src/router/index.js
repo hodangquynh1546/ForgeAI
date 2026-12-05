@@ -1,30 +1,29 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import Homepage from '../views/HomePage.vue'
-import UsecaseManagement from '../views/UsecaseManagement.vue'
-import OutputManagement from '../views/OutputManagement.vue'
-import TestcaseManagement from '../views/TestcaseManagement.vue'
-import DatabaseManagement from '../views/DatabaseManagement.vue'
-// import ActivityDiagramManagement from '../views/ActivityDiagramManagement.vue'
-import UmlManagement from '../views/UmlManagement.vue'
-import AICopilotView from '../views/AICopilotView.vue'
 import Login from '../pages/Login.vue'
-import OauthRedirect from '../pages/OauthRedirect.vue'
-import Register from '../pages/Register.vue'
-import VerifyEmail from '../pages/VerifyEmail.vue'
-import VerifyOtp from '../pages/VerifyOtp.vue'
-import ForgotPassword from '../pages/ForgotPassword.vue'
-import ResetPassword from '../pages/ResetPassword.vue'
-import ChangePasswordRequired from '../pages/ChangePasswordRequired.vue'
-import ProjectLayout from '../layouts/ProjectLayout.vue'
 import adminRoutes from './admin'
-import ConnectClaude from '../views/ConnectClaude.vue'
 import { authGuard } from '../utils/authGuard'
+// Trang đăng nhập nạp sẵn; các trang còn lại tải khi mở tới để gói JS đầu nhẹ
+const Homepage = () => import('../views/HomePage.vue')
+const UsecaseManagement = () => import('../views/UsecaseManagement.vue')
+const OutputManagement = () => import('../views/OutputManagement.vue')
+const TestcaseManagement = () => import('../views/TestcaseManagement.vue')
+const DatabaseManagement = () => import('../views/DatabaseManagement.vue')
+const UmlManagement = () => import('../views/UmlManagement.vue')
+const AICopilotView = () => import('../views/AICopilotView.vue')
+const OauthRedirect = () => import('../pages/OauthRedirect.vue')
+const VerifyEmail = () => import('../pages/VerifyEmail.vue')
+const VerifyOtp = () => import('../pages/VerifyOtp.vue')
+const ForgotPassword = () => import('../pages/ForgotPassword.vue')
+const ResetPassword = () => import('../pages/ResetPassword.vue')
+const ChangePasswordRequired = () => import('../pages/ChangePasswordRequired.vue')
+const ProjectLayout = () => import('../layouts/ProjectLayout.vue')
+const ConnectClaude = () => import('../views/ConnectClaude.vue')
 
 //import ProjectSharing from '@./components/ProjectSharingManagement.vue'
 const routes = [
   { path: '/', redirect: '/login' },
   { path: '/login', component: Login },
-  { path: '/register', component: Register },
+  { path: '/register', redirect: '/login' }, // tài khoản do quản trị viên cấp, không tự đăng ký
   { path: '/oauth/redirect', component: OauthRedirect },
   { path: '/verify-email', component: VerifyEmail },
   { path: '/verify-otp', component: VerifyOtp },
@@ -40,6 +39,7 @@ const routes = [
   { path: '/invitations/:token', name: 'Invitation', component: () => import('@/work/org/InvitationView.vue'), beforeEnter: authGuard },
   { path: '/notifications', name: 'WorkNotifications', component: () => import('@/work/NotificationsView.vue'), beforeEnter: authGuard },
   { path: '/connect-claude', name: 'ConnectClaude', component: ConnectClaude, beforeEnter: authGuard },
+  { path: '/help', name: 'Help', component: () => import('@/views/HelpCenter.vue'), beforeEnter: authGuard },
   { 
     path: '/dashboard', 
     name: 'Home', 

@@ -71,3 +71,6 @@ export const markLocked = (versionId) =>
 
 // export const getVersionTimeline = (projectId) =>
 //     axiosClient.get(`/api/versions/project/${projectId}/timeline`);
+// So sánh hai phiên bản cùng dự án (fromId = bản cũ, toId = bản mới): use case / test case thêm, bớt, đổi
+export const compareVersions = (fromId, toId) =>
+    axiosClient.get(`/api/versions/${toId}/compare/${fromId}`);

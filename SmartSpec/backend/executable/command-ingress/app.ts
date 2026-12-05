@@ -13,6 +13,10 @@ import initAgentRoute from "./features/agent/adapter/route";
 import initCiRoute from "./features/ci/adapter/route";
 import initDeployRoute, { initDeployIngestRoute } from "./features/deploy/adapter/route";
 import initWorkhubRoute, { initWorkhubCallbackRoute } from "./features/workhub/adapter/route";
+import initSupportRoute from "./features/support/adapter/route";
+import initSystemRoute from "./features/system/adapter/route";
+import initHistoryRoute from "./features/history/adapter/route";
+import initCommentRoute from "./features/comment/adapter/route";
 import appLogger from "../../lib/logger";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import path from "path";
@@ -247,6 +251,10 @@ const createHttpServer = (redisClient: any) => {
   app.use('/api/tokens', initAccessTokenRoute());
   app.use('/api/import', initImportRoute());
   app.use('/api/workhub', initWorkhubRoute());
+  app.use('/api/history', initHistoryRoute()); // lịch sử nội dung use case / test case
+  app.use('/api/comments', initCommentRoute()); // bình luận + @nhắc tên trên use case / test case
+  app.use('/api/support', initSupportRoute()); // bot hướng dẫn, nhắn tin với quản trị viên
+  app.use('/api/system', initSystemRoute()); // thông báo chung, lỗi giao diện, tình trạng hệ thống
   app.use('/api/work', initWorkRoute());
   app.use('/mcp', initMcpRoute()); // Claude Code (MCP) đọc/ghi đặc tả — chuyển từ ForgeBridge về Lõi
   app.use('/api/ai/proxy', initAiProxyRoute()); // agent trên máy dev gọi Claude qua đây (token thiết bị)

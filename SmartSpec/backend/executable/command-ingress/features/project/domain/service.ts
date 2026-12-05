@@ -1,4 +1,5 @@
 import { workhubSyncService } from "../../workhub/domain/service";
+import { DEMO_PROJECT, seedDemoProject } from './demo';
 import { projectQuotaError } from "../../../shared/projectQuota";
 import { projectBusyReason } from "../../../shared/projectActivity";
 import logger from "../../../../../lib/logger";
@@ -7,6 +8,8 @@ import Input from '../../../../../internal/model/input';
 import Version from '../../../../../internal/model/version';
 import ProjectLog from '../../../../../internal/model/log';
 import Usecase from '../../../../../internal/model/usecase';
+import Testcase from '../../../../../internal/model/testcase';
+import DatabaseModel from '../../../../../internal/model/database';
 import { OrchestratorService } from "../../orchestrator/domain/service";
 import { UploadedFile } from "express-fileupload";
 import { ServiceResponse, ResponseStatus } from '../../../services/serviceResponse';
@@ -115,6 +118,22 @@ export class ProjectService {
       throw error;
     } finally {
       await session.endSession();
+    }
+  }
+
+  /** Dự án mẫu có sẵn dữ liệu (không dùng AI). Đã có (chưa xoá) thì trả lại dự án cũ thay vì tạo thêm. */
+  async createDemoProject(ownerId: string): Promise<ServiceResponse<any>> {
+    const existing: any = await Project.findOne({ owner_id: new Types.ObjectId(ownerId), name: DEMO_PROJECT.name, 'status.is_trashed': { $ne: true } }).select('_id').lean();
+    if (existing) return new ServiceResponse(ResponseStatus.Success, 'Đã có dự án mẫu', { _id: existing._id, existing: true }, 200);
+    const created = await this.createProject({ ...DEMO_PROJECT, language: 'vi-VN' } as any, ownerId, []);
+    if (!created.success) return created;
+    const project: any = created.data;
+    try {
+      const counts = await seedDemoProject(String(project._id), String(project.current_version), ownerId);
+      return new ServiceResponse(ResponseStatus.Success, 'Đã tạo dự án mẫu', { _id: project._id, existing: false, counts }, 201);
+    } catch (e: any) {
+      logger.error(`[SERVICE] seed demo project failed: ${e?.message ?? e}`);
+      return new ServiceResponse(ResponseStatus.Success, 'Đã tạo dự án mẫu nhưng chưa nạp đủ dữ liệu', { _id: project._id, existing: false }, 201);
     }
   }
 
@@ -305,6 +324,88 @@ export class ProjectService {
       .lean();
 
     return new ServiceResponse(ResponseStatus.Success, 'OK', projects, 200);
+  }
+
+  /**
+   * Số liệu tóm tắt cho thẻ dự án ở trang chủ (một lần gọi cho mọi dự án của người dùng):
+   * use case, test case (đạt/đã chạy), bảng CSDL của phiên bản hiện tại và tiến độ công việc
+   * (use case đã có task, task xong) theo `usecase.implementation`.
+   */
+  async getProjectSummaries(userId: string): Promise<ServiceResponse<any>> {
+    const uid = new Types.ObjectId(userId);
+    const projects = await Project.find({
+      'status.is_trashed': { $ne: true },
+      members: { $elemMatch: { user_id: uid, status: 'accepted' } },
+    }).select('_id current_version').lean();
+    if (!projects.length) return new ServiceResponse(ResponseStatus.Success, 'OK', {}, 200);
+
+    // Dự án chưa có current_version: lấy phiên bản mới nhất
+    const missing = projects.filter((p: any) => !p.current_version).map((p: any) => p._id);
+    const latest = new Map<string, any>();
+    if (missing.length) {
+      const rows = await Version.aggregate([
+        { $match: { project_id: { $in: missing } } },
+        { $sort: { created_at: -1, _id: -1 } },
+        { $group: { _id: '$project_id', v: { $first: '$_id' } } },
+      ]);
+      rows.forEach((r: any) => latest.set(String(r._id), r.v));
+    }
+    const versionOf = new Map<string, any>();
+    projects.forEach((p: any) => {
+      const v = p.current_version || latest.get(String(p._id));
+      if (v) versionOf.set(String(p._id), new Types.ObjectId(String(v)));
+    });
+    const versionIds = Array.from(versionOf.values());
+
+    const [ucRows, tcRows, dbRows] = await Promise.all([
+      Usecase.aggregate([
+        { $match: { version_id: { $in: versionIds } } },
+        {
+          $group: {
+            _id: '$version_id',
+            total: { $sum: 1 },
+            tasks: { $sum: { $cond: [{ $and: [{ $ifNull: ['$implementation.issue_key', false] }, { $ne: ['$implementation.deleted', true] }] }, 1, 0] } },
+            done: { $sum: { $cond: [{ $and: [{ $eq: ['$implementation.status', 'DONE'] }, { $ne: ['$implementation.deleted', true] }] }, 1, 0] } },
+          },
+        },
+      ]),
+      Testcase.aggregate([
+        { $match: { version_id: { $in: versionIds } } },
+        {
+          $group: {
+            _id: '$version_id',
+            total: { $sum: 1 },
+            passed: { $sum: { $cond: [{ $eq: ['$status', 'passed'] }, 1, 0] } },
+            executed: { $sum: { $cond: [{ $in: ['$status', ['passed', 'failed', 'blocked']] }, 1, 0] } },
+            failed: { $sum: { $cond: [{ $eq: ['$status', 'failed'] }, 1, 0] } },
+            review: { $sum: { $cond: [{ $eq: ['$review.needed', true] }, 1, 0] } },
+          },
+        },
+      ]),
+      DatabaseModel.aggregate([
+        { $match: { version_id: { $in: versionIds } } },
+        { $group: { _id: '$version_id', tables: { $sum: { $size: { $ifNull: ['$tables', []] } } } } },
+      ]),
+    ]);
+    const byV = (rows: any[]) => new Map(rows.map((r: any) => [String(r._id), r]));
+    const uc = byV(ucRows), tc = byV(tcRows), db = byV(dbRows);
+    const out: Record<string, any> = {};
+    for (const [pid, v] of Array.from(versionOf.entries())) {
+      const k = String(v);
+      const u: any = uc.get(k) || {}, t: any = tc.get(k) || {}, d: any = db.get(k) || {};
+      out[pid] = {
+        usecases: u.total || 0,
+        tasks: u.tasks || 0,
+        tasksDone: u.done || 0,
+        testcases: t.total || 0,
+        passed: t.passed || 0,
+        executed: t.executed || 0,
+        failed: t.failed || 0,
+        review: t.review || 0,
+        tables: d.tables || 0,
+      };
+    }
+    return new ServiceResponse(ResponseStatus.Success, 'OK', out, 200);
   }
 
   async getSharedProjects(userId: string): Promise<ServiceResponse<any>> {

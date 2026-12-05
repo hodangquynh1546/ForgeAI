@@ -8,12 +8,10 @@ export function useActiveMembers() {
 
     // Socket event handlers - CHỈ active members
     const handleUserJoined = (event) => {
-        console.log('👤 User joined event received:', event)
         activeUsers.value = event.activeUsers || []
     }
 
     const handleUserLeft = (event) => {
-        console.log('👤 User left event received:', event)
         let updatedActiveUsers = event.activeUsers || []
 
         // Fix manual nếu server gửi sai
@@ -30,7 +28,6 @@ export function useActiveMembers() {
             return
         }
 
-        console.log('🔌 Initializing socket connection for active members...')
         // Socket đã mở trước khi đăng nhập (hoặc của người khác): mở lại để server xác thực đúng danh tính
         if (socket.connected && socket.__uid !== localStorage.getItem('userId')) socket.disconnect()
 
@@ -46,13 +43,11 @@ export function useActiveMembers() {
         // THÊM connect/disconnect handlers
         const handleConnect = () => {
             isSocketConnected.value = true
-            console.log('✅ Connected to socket server')
             joinProjectRoom(projectId)
         }
 
         const handleDisconnect = () => {
             isSocketConnected.value = false
-            console.log('❌ Disconnected from socket server')
         }
 
         socket.off('connect', handleConnect)
@@ -64,7 +59,6 @@ export function useActiveMembers() {
         if (socket.connected) {
             joinProjectRoom(projectId)
         } else {
-            console.log('🔄 Socket not connected, connecting...')
             socket.connect()
         }
     }
@@ -72,13 +66,11 @@ export function useActiveMembers() {
     const joinProjectRoom = (projectId) => {
         if (socket && projectId) {
             socket.emit('join_project', projectId)
-            //console.log(`✅ Joined project room: project_${projectId}`)
         }
     }
 
     const cleanupSocketConnection = (projectId) => {
         if (socket) {
-            console.log('🧹 Cleaning up socket connection...')
 
             // Remove ONLY the listeners we added
             socket.off('user_joined', handleUserJoined)
@@ -87,7 +79,6 @@ export function useActiveMembers() {
             // Leave project room
             if (projectId) {
                 socket.emit('leave_project', projectId)
-                //console.log(`🚪 Left project room: project_${projectId}`)
             }
         }
     }

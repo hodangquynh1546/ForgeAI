@@ -1,3 +1,5 @@
+import { assignPlan, createPlan, deletePlan, getPricing, listPlans, markCustom, normalizePlan, quotePrice, setPricing, updatePlan } from "../domain/plans";
+import { adminUserIds } from "../../log/domain/service";
 import logger from "../../../../../lib/logger";
 import express, { NextFunction, Request, Response } from "express";
 import mongoose from "mongoose";
@@ -13,6 +15,9 @@ import { enqueueEverything, eventsEnabled } from "../../core/events";
 import { requireAuthorizedUser, requireRole } from "../../../middlewares/auth";
 import env from "../../../utils/env";
 import { workhubSyncService } from "../../workhub/domain/service";
+import { bridgeClient } from "../../workhub/domain/bridge.client";
+import { workAccounts } from "../../core/workClient";
+import { syncAvatarToWork } from "../../core/avatarSync";
 import { purgeProject } from "../../project/domain/purge";
 import { projectBusyReason } from "../../../shared/projectActivity";
 import { usageByUser, userOverview, userWorkTasks } from "../domain/userReport";
@@ -22,7 +27,23 @@ import { normalizeMaxProjects } from "../../../shared/projectQuota";
 
 const wrap = (fn: (req: Request, res: Response) => Promise<unknown>) => (req: Request, res: Response, next: NextFunction) => fn(req, res).catch(next);
 
+/**
+ * Số use case / test case thật của hệ thống: chỉ đếm trong phiên bản hiện tại của các dự án chưa vào thùng rác.
+ * Mỗi phiên bản giữ một bản sao đầy đủ (sửa bản đã chốt nhân bản mọi use case sang bản nháp), nên đếm cả collection
+ * làm tổng tăng gấp đôi, gấp ba theo số phiên bản (lỗi thấy rõ khi hai người cùng làm một dự án).
+ */
+async function specTotals(): Promise<[number, number]> {
+  const projects = await Project.find({ "status.is_trashed": { $ne: true }, current_version: { $ne: null } }).select("current_version").lean();
+  const versions = projects.map((p: any) => p.current_version).filter(Boolean);
+  if (!versions.length) return [0, 0];
+  return Promise.all([Usecase.countDocuments({ version_id: { $in: versions } }), Testcase.countDocuments({ version_id: { $in: versions } })]);
+}
+
 /** Admin dashboard and system information (the admin panel calls these; all need the ADMIN role). */
+/** Cache trạng thái liên kết Công việc cho trang Người dùng (GET /workhub-links). */
+const LINK_TTL_MS = 60_000;
+const linkCache = new Map<string, { value: { linked: boolean; email?: string }; until: number }>();
+
 export default function initAdminRoute(): express.Router {
   const router = express.Router();
   router.use(requireAuthorizedUser, requireRole("ADMIN"));
@@ -33,7 +54,7 @@ export default function initAdminRoute(): express.Router {
     const [totalUsers, activeUsers, newUsers, admins, projects, trashed, usecases, testcases, apiKeys, activeKeys] = await Promise.all([
       User.countDocuments(NOT_ADMIN), User.countDocuments({ ...NOT_ADMIN, status: { $ne: "INACTIVE" } }), User.countDocuments({ ...NOT_ADMIN, created_at: { $gte: weekAgo } }),
       User.countDocuments({ system_role: "ADMIN" }), Project.countDocuments({ "status.is_trashed": { $ne: true } }),
-      Project.countDocuments({ "status.is_trashed": true }), Usecase.countDocuments({}), Testcase.countDocuments({}),
+      Project.countDocuments({ "status.is_trashed": true }), ...(await specTotals()),
       ApiKey.countDocuments({}), ApiKey.countDocuments({ is_active: true } as any).catch(() => 0),
     ]);
     res.json({ success: true, data: { users: { total: totalUsers, active: activeUsers, inactive: totalUsers - activeUsers, admins, newLast7Days: newUsers },
@@ -56,7 +77,7 @@ export default function initAdminRoute(): express.Router {
   // Giới hạn dự án + giá thuê bao từng tài khoản (danh sách: kèm số dự án đang làm việc).
   router.get("/accounts", wrap(async (_req, res) => {
     const [users, used] = await Promise.all([
-      User.find(NOT_ADMIN).select("max_projects monthly_price").lean(),
+      User.find(NOT_ADMIN).select("max_projects monthly_price plan_id").lean(),
       Project.aggregate([
         { $match: { "status.is_trashed": { $ne: true } } },
         { $project: { ids: { $setUnion: [["$owner_id"], { $map: { input: { $filter: { input: "$members", as: "m", cond: { $eq: ["$$m.status", "accepted"] } } }, as: "m", in: "$$m.user_id" } }] } } },
@@ -64,7 +85,7 @@ export default function initAdminRoute(): express.Router {
       ]),
     ]);
     const count = new Map(used.map((r: any) => [String(r._id), r.n]));
-    res.json({ success: true, data: users.map((u: any) => ({ id: String(u._id), maxProjects: u.max_projects ?? null, monthlyPrice: u.monthly_price ?? null, projectsUsed: count.get(String(u._id)) ?? 0 })) });
+    res.json({ success: true, data: users.map((u: any) => ({ id: String(u._id), maxProjects: u.max_projects ?? null, monthlyPrice: u.monthly_price ?? null, planId: u.plan_id ? String(u.plan_id) : null, projectsUsed: count.get(String(u._id)) ?? 0 })) });
   }));
   router.put("/users/:id/account", wrap(async (req: any, res) => {
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) return void res.status(400).json({ success: false, message: "Tài khoản không hợp lệ" });
@@ -79,11 +100,13 @@ export default function initAdminRoute(): express.Router {
       if (p !== null && (!Number.isFinite(p) || p < 0)) return void res.status(400).json({ success: false, message: "Giá thuê bao phải là số không âm (để trống = theo giá mặc định)" });
       $set.monthly_price = p;
     }
-    await User.updateOne({ _id: req.params.id }, { $set });
     const fmt = (v: any, unit = "") => (v === null || v === undefined ? "không giới hạn" : `${v}${unit}`);
     const parts = [];
     if ("max_projects" in $set && $set.max_projects !== (user.max_projects ?? null)) parts.push(`số dự án tối đa ${fmt(user.max_projects)} → ${fmt($set.max_projects)}`);
     if ("monthly_price" in $set && $set.monthly_price !== (user.monthly_price ?? null)) parts.push(`giá thuê bao ${user.monthly_price ?? "mặc định"} → ${$set.monthly_price ?? "mặc định"}`);
+    // sửa riêng giá/số dự án (có thay đổi thật) → tài khoản thành Tuỳ chỉnh (không còn theo gói)
+    if (parts.length) $set.plan_id = null;
+    if (Object.keys($set).length) await User.updateOne({ _id: req.params.id }, { $set });
     if (parts.length) {
       await LogModel.create({ user_id: req.getSubject?.() ?? null, action: "update_user", target_id: user._id, target_type: "user", level: "info",
         details: { message: `Quản trị viên đổi ${parts.join(", ")} của ${user.name || user.email}` } } as any).catch(() => undefined);
@@ -93,7 +116,8 @@ export default function initAdminRoute(): express.Router {
 
   router.get("/dashboard/activities", wrap(async (req, res) => {
     const limit = Math.min(Number(req.query.limit) || 20, 100);
-    const rows = await LogModel.find({}).sort({ created_at: -1 }).limit(limit).populate("user_id", "name email").lean();
+    // hoạt động của quản trị viên không hiện (cũng không còn được ghi, xem LogService.createLog)
+    const rows = await LogModel.find({ user_id: { $nin: await adminUserIds() } }).sort({ created_at: -1 }).limit(limit).populate("user_id", "name email").lean();
     res.json({ success: true, data: rows });
   }));
 
@@ -124,7 +148,7 @@ export default function initAdminRoute(): express.Router {
   router.get("/system/logs", wrap(async (req, res) => {
     const page = Math.max(Number(req.query.page) || 1, 1);
     const limit = Math.min(Number(req.query.limit) || 50, 200);
-    const filter: Record<string, unknown> = {};
+    const filter: Record<string, unknown> = { user_id: { $nin: await adminUserIds() } };
     if (typeof req.query.level === "string") filter.level = req.query.level;
     if (typeof req.query.action === "string") filter.action = req.query.action;
     const [rows, total] = await Promise.all([
@@ -246,9 +270,97 @@ export default function initAdminRoute(): express.Router {
       return void res.status(400).json({ success: false, message: "Có dự án không tồn tại" });
     }
     const saved = await setPolicy(id, value, (req as any).getSubject?.() ?? null);
+    await markCustom(id); // sửa riêng giới hạn AI → Tuỳ chỉnh
     const target: any = await User.findById(id).select("name email").lean();
     await LogModel.create({ user_id: (req as any).getSubject?.() ?? null, action: "update_user", target_id: id, target_type: "system", level: "info", details: { message: `Cập nhật giới hạn AI của ${target?.name || target?.email || "người dùng"}`, after: saved } } as any).catch((e: any) => logger.warn(`[admin] không ghi được nhật ký: ${e?.message}`));
     res.json({ success: true, data: saved });
+  }));
+
+  // ---- Liên kết tài khoản với phân hệ Công việc (WorkHub) ----
+  // Chế độ Bridge: hỏi Bridge từng tài khoản (song song tối đa 8). Chế độ Lõi: token Lõi dùng chung, không có liên kết riêng.
+  // Mỗi lần mở trang Người dùng hỏi Bridge cho từng tài khoản: nhớ kết quả thành công 60 giây (lỗi không nhớ),
+  // `?fresh=1` hỏi lại hết; "Mở khoá & đồng bộ" xoá mục của người đó.
+  router.get("/workhub-links", wrap(async (req, res) => {
+    if (!env.WORKHUB_ENABLED) return void res.json({ success: true, data: { mode: "core", links: {} } });
+    const users = await User.find(NOT_ADMIN).select("_id").lean();
+    const links: Record<string, { linked: boolean; email?: string; error?: string }> = {};
+    const now = Date.now();
+    if (req.query.fresh) linkCache.clear();
+    const queue = users.map((u: any) => String(u._id)).filter((id) => {
+      const hit = linkCache.get(id);
+      if (hit && hit.until > now) { links[id] = hit.value; return false; }
+      return true;
+    });
+    await Promise.all(Array.from({ length: Math.min(8, queue.length) }, async () => {
+      for (let id = queue.shift(); id; id = queue.shift()) {
+        links[id] = await bridgeClient.userStatus(id).then((s) => {
+          const value = { linked: !!s.linked, email: s.email };
+          linkCache.set(id, { value, until: Date.now() + LINK_TTL_MS });
+          return value;
+        }, (e: any) => ({ linked: false, error: e?.message ?? "Bridge không phản hồi" }));
+      }
+    }));
+    if (linkCache.size > 5000) for (const [k, v] of Array.from(linkCache.entries())) if (v.until <= now) linkCache.delete(k);
+    res.json({ success: true, data: { mode: "bridge", links } });
+  }));
+  // "Mở khoá & đồng bộ": bỏ cờ khoá còn sót ở Công việc (tài khoản xoá rồi tạo lại), đồng bộ lại các dự án người này sở hữu,
+  // đẩy lại ảnh đại diện. Liên kết tài khoản (cần mật khẩu) tự diễn ra ở lần đăng nhập tới của người dùng.
+  router.post("/users/:id/workhub-resync", wrap(async (req: any, res) => {
+    const id = await userParam(req, res); if (!id) return;
+    linkCache.delete(id);
+    const user: any = await User.findById(id).select("email name status").lean();
+    let unlocked = false;
+    if (user.status !== "INACTIVE") unlocked = await workAccounts.setLocked(id, user.email, false).then((r: any) => r?.ok !== false, () => false);
+    const projects = await Project.find({ owner_id: id, "status.is_trashed": { $ne: true } }).select("_id").lean();
+    for (const p of projects) workhubSyncService.schedule(String(p._id), id, 500);
+    const avatar = await syncAvatarToWork(id, { force: true });
+    const status = env.WORKHUB_ENABLED ? await bridgeClient.userStatus(id).catch(() => null) : null;
+    await LogModel.create({ user_id: req.getSubject?.() ?? null, action: "update_user", target_id: id, target_type: "user", level: "info",
+      details: { message: `Quản trị viên mở khoá & đồng bộ phần Công việc của ${user.name || user.email}` } } as any).catch(() => undefined);
+    res.json({ success: true, data: { unlocked, projects: projects.length, avatar, linked: status ? !!status.linked : null, inactive: user.status === "INACTIVE" } });
+  }));
+
+  // ---- Gói tài khoản + bảng tính giá ----
+  router.get("/plans", wrap(async (_req, res) => {
+    const [plans, pricing] = await Promise.all([listPlans(), getPricing()]);
+    res.json({ success: true, data: { plans, pricing } });
+  }));
+  router.post("/plans", wrap(async (req: any, res) => {
+    const { value, error } = normalizePlan(req.body);
+    if (!value) return void res.status(400).json({ success: false, message: error });
+    res.status(201).json({ success: true, data: await createPlan(value, req.getSubject?.() ?? null) });
+  }));
+  router.put("/plans/:id", wrap(async (req: any, res) => {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) return void res.status(400).json({ success: false, message: "Gói không hợp lệ" });
+    const { value, error } = normalizePlan(req.body);
+    if (!value) return void res.status(400).json({ success: false, message: error });
+    const r = await updatePlan(req.params.id, value, req.getSubject?.() ?? null);
+    if (!r) return void res.status(404).json({ success: false, message: "Không tìm thấy gói" });
+    res.json({ success: true, data: r });
+  }));
+  router.delete("/plans/:id", wrap(async (req, res) => {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) return void res.status(400).json({ success: false, message: "Gói không hợp lệ" });
+    const r = await deletePlan(req.params.id);
+    if (!r) return void res.status(404).json({ success: false, message: "Không tìm thấy gói" });
+    res.json({ success: true, data: r });
+  }));
+  router.put("/pricing", wrap(async (req, res) => {
+    const r = await setPricing(req.body);
+    if (!r.value) return void res.status(400).json({ success: false, message: r.error });
+    res.json({ success: true, data: r.value });
+  }));
+  router.post("/plans/quote", wrap(async (req, res) => {
+    const { value, error } = normalizePlan({ ...req.body, name: "quote" });
+    if (!value) return void res.status(400).json({ success: false, message: error });
+    res.json({ success: true, data: quotePrice(value, await getPricing()) });
+  }));
+  router.put("/users/:id/plan", wrap(async (req: any, res) => {
+    const id = await userParam(req, res); if (!id) return;
+    const planId = req.body?.planId ? String(req.body.planId) : null;
+    if (planId && !mongoose.Types.ObjectId.isValid(planId)) return void res.status(400).json({ success: false, message: "Gói không hợp lệ" });
+    const r = await assignPlan(id, planId, req.getSubject?.() ?? null);
+    if (!r) return void res.status(404).json({ success: false, message: "Không tìm thấy gói" });
+    res.json({ success: true, data: r });
   }));
 
   return router;

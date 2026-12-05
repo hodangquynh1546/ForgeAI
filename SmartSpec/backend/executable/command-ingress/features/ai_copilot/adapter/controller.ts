@@ -1,3 +1,4 @@
+import { AuthError } from "../../auth/domain/errors";
 import logger from "../../../../../lib/logger";
 import { Request, Response } from "express";
 import { AICopilotService } from "../domain/service";
@@ -11,6 +12,7 @@ const userOf = (req: Request): string | null => {
 /** Lỗi của Cổng AI (tắt AI, ngoài dự án được phép, chạm giới hạn, hết hạn mức…) giữ mã trạng thái và code riêng. */
 const sendError = (res: Response, error: any, fallback: string) => {
   if (error instanceof AiGatewayError) return res.status(error.status).json({ error: error.message, code: error.code });
+  if (error instanceof AuthError) return res.status(error.status).json({ error: error.message, message: error.message, code: error.code });
   logger.error(fallback, error);
   return res.status(500).json({ error: error?.message || fallback });
 };
@@ -148,10 +150,11 @@ export class AICopilotController {
         res.setHeader("Cache-Control", "no-cache");
         res.setHeader("Connection", "keep-alive");
         try {
-          await this.service.chatStream(projectId, versionId || null, message, context, conversationHistory, (chunk: string) => {
+          const { actions } = await this.service.chatStream(projectId, versionId || null, message, context, conversationHistory, (chunk: string) => {
             if (chunk) res.write(`data: ${JSON.stringify({ content: chunk })}\n\n`);
           }, userId);
-          res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
+          // Đề xuất thao tác tách ở máy chủ (khối ```forgeai-action), gửi kèm sự kiện kết thúc
+          res.write(`data: ${JSON.stringify({ done: true, actions })}\n\n`);
         } catch (error: any) {
           if (!(error instanceof AiGatewayError)) logger.error("Streaming error:", error);
           res.write(`data: ${JSON.stringify({ error: error.message || "Internal server error", code: error.code })}\n\n`);
@@ -170,22 +173,13 @@ export class AICopilotController {
   applyAction = async (req: Request, res: Response) => {
     try {
       const { projectId } = req.params;
-      const { versionId, action } = req.body;
-
-      if (!action || !action.type || !action.target) {
-        return res.status(400).json({ error: "Invalid action" });
-      }
-
-      const result = await this.service.applyAction(
-        projectId,
-        versionId || null,
-        action
-      );
-
+      const { versionId, action } = req.body ?? {};
+      const userId = userOf(req);
+      if (!userId) return res.status(401).json({ error: "User not authenticated" });
+      const result = await this.service.applyAction(projectId, versionId || null, action, userId);
       res.json({ success: true, data: result });
     } catch (error: any) {
-      logger.error("AI Copilot action error:", error);
-      res.status(500).json({ error: error.message || "Internal server error" });
+      sendError(res, error, "AI Copilot action error");
     }
   };
 

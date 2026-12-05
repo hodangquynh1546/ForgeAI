@@ -9,7 +9,6 @@ import bcrypt from "bcrypt";
 
 import { generateJwt, generateJwtOTP } from "../../../services/jwtService";
 import mailService from "../../../services/sendMail.service";
-import { faker } from "@faker-js/faker";
 import user from "../../../../../internal/model/user";
 
 export class NotificationServiceImpl implements NotificationService {

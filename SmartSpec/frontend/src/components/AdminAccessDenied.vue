@@ -2,7 +2,7 @@
   <div class="access-denied">
     <div class="access-denied-content">
       <div class="icon">
-        <i class="fa-solid fa-shield-halved"></i>
+        <i class="material-symbols-outlined" aria-hidden="true">shield</i>
       </div>
       
       <h1>Không có quyền truy cập</h1>
@@ -18,18 +18,18 @@
       
       <div class="actions">
         <button @click="goHome" class="btn-primary">
-          <i class="fa-solid fa-home"></i>
+          <i class="material-symbols-outlined" aria-hidden="true">home</i>
           Về trang chủ
         </button>
         <button @click="logout" class="btn-secondary">
-          <i class="fa-solid fa-sign-out-alt"></i>
+          <i class="material-symbols-outlined" aria-hidden="true">logout</i>
           Đăng xuất
         </button>
       </div>
       
       <div class="help-text">
         <p>
-          <i class="fa-solid fa-info-circle"></i>
+          <i class="material-symbols-outlined" aria-hidden="true">info</i>
           Nếu bạn nghĩ đây là lỗi, vui lòng liên hệ quản trị viên.
         </p>
       </div>
@@ -47,12 +47,10 @@ const router = useRouter()
 const userInfo = computed(() => getUserInfo())
 
 const goHome = () => {
-  console.log('🏠 Going to home page...')
   router.push('/dashboard')
 }
 
 const logout = () => {
-  console.log('🚪 Logging out...')
   authLogout()
   router.push('/login')
 }
@@ -85,6 +83,8 @@ const logout = () => {
 }
 
 .icon i {
+  font-size: 64px;
+  font-style: normal;
   animation: pulse 2s infinite;
 }
 
@@ -172,6 +172,9 @@ h1 {
 .help-text i {
   color: var(--ink);
   margin-right: 8px;
+  font-size: 18px;
+  font-style: normal;
+  vertical-align: -4px;
 }
 
 @media (max-width: 480px) {

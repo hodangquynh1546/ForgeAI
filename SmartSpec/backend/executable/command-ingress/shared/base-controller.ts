@@ -3,6 +3,7 @@ import { NextFunction, Response } from 'express';
 import { AsyncHandler, HttpRequest } from '../types';
 import { ApiKeyError, analyzeApiKeyError } from './apiKeyErrorHandler';
 import { statusForFailure } from '../services/serviceResponse';
+import { conflictOf } from './conflict';
 
 export class BaseController {
   async execWithTryCatchBlock(
@@ -16,6 +17,12 @@ export class BaseController {
     } catch (error) {
       logger.error("❌ Error in execWithTryCatchBlock:", error);
       if (!res.headersSent) {
+        // Sửa đồng thời (khoá lạc quan / VersionError / bản cũ): 409 kèm lý do, không phải lỗi máy chủ
+        const conflict = conflictOf(error);
+        if (conflict) {
+          res.status(409).json({ status: "Error", message: conflict.message, error: conflict.code, code: conflict.code });
+          return;
+        }
         // Xử lý ApiKeyError đặc biệt
         if (error instanceof ApiKeyError) {
           const errorInfo = error.errorInfo;

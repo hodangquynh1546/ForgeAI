@@ -27,6 +27,11 @@ export const rejectInvite = (projectId, memberId, token = null) => {
     return axiosClient.post(`/api/projects/${projectId}/members/${memberId}/reject`, data);
 };
 
+/** Chủ dự án đổi vai trò thành viên / lời mời đang chờ: 'editor' | 'viewer'. */
+export const changeMemberRole = (projectId, memberId, role) => {
+    return axiosClient.put(`/api/projects/${projectId}/members/${memberId}/role`, { role });
+};
+
 export const removeMember = (projectId, memberId) => {
     return axiosClient.delete(`/api/projects/${projectId}/members/${memberId}`);
 };
@@ -55,6 +60,7 @@ export default {
     acceptInvite,
     rejectInvite,
     removeMember,
+    changeMemberRole,
     leaveProject,
     inviteMember,
     getMyInvitations,

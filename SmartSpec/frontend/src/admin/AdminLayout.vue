@@ -1,15 +1,19 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import axiosClient from '@/utils/axiosClient'
 import { logout as authLogout } from '@/utils/authGuard'
 import PersonalInfor from '@/components/PersonalInfor.vue'
+import PageBackdrop from '@/components/PageBackdrop.vue'
 import PreferencesPicker from '@/components/ui/PreferencesPicker.vue'
 import { syncPreferences } from '@/utils/preferences'
 import '@/work/work.css'
 import './admin.css'
 import { initials } from './shared'
+import AnimatedLogo from '@/components/AnimatedLogo.vue'
 import { useStickyChain } from '@/utils/stickyStack'
+import { socket } from '@/utils/socket'
+import { adminSupport } from './supportState'
 
 /** Khung trang quản trị: thanh bên (các mục quản trị, tài khoản) và nội dung từng mục. */
 
@@ -24,9 +28,12 @@ const backend = import.meta.env.VITE_BACKEND_URL ?? 'http://localhost:8000'
 const NAV = [
   { to: '/admin', icon: 'space_dashboard', label: 'Tổng quan', exact: true },
   { to: '/admin/users', icon: 'group', label: 'Người dùng' },
+  { to: '/admin/plans', icon: 'workspace_premium', label: 'Gói tài khoản' },
   { to: '/admin/projects', icon: 'folder', label: 'Dự án' },
   { to: '/admin/ai', icon: 'smart_toy', label: 'AI và API key' },
   { to: '/admin/logs', icon: 'list_alt', label: 'Nhật ký' },
+  { to: '/admin/support', icon: 'support_agent', label: 'Hỗ trợ', badge: true },
+  { to: '/admin/system', icon: 'monitor_heart', label: 'Hệ thống' },
 ]
 
 const avatar = computed(() => {
@@ -45,7 +52,29 @@ async function loadMe() {
     /* axiosClient tự xử lý phiên hết hạn */
   }
 }
-onMounted(() => { loadMe(); syncPreferences() })
+// huy hiệu "Hỗ trợ khách hàng": số cuộc trò chuyện có tin chưa đọc, cập nhật khi có tin mới
+async function loadSupport() {
+  try {
+    const { data } = await axiosClient.get('/api/support/admin/summary')
+    adminSupport.unread = data.data.unreadThreads
+  } catch {
+    /* bỏ qua */
+  }
+}
+function onSupportMessage(p) {
+  if (p?.message?.from === 'user' && !router.currentRoute.value.path.startsWith('/admin/support')) loadSupport()
+}
+onMounted(() => {
+  loadMe()
+  syncPreferences()
+  loadSupport()
+  socket.on('support:message', onSupportMessage)
+  socket.on('connect', loadSupport)
+})
+onBeforeUnmount(() => {
+  socket.off('support:message', onSupportMessage)
+  socket.off('connect', loadSupport)
+})
 
 async function signOut() {
   await authLogout()
@@ -55,9 +84,10 @@ async function signOut() {
 
 <template>
   <div class="ad-shell">
+    <PageBackdrop />
     <aside class="ad-side">
       <router-link to="/admin" class="ad-brand">
-        <img class="ad-brand-mark" src="/logo-mark.png" alt="" width="34" height="34" />
+        <AnimatedLogo class="ad-brand-mark" :size="34" />
         <span><strong>ForgeAI</strong><small>Quản trị hệ thống</small></span>
       </router-link>
 
@@ -69,6 +99,7 @@ async function signOut() {
           :class="{ active: !n.exact && $route.path.startsWith(n.to) }"
         >
           <span class="material-symbols-outlined" aria-hidden="true">{{ n.icon }}</span>{{ n.label }}
+          <b v-if="n.badge && adminSupport.unread" class="ad-nav-badge" :aria-label="`${adminSupport.unread} cuộc trò chuyện chưa đọc`">{{ adminSupport.unread }}</b>
         </router-link>
       </nav>
 

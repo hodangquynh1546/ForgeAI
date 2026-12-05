@@ -8,6 +8,15 @@ import { plainToClass } from 'class-transformer';
 import { HttpRequest } from "../../../types";
 import { InviteMemberByEmailDto } from '../adapter/dto';
 import { ShareProjectService } from '../domain/service';
+import env from '../../../utils/env';
+
+/** Link trong email (GET, mở bằng trình duyệt): về trang Dự án kèm kết quả thay vì một trang JSON. */
+function redirectAfterEmailLink(res: Response, kind: 'accepted' | 'rejected', result: ServiceResponse<any>) {
+  const ok = result.success;
+  // encodeURIComponent (không dùng URLSearchParams): vue-router không đổi "+" thành dấu cách
+  const q = `invite=${ok ? kind : 'error'}&message=${encodeURIComponent(result.message ?? '')}`;
+  res.redirect(303, `${String(env.CLIENT_URL).replace(/\/$/, '')}/dashboard?${q}`);
+}
 
 export class ShareProjectController extends BaseController {
   constructor(private service: ShareProjectService) {
@@ -91,10 +100,13 @@ export class ShareProjectController extends BaseController {
       const { projectId } = req.params;
       const token = (req.query.token as string) || (req.body.token as string);
       if (!token) {
-        handleServiceResponse(new ServiceResponse(ResponseStatus.Failed, "Token is required", null, 400), res);
+        const missing = new ServiceResponse(ResponseStatus.Failed, "Link mời thiếu mã xác nhận", null, 400);
+        if (req.method === 'GET') return redirectAfterEmailLink(res, 'accepted', missing);
+        handleServiceResponse(missing, res);
         return;
       }
       const result = await this.service.acceptInvite(projectId, userId, token);
+      if (req.method === 'GET') return redirectAfterEmailLink(res, 'accepted', result);
       handleServiceResponse(result, res);
     });
   };
@@ -113,10 +125,22 @@ export class ShareProjectController extends BaseController {
       const { projectId } = req.params;
       const token = (req.query.token as string) || (req.body.token as string);
       if (!token) {
-        handleServiceResponse(new ServiceResponse(ResponseStatus.Failed, "Token is required", null, 400), res);
+        const missing = new ServiceResponse(ResponseStatus.Failed, "Link mời thiếu mã xác nhận", null, 400);
+        if (req.method === 'GET') return redirectAfterEmailLink(res, 'accepted', missing);
+        handleServiceResponse(missing, res);
         return;
       }
       const result = await this.service.rejectInvite(projectId, userId, token);
+      if (req.method === 'GET') return redirectAfterEmailLink(res, 'rejected', result);
+      handleServiceResponse(result, res);
+    });
+  };
+
+  public changeMemberRole = async (req: HttpRequest, res: Response, next: NextFunction) => {
+    await this.execWithTryCatchBlock(req, res, next, async () => {
+      const userId = req.getSubject();
+      const { projectId, memberId } = req.params;
+      const result = await this.service.changeMemberRole(projectId, memberId, userId, req.body?.role);
       handleServiceResponse(result, res);
     });
   };

@@ -274,6 +274,7 @@ import DatabaseStats from '@/components/database/DatabaseStats.vue'
 import DatabaseDiagram from '@/components/database/DatabaseDiagram/DatabaseDiagram.vue'
 import DatabaseList from '@/components/database/DatabaseList.vue'
 import TableModal from '@/components/database/TableModal.vue'
+import { createBeacon, editorsOf } from '@/composables/useEditingPresence'
 import RelationshipModal from '@/components/database/RelationshipModal.vue'
 import TableDetailsModal from '@/components/database/TableDetailsModal.vue'
 import CompositeKeyModal from '@/components/database/CompositeKeyModal.vue'
@@ -369,6 +370,21 @@ export default {
     },
   },
   watch: {
+    // đang ở trang CSDL mà chọn bảng khác từ bảng lệnh
+    '$route.query.table'(v) {
+      if (v && !this.loading && this.databaseTables.length) this.openTableFromQuery()
+    },
+    // "Ai đang sửa" (realtime): mở form sửa bảng = báo đang sửa bảng đó; người khác đang sửa cùng bảng thì cảnh báo
+    editingTable(table) {
+      if (!this._tableBeacon) this._tableBeacon = createBeacon('table')
+      if (table?.name && this.project?._id) {
+        this._tableBeacon.start(this.project._id, table.name)
+        const others = editorsOf('table', table.name)
+        if (others.length) this.toast.warning(`${others.join(', ')} cũng đang sửa bảng '${table.name}'. Ai lưu sau sẽ được báo xung đột.`)
+      } else {
+        this._tableBeacon.stop()
+      }
+    },
     selectedSQLDialect() {
       this.generateSQL()
     },
@@ -408,6 +424,7 @@ export default {
     document.addEventListener('click', this.handleClickOutsideDialectFilter)
   },
   beforeUnmount() {
+    this._tableBeacon?.stop()
     // ✅ THÊM: Cleanup socket connection
     if (this.project?._id) {
       this.cleanupSocketConnection(this.project._id)
@@ -466,7 +483,6 @@ export default {
           fromVersionId: oldVersionId,
           timestamp: new Date(),
         })
-        console.log('📡 Emitted VERSION_SWITCHED socket event')
       }
       
       this.loadDatabaseData()
@@ -483,11 +499,9 @@ export default {
 
       // Nếu có versionId trong event, chỉ refresh nếu đúng version đang được chọn
       if (event.versionId && event.versionId !== this.selectedVersionId) {
-        console.log('⚠️ Database generation completed for different version, skipping refresh')
         return
       }
 
-      console.log('✅ Database generation completed event received:', event)
       
       // Đợi một chút để backend cập nhật xong
       await new Promise((resolve) => setTimeout(resolve, 1000))
@@ -506,7 +520,6 @@ export default {
         return
       }
 
-      console.log('✅ Version approved event received:', event)
 
       const { versionId, version, newVersion } = event
 
@@ -527,7 +540,6 @@ export default {
         
         if (!newVersionObj) {
           // Nếu chưa có trong danh sách, thử fetch lại một lần nữa
-          console.log('🔄 Version not found, fetching project data again...')
           await new Promise((resolve) => setTimeout(resolve, 500))
           await this.fetchProjectData(this.project._id)
           newVersionObj = this.versions.find((v) => v._id === versionId)
@@ -539,7 +551,6 @@ export default {
           if (version.version_temporary === false || version.version_temporary === undefined) {
             this.versions.push(version)
             newVersionObj = version
-            console.log('✅ Added new approved version to list:', versionId)
           }
         }
 
@@ -610,6 +621,7 @@ export default {
           await this.loadDatabaseStats()
           this.updateStats()
           this.generateSQL()
+          this.openTableFromQuery()
         } else {
           this.database = null
           this.databaseTables = []
@@ -1194,6 +1206,30 @@ export default {
       }
     },
 
+    /** Lưu cả danh sách quan hệ kèm mốc của bản đang mở: người khác đã lưu sau đó thì máy chủ trả 409, không đè. */
+    async saveRelationships() {
+      const response = await updateDatabase(this.database._id, {
+        relationships: this.relationships,
+        ...(this.database.updatedAt ? { base_updated_at: this.database.updatedAt } : {}),
+      })
+      this.syncDbMeta(response)
+      return response
+    },
+    /** Sau mỗi lần chính mình lưu: nhận _id (bản nháp nếu vừa tách từ bản chốt) và mốc updatedAt mới. */
+    syncDbMeta(response) {
+      const saved = response?.data?.data
+      if (!saved || typeof saved !== 'object' || !this.database) return
+      if (saved._id && saved._id !== this.database._id) this.database._id = saved._id
+      if (saved.updatedAt) this.database.updatedAt = saved.updatedAt
+    },
+    /** 409 (người khác vừa lưu / đã có phiên bản mới hơn): báo rõ và tải lại bản mới nhất. */
+    async handleDbConflict(err) {
+      if (err?.response?.status !== 409) return false
+      this.toast.error(err.response.data?.message || 'Thiết kế CSDL vừa được người khác lưu. Hãy tải lại rồi sửa lại.')
+      await this.loadDatabaseData()
+      return true
+    },
+
     // Relationship methods
     getTableRelationships(tableName) {
       return this.relationships.filter(
@@ -1206,16 +1242,13 @@ export default {
         this.relationships.push(relationship)
 
         if (this.database?._id) {
-          const response = await updateDatabase(this.database._id, {
-            relationships: this.relationships,
-          })
+          const response = await this.saveRelationships()
           // ✅ Cập nhật selectedVersionId nếu có version mới được bump
           // Response format: { message, data, version, newVersionId }
           const newVersionId = response.data?.newVersionId
           if (newVersionId) {
             this.selectedVersionId = newVersionId
             saveSelectedVersion(this.project._id, this.selectedVersionId)
-            console.log('🔄 Updated selectedVersionId to new version:', this.selectedVersionId)
             // Reload database data để đồng bộ với version mới
             await this.loadDatabaseData()
           }
@@ -1226,6 +1259,7 @@ export default {
         this.toast.success('Đã thêm quan hệ')
       } catch (err) {
         console.error('Error adding relationship:', err)
+        if (await this.handleDbConflict(err)) return
         this.toast.error('Thêm quan hệ thất bại')
       }
     },
@@ -1235,16 +1269,13 @@ export default {
         this.relationships.splice(index, 1)
 
         if (this.database?._id) {
-          const response = await updateDatabase(this.database._id, {
-            relationships: this.relationships,
-          })
+          const response = await this.saveRelationships()
           // ✅ Cập nhật selectedVersionId nếu có version mới được bump
           // Response format: { message, data, version, newVersionId }
           const newVersionId = response.data?.newVersionId
           if (newVersionId) {
             this.selectedVersionId = newVersionId
             saveSelectedVersion(this.project._id, this.selectedVersionId)
-            console.log('🔄 Updated selectedVersionId to new version:', this.selectedVersionId)
             // Reload database data để đồng bộ với version mới
             await this.loadDatabaseData()
           }
@@ -1255,17 +1286,26 @@ export default {
         this.toast.success('Đã xoá quan hệ')
       } catch (err) {
         console.error('Error removing relationship:', err)
+        if (await this.handleDbConflict(err)) return
         this.toast.error('Xoá quan hệ thất bại')
       }
     },
 
     // Table actions
+    // Bảng lệnh Ctrl+K mở thẳng một bảng: `?table=<tên>` → mở chi tiết bảng rồi bỏ query (tải lại không mở lại).
+    openTableFromQuery() {
+      const name = this.$route.query.table
+      if (!name) return
+      const t = this.databaseTables.find((x) => String(x.name).toLowerCase() === String(name).toLowerCase())
+      if (t) this.viewTableDetails(t)
+      else this.toast.info(`Không có bảng "${name}" trong phiên bản này`)
+      this.$router.replace({ query: Object.fromEntries(Object.entries(this.$route.query).filter(([k]) => k !== 'table')) })
+    },
     viewTableDetails(table) {
       this.selectedTable = table
     },
 
     async editTable(table) {
-      console.log('✏️ Editing table:', table.name)
       this.editingTable = { ...table }
       this.loadingAvailableTables = true
 
@@ -1282,7 +1322,6 @@ export default {
         }
 
         this.availableTables = Array.isArray(availableTablesData) ? availableTablesData : []
-        console.log('📋 Available tables for edit:', this.availableTables)
       } catch (error) {
         console.error('Failed to load available tables:', error)
         this.availableTables = []
@@ -1304,7 +1343,7 @@ export default {
       if (!await appConfirm(`Xóa bảng "${tableName}"?`)) return
 
       try {
-        await deleteTableFromDatabase(this.database._id, tableName)
+        this.syncDbMeta(await deleteTableFromDatabase(this.database._id, tableName))
 
         this.databaseTables = this.databaseTables.filter((table) => table.name !== tableName)
         this.relationships = this.relationships.filter(
@@ -1316,6 +1355,7 @@ export default {
         this.toast.success(`Đã xóa bảng "${tableName}"`)
       } catch (err) {
         console.error('❌ Delete error:', err)
+        if (await this.handleDbConflict(err)) return
         this.toast.error('Xóa thất bại: ' + (err.response?.data?.message || err.message))
       }
     },
@@ -1345,7 +1385,6 @@ export default {
         return
       }
 
-      console.log('💾 Saving table:', tableData.name, 'Editing mode:', !!this.editingTable)
 
       try {
         if (!this.database?._id) {
@@ -1357,35 +1396,42 @@ export default {
 
         if (this.editingTable) {
           const originalTableName = this.editingTable.name
-          console.log('🔄 Updating table:', originalTableName, '→', tableData.name)
 
-          await updateTableInDatabase(this.database._id, originalTableName, tableData)
+          // base_rev: khoá lạc quan theo bảng (người khác vừa sửa cùng bảng → 409, tải lại)
+          const resp = await updateTableInDatabase(this.database._id, originalTableName, {
+            ...tableData,
+            base_rev: this.editingTable.rev ?? 0,
+          })
+          this.syncDbMeta(resp)
+          const savedTable = resp?.data?.data?.tables?.find((t) => t.name === tableData.name)
 
           const index = updatedTables.findIndex((t) => t.name === originalTableName)
           if (index !== -1) {
             const updatedTable = {
               ...tableData,
+              rev: savedTable?.rev ?? (this.editingTable.rev ?? 0) + 1,
               position: updatedTables[index].position,
             }
             updatedTables[index] = updatedTable
 
             const pkChanges = this.detectPKTypeChanges(this.editingTable, tableData)
             if (Object.keys(pkChanges).length > 0) {
-              console.log('🎯 PK type changes detected:', pkChanges)
               updatedTables = this.syncForeignKeyTypes(updatedTables, pkChanges)
             }
           }
 
           this.toast.success('Đã cập nhật bảng!')
         } else {
-          console.log('🆕 Creating new table:', tableData.name)
 
           const newTable = {
             ...tableData,
             position: { x: Math.random() * 500, y: Math.random() * 400 },
           }
-          const { data } = await addTableToDatabase(this.database._id, newTable)
-          const createdTable = data.data || data
+          const resp = await addTableToDatabase(this.database._id, newTable)
+          this.syncDbMeta(resp)
+          // phản hồi là cả CSDL (không phải bảng mới): lấy đúng bảng vừa thêm
+          const savedDb = resp.data?.data
+          const createdTable = savedDb?.tables?.find((t) => t.name === newTable.name) || newTable
           updatedTables.push(createdTable)
 
           this.toast.success('Đã tạo bảng!')
@@ -1396,12 +1442,12 @@ export default {
         this.generateSQL()
 
         this.$nextTick(() => {
-          console.log('🔄 Database tables updated, diagram should re-render')
         })
 
         this.closeModal()
       } catch (err) {
         console.error('Error saving table:', err)
+        if (await this.handleDbConflict(err)) return
         this.toast.error(err.response?.data?.message || 'Lưu bảng thất bại')
       }
     },
@@ -1414,7 +1460,6 @@ export default {
 
       if (oldPK && newPK && oldPK.type !== newPK.type) {
         changes[newTable.name] = newPK.type
-        console.log(`🎯 PK type changed: ${oldTable.name} ${oldPK.type} → ${newPK.type}`)
       }
 
       return changes
@@ -1428,7 +1473,6 @@ export default {
           updatedTable.columns = updatedTable.columns.map((column) => {
             if (column.is_foreign_key && column.references && pkChanges[column.references]) {
               const newType = pkChanges[column.references]
-              console.log(`🔄 Syncing FK: ${table.name}.${column.name} ${column.type} → ${newType}`)
 
               return {
                 ...column,
@@ -1490,7 +1534,6 @@ export default {
 
     // Position handling
     async handleSavePositions({ databaseId, positionUpdates }, callback) {
-      console.log('✅✅✅ HÀM HANDLE_SAVE_POSITIONS ĐÃ ĐƯỢC GỌI ✅✅✅')
       try {
         const currentTableNames = new Set(this.databaseTables.map((t) => t.name))
         const validPositionUpdates = positionUpdates.filter((update) => {
@@ -1504,19 +1547,11 @@ export default {
         })
 
         if (validPositionUpdates.length === 0) {
-          console.log('No valid table positions to save.')
           if (callback) callback(true)
           return
         }
 
-        console.log('🔄 Saving positions for valid tables:', {
-          databaseId,
-          tableCount: validPositionUpdates.length,
-          tableNames: validPositionUpdates.map((u) => u.tableName),
-        })
-
-        const response = await updateMultipleTablePositions(databaseId, validPositionUpdates)
-        console.log('✅ Backend response:', response)
+        await updateMultipleTablePositions(databaseId, validPositionUpdates)
 
         if (callback) callback(true)
       } catch (error) {
@@ -1544,18 +1579,15 @@ export default {
 
       // Listen for version events
       socket.on('version_event', this.handleVersionEvent)
-      console.log('✅ Version socket listeners initialized for DatabaseManagement')
     },
 
     cleanupVersionSocketListeners() {
       if (socket) {
         socket.off('version_event', this.handleVersionEvent)
-        console.log('🧹 Version socket listeners cleaned up')
       }
     },
 
     handleVersionEvent(event) {
-      console.log('📩 Realtime version event received in DatabaseManagement:', event)
 
       // Bỏ qua events từ chính mình
       const currentUserId = localStorage.getItem('userId')
@@ -1569,12 +1601,10 @@ export default {
           this.handleRemoteVersionCreated(event)
           break
         default:
-          console.log('ℹ️ Unhandled version event type:', event.type)
       }
     },
 
     async handleRemoteVersionSwitched(event) {
-      console.log('🔄 Remote version switched event:', event)
       
       if (event.projectId !== this.project._id) return
 
@@ -1595,7 +1625,6 @@ export default {
     },
 
     async handleRemoteVersionCreated(event) {
-      console.log('🆕 Remote version created event:', event)
       
       if (event.projectId !== this.project._id) return
 

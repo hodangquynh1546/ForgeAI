@@ -73,6 +73,13 @@ export default function initTestcaseRoute(): Router {
     );
 
     // Bulk update test cases
+    // Gỡ cờ "cần xem lại" (use case nguồn đã đổi)
+    router.post(
+        "/projects/:projectId/testcases/review-done",
+        requireAuthorizedUser,
+        testcaseController.markReviewed
+    );
+
     router.put(
         "/projects/:projectId/testcases/bulk-update",
         requireAuthorizedUser,

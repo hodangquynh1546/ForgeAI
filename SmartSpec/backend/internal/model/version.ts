@@ -34,6 +34,10 @@ const versionSchema = new Schema({
         default: 'processing'
     },
     affects_requirement: { type: Boolean, default: false },
+    // người chốt + thời điểm chốt (bản nháp: null); hiện ở ô Phiên bản
+    approved_by: { type: Schema.Types.ObjectId, ref: "users", default: null },
+    approved_at: { type: Date, default: null },
+    approve_comment: { type: String, default: "" },
     pending_conflicts: { type: [conflictSchema], default: [] },
     processing_errors: { type: [String], default: [] },
     // ===== TRƯỜNG MỚI: CỜ VERSION =====

@@ -34,7 +34,7 @@ Mẹo: mở B và C ở cửa sổ ẩn danh hoặc trình duyệt khác để �
 |---|---|---|---|---|---|
 | 1.1 | Đăng nhập | Nhập email + mật khẩu của B → Đăng nhập | Vào `/dashboard` (danh sách dự án) | | |
 | 1.2 | Sai mật khẩu | Nhập sai mật khẩu | Báo lỗi tiếng Việt, không vào được | | |
-| 1.3 | Đăng ký | `/register` → điền thông tin | Chuyển sang xác thực email / OTP | | |
+| 1.3 | Không tự đăng ký | Mở `/register`; xem trang đăng nhập | `/register` chuyển về `/login`; trang đăng nhập ghi "Liên hệ quản trị viên để được cấp"; tài khoản do Admin tạo | | |
 | 1.4 | Quên mật khẩu | `/forgot-password` → nhập email | Báo đã gửi email đặt lại | | |
 | 1.5 | Bắt đổi mật khẩu | Đăng nhập bằng tài khoản admin tạo có tick "Bắt đổi mật khẩu" (bước 2.1) | Bị chuyển tới `/change-password`, đổi xong mới vào được | | |
 | 1.6 | Menu tài khoản | Góc dưới thanh bên → Tài khoản | Xem/sửa thông tin cá nhân | | |
@@ -67,6 +67,10 @@ Mẹo: mở B và C ở cửa sổ ẩn danh hoặc trình duyệt khác để �
 | 2.5m | Vừa màn hình / tìm bảng | Bấm nút Vừa màn hình; gõ tên bảng vào ô Tìm bảng rồi Enter | Thấy toàn bộ các bảng; bảng khớp được đưa vào giữa và chọn | | |
 | 2.5n | Giao vai ở Tổng quan Công việc | Dự án có ≥2 thành viên, PO/SM chưa có; chọn người ở ô "Chưa có · chọn người" | Lưu ngay, tên hiện ở Đội ngũ chính và trang Thành viên | | |
 | 2.5k | Sơ đồ CSDL không đè | Mở Cơ sở dữ liệu > Dạng sơ đồ với lược đồ ≥6 bảng; bấm Tự sắp xếp; đổi sang giao diện tối | Không bảng nào chồng lên nhau; tên bảng, nhãn FK đọc được ở nền tối | | |
+| 2.5o | Sửa hàng loạt ở Backlog | Công việc > Backlog: tích 3 dòng (bấm dòng 1, giữ Shift bấm dòng 3); đổi Độ ưu tiên ở thanh "Đã chọn 3"; thử Giao cho, Đưa vào Sprint, Xoá | Cả 3 việc đổi cùng lúc, hiện câu "Đã … 3 công việc"; Xoá hỏi xác nhận; người không có quyền sửa không thấy ô chọn | | |
+| 2.5p | Ô thống kê Test case | Có test case Đạt/Thất bại/chưa chạy; bấm lần lượt các ô Đạt, Thất bại, Chưa chạy, Tổng | Danh sách lọc theo ô bấm, ô đang chọn có viền; số trên các ô không đổi khi lọc; ô Tổng có thanh tỉ lệ và "Đã chạy x/y" | | |
+| 2.5q | Phím tắt | Trong dự án, bấm ra vùng trống rồi bấm Alt(⌥)+3, Alt+5; bấm `/`; bấm `?` | Chuyển sang tab CSDL, Công việc; con trỏ vào ô tìm kiếm của trang; hiện bảng Phím tắt, Esc đóng | | |
+| 2.5r | Thẻ bảng gọn | Cơ sở dữ liệu > Dạng sơ đồ, bấm Tự động bố trí | Bảng ít cột không còn khoảng trống thừa; sơ đồ tự vừa khung nhìn | | |
 | 2.6 | Khoá / mở khoá | Nút ổ khoá ở dòng C → thử đăng nhập C | Bị khoá thì C không đăng nhập được; mở khoá thì được | | |
 | 2.7 | Đặt lại mật khẩu | Nút "Đặt lại mật khẩu" ở dòng C | Hiện mật khẩu mới | | |
 | 2.8 | Thao tác hàng loạt | Tick nhiều dòng → Khoá / Mở khoá / Xoá | Báo số tài khoản đã xử lý và số bị bỏ qua (chính bạn, admin cuối, còn sở hữu dự án) | | |
@@ -89,8 +93,25 @@ Mẹo: mở B và C ở cửa sổ ẩn danh hoặc trình duyệt khác để �
 | 3.4 | Menu ⋮ của thẻ | Bấm ⋮ trên thẻ dự án | Có các thao tác: mở, chia sẻ, chuyển vào thùng rác… | | |
 | 3.5 | Phiên bản | Trong dự án → ô "Phiên bản" trên header → chọn phiên bản khác / quay về phiên bản cha | Dữ liệu đổi theo phiên bản | | |
 | 3.6 | Người online | Header → Đang online | Thấy ai đang mở dự án (mở bằng 2 tài khoản để thử) | | |
+| 3.7 | Số liệu trên thẻ | Xem thẻ dự án có use case/test case | Thẻ hiện "N use case", "N test · x% đạt", số bảng CSDL, "x/y xong" (khi có task) | | |
+| 3.8 | Ghim dự án | Rê chuột lên thẻ → bấm ghim; tải lại trang; đăng nhập máy khác | Dự án ghim lên đầu, vẫn ghim sau khi tải lại/đổi máy; bấm lần nữa để bỏ ghim | | |
+| 3.9 | Màn hình điện thoại | Mở dự án ở bề ngang 390px (DevTools) → các tab Use case, Test case, CSDL, UML, Công việc | Không có thanh cuộn ngang; header gọn (nút quay lại chỉ còn biểu tượng); bảng test case thành thẻ | | |
 
 ---
+
+## 3b. Trang chủ: lọc nhanh
+
+| # | Chức năng | Bước | Kết quả mong đợi | Đạt | Ghi chú |
+|---|---|---|---|---|---|
+| 3b.2 | Lọc nhanh | Bấm "Đã ghim", "Cần chú ý", "Tất cả" | Đúng dự án; không có dự án phù hợp thì báo và có nút "Xem tất cả" | | |
+
+## 3c. Nhiều người cùng sửa (2 trình duyệt, 2 tài khoản cùng dự án)
+
+| # | Chức năng | Thao tác | Kết quả mong đợi | Đạt? | Ghi chú |
+|---|---|---|---|---|---|
+| 3c.1 | Mời bằng email | Chia sẻ → "Quản lý thành viên" → gõ email người cần mời vào ô lọc → "Tìm & mời" | Khung Mời mở, đã điền email, gợi ý hiện người dùng | | |
+| 3c.2 | Sửa cùng use case | A và B cùng mở sửa một use case; A lưu trước, B lưu sau | B nhận thông báo "… vừa sửa use case … Hãy tải lại", danh sách tự tải lại; sửa của A còn nguyên | | |
+| 3c.3 | Sửa trên bản đã chốt | Bản hiện tại đã chốt; A sửa use case X, B (chưa tải lại) sửa use case Y | Cùng một bản nháp mới chứa cả hai sửa đổi; bản nháp thành bản hiện tại; không mất sửa đổi của A | | |
 
 ## 4. Các tab trong dự án
 
@@ -99,15 +120,25 @@ Mẹo: mở B và C ở cửa sổ ẩn danh hoặc trình duyệt khác để �
 | 4.1 | Use case | Mở tab → xem danh sách | Danh sách use case, trạng thái hiển thị tiếng Việt | | |
 | 4.2 | Use case – tạo | Thêm use case → nhập tên, tác nhân, luồng chính → Lưu | Lưu được, **tác nhân không bị mất** khi mở lại | | |
 | 4.3 | Use case – sửa/xoá | Sửa một use case, đổi tác nhân → Lưu; rồi xoá | Giữ đúng thay đổi; xoá có hộp xác nhận | | |
+| 4.3b | Use case – số test case | Xem danh sách use case; mở chi tiết một use case | Cạnh tên có số test case (vàng khi chưa có, đỏ khi có lỗi); chi tiết có "Xem test case" và "Sinh test case cho use case này" (mở hộp sinh, chỉ chọn sẵn use case đó) | | |
+| 4.3c | Đầu vào – kéo thả/dán | Kéo một file PDF/ảnh vào khung Đầu vào; chụp màn hình rồi Ctrl+V; dán đoạn chữ ngoài ô nhập | Biểu mẫu tự mở, tệp được thêm (ảnh dán có tên `anh-dan-…`), chữ được nối vào ô văn bản; tệp không hỗ trợ bị bỏ qua có báo | | |
+| 4.3d | Use case – tác động | Bấm Xoá một use case có test case; bấm Sửa use case đó | Hộp thoại liệt kê số test case, bảng CSDL, sơ đồ, task bị ảnh hưởng | | |
+| 4.3e | Test case cần xem lại | Sửa luồng chính của một use case có test case → Lưu; sang tab Test case | Báo "N test case được đánh dấu cần xem lại"; tab Test case có nút "Cần xem lại N", dòng có huy hiệu kèm lý do; bấm huy hiệu hoặc "Đã xem lại" thì hết cờ. Chỉ đổi mô tả thì không đánh dấu | | |
+| 4.3f | Kiểm tra đặc tả | Tab Use case → "Kiểm tra đặc tả" | Panel có điểm /100, lọc Lỗi/Cảnh báo/Gợi ý; "Mở" mở đúng use case/test case, "Sinh test case" mở hộp sinh cho đúng use case; không tốn lượt AI | | |
+| 4.3g | Xuất SRS | Tab Use case → Xuất → "Tải SRS (.docx)" và "In / lưu PDF" | Tệp .docx mở được bằng Word/Pages (tiêu đề, danh sách, bảng, tiếng Việt đúng); PDF có đủ use case, từ điển dữ liệu, kế hoạch kiểm thử | | |
+| 4.3h | So sánh phiên bản | Chốt phiên bản, sửa một use case (tạo bản nháp) → menu Phiên bản → "So sánh phiên bản" | Thấy use case thêm/bỏ/đổi; bấm dòng "Đổi" xem trước/sau từng trường | | |
+| 4.3i | Đầu vào quá cỡ | Kéo tệp > 200 MB; dán văn bản > 1 MB vào ô văn bản | Tệp bị bỏ qua có báo; văn bản quá dài báo và không cho gửi | | |
 | 4.4 | Test case – tạo | Tab Test case → thêm → chọn loại (cả loại "Đơn vị"), độ ưu tiên, các bước → Lưu | Lưu thật (mở lại vẫn còn); độ ưu tiên/loại hiển thị tiếng Việt | | |
 | 4.5 | Test case – kiểm tra dữ liệu | Thử lưu khi không có bước nào / bỏ trống tiêu đề | Báo lỗi rõ ràng, không lưu | | |
 | 4.6 | Test case – AI | Sinh test case bằng AI / Cải thiện test case | Có kết quả hoặc báo lỗi hết lượt AI | | |
 | 4.7 | Test case – xuất | Xuất test case → chọn trường, cấu hình trang tính → Xuất | Tải về file bảng tính đúng các trường đã chọn | | |
+| 4.7b | Test case – độ phủ | Tab Test case → nút độ phủ (biểu tượng ✓ danh sách) | Bảng mỗi use case: số test case, kết quả, bảng CSDL, công việc; lọc "chỉ use case chưa có test case"; "Xem N" lọc danh sách; "Sinh test case" cho đúng use case; Xuất CSV mở được bằng Excel (tiếng Việt đúng) | | |
 | 4.8 | Cơ sở dữ liệu | Tab Cơ sở dữ liệu → Sinh schema bằng AI; thêm bảng, khoá ghép, quan hệ | Bảng và quan hệ hiện đúng | | |
 | 4.9 | Cơ sở dữ liệu – xuất | Xuất schema / Xuất SQL | Tải về được | | |
 | 4.10 | UML – dựng | Tab UML → "Dựng từ use case" | Sinh sơ đồ use case; bấm lại thì **thay thế**, không nhân đôi | | |
 | 4.11 | UML – hiển thị | Mở sơ đồ; bấm nút vừa khung | Sơ đồ vừa khung, kéo/zoom được | | |
 | 4.12 | Trợ lý AI | Tab Trợ lý AI → hỏi về dự án | AI trả lời dựa trên dữ liệu dự án; thu/mở các cột được | | |
+| 4.12b | Trợ lý AI – thao tác | Nhờ AI "thêm use case Quên mật khẩu" / "sửa độ ưu tiên test case X" | Hiện thẻ đề xuất (Tạo/Sửa/Xoá, xem chi tiết); Áp dụng → hỏi xác nhận → ghi thật, cây bên trái cập nhật; trên phiên bản đã chốt thì tạo bản nháp mới và chuyển sang đó; người xem không áp dụng được | | |
 | 4.13 | Nhật ký | Tab Nhật ký | Lịch sử thao tác / đầu ra của dự án | | |
 | 4.14 | Đường dẫn sai trong dự án | Mở `/project/<id>/abc` | Tự chuyển về trang dự án | | |
 
@@ -118,11 +149,15 @@ Mẹo: mở B và C ở cửa sổ ẩn danh hoặc trình duyệt khác để �
 | # | Chức năng | Bước | Kết quả mong đợi | Đạt | Ghi chú |
 |---|---|---|---|---|---|
 | 5.1 | Mở hộp chia sẻ | Header dự án → Thành viên | Hộp chia sẻ nằm trên cùng (không bị header che), chữ tiếng Việt | | |
-| 5.2 | Mời | Nhập email C, chọn vai trò "Người chỉnh sửa" → Gửi lời mời | Dòng C hiện trạng thái "Đang chờ" | | |
+| 5.2 | Mời | Nhập email C (thử cả chữ HOA và dấu cách thừa), chọn vai trò "Người chỉnh sửa" → Gửi lời mời | Dòng C hiện trạng thái "Đang chờ"; email lỗi gửi thì vẫn mời được (C vẫn nhận thông báo trong app) | | |
+| 5.2b | Mời email chưa có tài khoản | Nhập email chưa đăng ký | Báo "Chưa có tài khoản… Nhờ quản trị viên cấp tài khoản rồi mời lại" | | |
+| 5.2c | Link trong email | C bấm "Chấp nhận" trong email (đăng nhập hay chưa đều được) | Về trang `/dashboard` của web, hiện thông báo đã tham gia; bấm lại link lần nữa → "Bạn đã là thành viên" | | |
+| 5.2d | Admin cấp tài khoản rồi mời | Admin tạo tài khoản D → chủ mời D → D đăng nhập lần đầu, chấp nhận → tab Công việc | D vào được dự án và tab Công việc (tài khoản Công việc tự liên kết khi đăng nhập) | | |
 | 5.3 | Nhận lời mời | Đăng nhập C → chuông thông báo | Thấy tên dự án, **tên người mời**, vai trò tiếng Việt | | |
 | 5.4 | Chấp nhận | C bấm Chấp nhận | Dự án hiện trong danh sách của C; bên chủ thấy "Đã tham gia" | | |
 | 5.5 | Từ chối | Mời lại một email khác rồi từ chối | Trạng thái "Đã từ chối" | | |
-| 5.6 | Đổi vai trò / gỡ | Chủ đổi C sang "Người xem", rồi gỡ C | C bị giới hạn quyền sửa; gỡ xong C mất dự án | | |
+| 5.6 | Đổi vai trò / gỡ | Chủ chọn vai trò "Người xem" ở ô vai trò của C, rồi gỡ C | C nhận thông báo "Vai trò trong dự án đã đổi", bị giới hạn quyền sửa (cả bên Công việc sau vài giây); gỡ xong C mất dự án | | |
+| 5.6b | Không gỡ được chủ | Thử gỡ chủ dự án (qua API) | Báo "Không gỡ được chủ dự án khỏi dự án" | | |
 | 5.7 | Rời dự án | C tự rời dự án | C được đưa về `/dashboard` | | |
 | 5.8 | Quyền Công việc | C vừa chấp nhận → vào tab Công việc ngay | Hiện "Đang chuẩn bị quyền truy cập…" vài giây rồi vào được | | |
 
@@ -135,6 +170,7 @@ Mẹo: mở B và C ở cửa sổ ẩn danh hoặc trình duyệt khác để �
 | 6.1 | Tổng quan | Tổng quan | Số liệu task, tiến độ | | |
 | 6.2 | Backlog – thêm việc | Backlog → thêm công việc | Task mới có mã `<KEY>-n`; ô tìm kiếm gợi ý theo mã dự án | | |
 | 6.3 | Chi tiết task | Bấm vào task → sửa mô tả, người làm, trạng thái; thêm bình luận | Lưu đúng, bình luận hiện ngay | | |
+| 6.3b | Story Points trên Backlog | Backlog → gõ số vào ô "SP" của một task → Enter (Esc để huỷ) | Lưu ngay, tải lại vẫn giữ; số ngoài 0–100 bị từ chối | | |
 | 6.4 | Sprint (dự án Scrum) | Sprint → tạo sprint | Sprint mới; nút "Bắt đầu" **bị khoá** khi chưa có việc | | |
 | 6.5 | Đưa việc vào sprint | Trong sprint → "Thêm N vào Sprint" → Bắt đầu Sprint | Sprint chuyển sang đang chạy | | |
 | 6.6 | Board | Board → kéo thẻ sang "Đang làm" | Thẻ đổi cột, tải lại vẫn giữ | | |

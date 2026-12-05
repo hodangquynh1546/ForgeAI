@@ -1,3 +1,4 @@
+import ActivityDiagram from "../../../../../../internal/model/activity_diagram";
 import { Request, Response, NextFunction } from 'express';
 import { ActivityDiagramService } from '../domain/service';
 import { handleServiceResponse } from "../../../../services/httpHandlerResponse";
@@ -76,6 +77,9 @@ export class ActivityDiagramController {
   public getListActivityDiagram = async (req: HttpRequest, res: Response, next: NextFunction): Promise<void> => {
     try {
       const { versionId } = req.params;
+      // GET /:versionId và GET /:activityDiagramId trùng mẫu: id là một sơ đồ thì nhường cho route lấy theo id
+      // (trước đây route theo id không bao giờ chạy tới, trả danh sách rỗng)
+      if (/^[a-f0-9]{24}$/i.test(String(versionId)) && (await ActivityDiagram.exists({ _id: versionId }))) return next("route");
       const result = await this.service.getListActivityDiagram(versionId);
       res.status(200).json({ data: result });
     } catch (err) {

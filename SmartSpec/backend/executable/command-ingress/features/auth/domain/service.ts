@@ -1,3 +1,4 @@
+import { syncAvatarToWork } from "../../core/avatarSync";
 import env from "../../../utils/env";
 import logger from "../../../../../lib/logger";
 import { v4 as uuidv4 } from "uuid";
@@ -26,6 +27,7 @@ import { workhubIdentity } from "./identity";
 import { workhubSyncService } from "../../workhub/domain/service";
 import { signCoreAccessToken, signCoreRefreshToken, CoreUser } from "./coreToken";
 import { forgetSession, revokeEverywhere } from "../../core/sessions";
+import { workAccounts } from "../../core/workClient";
 
 export class AuthServiceImpl implements AuthService {
   googleIdentityBroker: GoogleIdentityBroker;
@@ -287,8 +289,14 @@ export class AuthServiceImpl implements AuthService {
 
   /** Links the user's WorkHub account (creating it when needed) so projects appear there without any extra step. */
   private async linkWorkhub(user: any, password: string, createIfMissing: boolean): Promise<void> {
+    const run = async () => {
+      // Đăng nhập được ở đây = tài khoản đang hoạt động: bỏ cờ khoá còn sót ở module Công việc (tài khoản bị xoá rồi
+      // được Admin tạo lại cùng email thì bản WorkHub vẫn mang khoá cũ → liên kết báo "tài khoản bị khoá").
+      if (user.status !== "INACTIVE") await workAccounts.setLocked(String(user._id), user.email, false).catch(() => undefined);
+      await workhubSyncService.autoLink(String(user._id), user.email, password, user.name, createIfMissing);
+    };
     await Promise.race([
-      workhubSyncService.autoLink(String(user._id), user.email, password, user.name, createIfMissing).catch(() => undefined),
+      run().catch(() => undefined),
       new Promise((resolve) => setTimeout(resolve, 6000)), // never make sign-in wait long for the peer
     ]);
   }
@@ -329,8 +337,12 @@ export class AuthServiceImpl implements AuthService {
     }
     if (user.status === "INACTIVE") throw new AuthError(403, "ACCOUNT_DISABLED", "Tài khoản đã bị vô hiệu hoá");
 
-    // keep the WorkHub link (and its projects) up to date; the password is only known right now
-    this.linkWorkhub(user, password, false).catch(() => undefined);
+    // keep the WorkHub link (and its projects) up to date; the password is only known right now.
+    // createIfMissing: tài khoản do Admin cấp chỉ có ở SmartSpec; lần đăng nhập đầu phải tạo luôn tài khoản WorkHub
+    // (qua kênh tin cậy của Bridge). Trước đây truyền false nên người mới luôn bị bắt liên kết tay bằng một tài khoản
+    // WorkHub không tồn tại. Email đã có ở WorkHub với mật khẩu khác thì việc tạo thất bại và được bỏ qua.
+    // liên kết xong thì bù ảnh đại diện sang Công việc (tài khoản đã có ảnh từ trước khi có đồng bộ ảnh)
+    this.linkWorkhub(user, password, true).catch(() => undefined).then(() => syncAvatarToWork(String(user._id)));
 
     if (user.isTwoFactorEnabled) {
       const otp = crypto.randomInt(100000, 1000000).toString();

@@ -262,12 +262,6 @@ export default {
     },
     hasProcessingFailed() {
       const currentVersion = this.versions.find((v) => v._id === this.selectedVersionId)
-      console.log('🔍 Checking failed state:', {
-        versionStatus: currentVersion?.status,
-        progress: this.processingProgress,
-        isProcessing: this.isProcessingIncremental,
-        isRetrying: this.isRetrying,
-      })
 
       return (
         currentVersion &&
@@ -315,19 +309,8 @@ export default {
     }
   },
   watch: {
-    activeUsers: {
-      handler(newVal, oldVal) {
-        console.log('🎯 ACTIVE USERS WATCHER TRIGGERED!')
-        console.log('📊 Old length:', oldVal?.length)
-        console.log('📊 New length:', newVal?.length)
-        console.log('📊 New data:', newVal)
-      },
-      immediate: true,
-      deep: true,
-    },
     hasProcessingFailed: {
-      handler(newVal, oldVal) {
-        console.log('🔄 Failed state changed:', { old: oldVal, new: newVal })
+      handler(newVal) {
         this.isProcessingFailed = newVal
       },
       immediate: true,
@@ -337,7 +320,6 @@ export default {
       handler(newVal) {
         // Only re-populate if we have conflicts and usecases changed
         if (this.hasConflicts && this.pendingConflicts.length > 0 && newVal && newVal.length > 0) {
-          console.log('🔄 Usecases changed, re-populating conflicts...')
           const currentVersion = this.versions.find((v) => v._id === this.selectedVersionId)
           const rawConflicts = currentVersion?.pending_conflicts || 
                               this.currentVersionDetails?.pending_conflicts || 
@@ -360,13 +342,11 @@ export default {
       // Socket event listeners
       socket.on('connect', () => {
         this.isSocketConnected = true
-        console.log('✅ Connected to socket server')
         this.joinProjectRoom(projectId)
       })
 
       socket.on('disconnect', () => {
         this.isSocketConnected = false
-        console.log('❌ Disconnected from socket server')
       })
 
       // Existing usecase events
@@ -374,7 +354,6 @@ export default {
 
       // ✅ CẬP NHẬT: Input events - xử lý tất cả input events trong 1 handler
       socket.on('input_event', (event) => {
-        console.log('📩 Raw input event received:', event.type)
 
         if (event.type === 'INCREMENTAL_PROGRESS') {
           this.handleIncrementalProgress(event)
@@ -437,41 +416,25 @@ export default {
       }
     },
     handleUserJoined(event) {
-      console.log('👤 User joined event received:', event)
-      console.log('🔄 Current activeUsers before:', this.activeUsers)
-      console.log('🔄 New activeUsers from event:', event.activeUsers)
 
       // ✅ LUÔN cập nhật activeUsers với dữ liệu mới nhất từ server
       this.activeUsers = event.activeUsers || []
 
-      console.log('🔄 ActiveUsers after update:', this.activeUsers)
-      console.log('🔄 Active users count:', this.activeUsers.length)
 
-      if (event.userId !== this.currentUserId) {
-        // this.toast.info(`${event.userInfo?.name || 'Someone'} joined the project`)
-      } else {
-        console.log('🔕 Skipped notification for own join event')
-      }
     },
 
     handleUserLeft(event) {
-      console.log('👤 User left event received:', event)
-      console.log('🚪 Current activeUsers before:', this.activeUsers)
-      console.log('🚪 New activeUsers from event:', event.activeUsers)
 
       // ✅ FIX TẠM: Nếu server gửi sai activeUsers, tự filter
       let updatedActiveUsers = event.activeUsers || []
 
       // Nếu user left vẫn còn trong activeUsers, tự động remove
       if (updatedActiveUsers.some((user) => user.userId === event.userId)) {
-        console.log('⚠️ Server sent incorrect activeUsers, filtering manually...')
         updatedActiveUsers = updatedActiveUsers.filter((user) => user.userId !== event.userId)
       }
 
       this.activeUsers = updatedActiveUsers
 
-      console.log('🚪 ActiveUsers after manual fix:', this.activeUsers)
-      console.log('🚪 Active users count:', this.activeUsers.length)
 
       if (event.userId !== this.currentUserId) {
         // this.toast.info(`${event.userInfo?.name || 'Someone'} left the project`)
@@ -481,7 +444,6 @@ export default {
     // Trong UsecaseManagement.vue - handleInputEvent
     // Trong UsecaseManagement.vue - handleInputEvent
     handleVersionEvent(event) {
-      console.log('📩 Realtime version event received:', event)
 
       // Bỏ qua events từ chính mình
       if (event.userId === this.currentUserId) return
@@ -533,7 +495,6 @@ export default {
         return
       }
 
-      console.log('✅ Version approved event received:', event)
 
       const { versionId, version, newVersion } = event
 
@@ -554,7 +515,6 @@ export default {
 
         if (!newVersionObj) {
           // Nếu chưa có trong danh sách, thử fetch lại một lần nữa
-          console.log('🔄 Version not found, fetching project data again...')
           await new Promise((resolve) => setTimeout(resolve, 500))
           await this.fetchProjectData(this.project._id)
           newVersionObj = this.versions.find((v) => v._id === versionId)
@@ -566,7 +526,6 @@ export default {
           if (version.version_temporary === false || version.version_temporary === undefined) {
             this.versions.push(version)
             newVersionObj = version
-            console.log('✅ Added new approved version to list:', versionId)
           }
         }
 
@@ -643,7 +602,6 @@ export default {
     handleRemoteVersionUpdated() {},
 
     handleInputEvent(event) {
-      console.log('📩 Realtime input event received:', event)
 
       // Bỏ qua events từ chính mình
       if (event.userId === this.currentUserId) {
@@ -709,13 +667,11 @@ export default {
 
     handleRemoteInputsReload(event) {
       // 🚫 KHÔNG hiển thị toast - chỉ cập nhật data
-      console.log('🔄 Reloading inputs list (no toast)')
       this.inputs = event.inputs
       this.$forceUpdate()
     },
 
     handleInputsUpdated(event) {
-      console.log('📊 Received inputs updated event:', event)
 
       // Bỏ qua events từ chính mình
       if (event.userId === this.currentUserId) {
@@ -729,11 +685,9 @@ export default {
       // 🚫 COMMENT LẠI - KHÔNG HIỂN THỊ TOAST Ở ĐÂY
       // this.toast.info(`Đầu vào đã cập nhật - ${event.unprocessedCount} chưa xử lý`);
 
-      console.log(`📊 Updated unprocessed inputs: ${event.unprocessedCount}`)
     },
 
     handleUsecaseEvent(event) {
-      console.log('📩 Realtime usecase event received:', event)
 
       // Bỏ qua events từ chính mình
       if (event.userId === this.currentUserId) {
@@ -772,7 +726,6 @@ export default {
         // ✅ Thêm vào newUseCaseIds để highlight
         if (usecaseId) {
           this.newUseCaseIds.add(usecaseId)
-          console.log(`✨ Added new usecase to highlight: ${usecaseId}`)
         }
 
         // Trigger UI update
@@ -883,10 +836,8 @@ export default {
       }
 
       try {
-        console.log(`📥 Fetching usecases for version: ${this.selectedVersionId}`)
         const response = await usecaseApi.getUsecases(this.selectedVersionId)
         const newUseCases = response.data.data || []
-        console.log(`📥 Fetched ${newUseCases.length} usecases from API`)
         
         // ✅ Load previousUseCaseIds từ localStorage
         const storageKey = `previousUseCaseIds_${this.selectedVersionId}`
@@ -910,7 +861,6 @@ export default {
           this.previousUseCaseIds = new Set(validCurrentIds)
           // Lưu vào localStorage
           localStorage.setItem(storageKey, JSON.stringify(Array.from(this.previousUseCaseIds)))
-          console.log(`📝 Initialized previousUseCaseIds with ${validCurrentIds.length} usecases (no highlight)`)
         } else {
           // Tìm usecases mới (có trong current nhưng không có trong previous)
           const newlyAddedIds = new Set()
@@ -937,8 +887,6 @@ export default {
                 this.newUseCaseIds.add(id)
               }
             })
-            console.log(`✨ Detected ${newlyAddedIds.size} new usecase(s):`, Array.from(newlyAddedIds))
-            console.log(`📊 Total highlighted usecases: ${this.newUseCaseIds.size}`)
           }
           
           // ✅ QUAN TRỌNG: KHÔNG cập nhật previousUseCaseIds ngay sau khi detect
@@ -974,7 +922,6 @@ export default {
     async handleAddUsecase(data) {
       this.isManagingUsecase = true
       try {
-        console.log('🚀 Sending usecase data to BE:', data)
 
         // 🔥 FIX: Kiểm tra nếu data là SubmitEvent thì không xử lý
         if (data instanceof SubmitEvent || data.isTrusted) {
@@ -1125,7 +1072,6 @@ export default {
         delete payload.submitter
         delete payload.target
 
-        console.log('📤 Final payload with normalized role:', JSON.stringify(payload, null, 2))
 
         const response = await usecaseApi.createUsecase(this.selectedVersionId, payload)
 
@@ -1134,7 +1080,6 @@ export default {
           if (response.data.data?.newVersionId) {
             this.selectedVersionId = response.data.data.newVersionId
             saveSelectedVersion(this.project._id, this.selectedVersionId)
-            console.log('🔄 Updated selectedVersionId to new version:', this.selectedVersionId)
           }
           this.toast.success('Đã tạo use case')
           await this.fetchUseCases()
@@ -1168,9 +1113,10 @@ export default {
           if (response.data.data?.newVersionId) {
             this.selectedVersionId = response.data.data.newVersionId
             saveSelectedVersion(this.project._id, this.selectedVersionId)
-            console.log('🔄 Updated selectedVersionId to new version:', this.selectedVersionId)
           }
           this.toast.success('Đã cập nhật use case')
+          const flagged = response.data.data?.reviewFlagged
+          if (flagged) this.toast.info(`${flagged} test case được đánh dấu "cần xem lại"`)
           await this.fetchUseCases()
           await this.fetchProjectData(this.project._id)
         } else {
@@ -1178,8 +1124,14 @@ export default {
         }
       } catch (error) {
         console.error('Error updating use case:', error)
+        if (error.response?.status === 409) {
+          // Người khác vừa lưu (hoặc bản đang mở đã có bản mới hơn): báo rõ và tải bản mới nhất, không ghi đè
+          this.toast.error(error.response.data?.message || 'Use case đã được người khác sửa. Hãy tải lại rồi sửa lại.')
+          await this.fetchUseCases().catch(() => {})
+          throw error
+        }
         this.toast.error(
-          error.response?.data?.error || error.message || 'Cập nhật use case thất bại'
+          error.response?.data?.message || error.response?.data?.error || error.message || 'Cập nhật use case thất bại'
         )
         throw error
       } finally {
@@ -1197,9 +1149,10 @@ export default {
           if (response.data.data?.newVersionId) {
             this.selectedVersionId = response.data.data.newVersionId
             saveSelectedVersion(this.project._id, this.selectedVersionId)
-            console.log('🔄 Updated selectedVersionId to new version:', this.selectedVersionId)
           }
           this.toast.success('Đã xoá use case')
+          const flagged = response.data.data?.reviewFlagged
+          if (flagged) this.toast.info(`${flagged} test case được đánh dấu "cần xem lại"`)
           await this.fetchUseCases()
           await this.fetchProjectData(this.project._id)
         } else {
@@ -1260,12 +1213,6 @@ export default {
         return conflicts || []
       }
 
-      console.log('🔄 Populating conflicts with usecases:', {
-        conflictsCount: conflicts.length,
-        usecasesCount: this.useCases.length,
-        sampleConflict: conflicts[0],
-        sampleUsecase: this.useCases[0]
-      })
 
       // Create a map of usecases by normalized ID for quick lookup
       // Try multiple ID formats to ensure we can match
@@ -1298,18 +1245,10 @@ export default {
         }
       })
 
-      console.log('📋 Usecase map created with', usecaseMap.size, 'entries')
-      console.log('🔑 Sample map keys:', Array.from(usecaseMap.keys()).slice(0, 3))
 
       // Populate each conflict's items with usecase objects
       return conflicts.map((conflict, conflictIndex) => {
         const populatedItems = (conflict.items || []).map((item, itemIndex) => {
-          console.log(`🔍 Processing conflict ${conflictIndex}, item ${itemIndex}:`, {
-            item,
-            itemType: typeof item,
-            itemIsObject: typeof item === 'object' && item !== null,
-            itemKeys: typeof item === 'object' && item !== null ? Object.keys(item) : []
-          })
           
           // Try multiple ways to extract the ID
           let itemId = this.normalizeId(item?._id || item?.id || item)
@@ -1329,7 +1268,6 @@ export default {
             }
           }
           
-          console.log(`🔑 Normalized item ID:`, itemId)
           
           // Try to find usecase by normalized ID
           let usecase = usecaseMap.get(itemId)
@@ -1347,7 +1285,6 @@ export default {
             for (const attempt of attempts) {
               usecase = usecaseMap.get(attempt)
               if (usecase) {
-                console.log(`✅ Found usecase with attempt:`, attempt)
                 break
               }
             }
@@ -1366,12 +1303,6 @@ export default {
               sampleUsecaseId: this.useCases[0]?._id,
               sampleUsecaseIdType: typeof this.useCases[0]?._id
             })
-          } else {
-            console.log(`✅ Successfully matched usecase:`, {
-              itemId,
-              usecaseName: usecase.name || usecase.goal,
-              usecaseId: usecase._id || usecase.id
-            })
           }
           
           // If we found the usecase, return it; otherwise return the original item
@@ -1383,15 +1314,6 @@ export default {
           items: populatedItems,
         }
         
-        console.log(`✅ Populated conflict ${conflictIndex}:`, {
-          conflictId: conflict.conflict_id,
-          itemsCount: populatedItems.length,
-          populatedItems: populatedItems.map(item => ({
-            isUsecase: !!(item && item.name),
-            name: item?.name || item?.goal || 'N/A',
-            id: item?._id || item?.id || item
-          }))
-        })
 
         return populatedConflict
       })
@@ -1400,17 +1322,8 @@ export default {
     checkConflictsOnLoad() {
       const currentVersion = this.versions.find((v) => v._id === this.selectedVersionId)
       if (currentVersion && currentVersion.pending_conflicts?.length > 0) {
-        console.log('🔍 Found conflicts on load:', {
-          conflictsCount: currentVersion.pending_conflicts.length,
-          usecasesCount: this.useCases.length,
-          rawConflicts: currentVersion.pending_conflicts
-        })
         this.hasConflicts = true
         this.pendingConflicts = this.populateConflictsWithUsecases(currentVersion.pending_conflicts)
-        console.log('✅ Populated conflicts:', {
-          populatedCount: this.pendingConflicts.length,
-          sampleConflict: this.pendingConflicts[0]
-        })
         this.selectedResolutions = {}
       } else {
         this.hasConflicts = false
@@ -1420,17 +1333,10 @@ export default {
 
     checkConflicts() {
       if (this.currentVersionDetails && this.currentVersionDetails.pending_conflicts?.length > 0) {
-        console.log('🔍 Found conflicts in currentVersionDetails:', {
-          conflictsCount: this.currentVersionDetails.pending_conflicts.length,
-          usecasesCount: this.useCases.length
-        })
         this.hasConflicts = true
         this.pendingConflicts = this.populateConflictsWithUsecases(
           this.currentVersionDetails.pending_conflicts
         )
-        console.log('✅ Populated conflicts from currentVersionDetails:', {
-          populatedCount: this.pendingConflicts.length
-        })
         this.selectedResolutions = {}
       } else {
         this.hasConflicts = false
@@ -1579,7 +1485,6 @@ export default {
         // ✅ MỚI: Khôi phục state từ localStorage trước
         const restored = this.restoreIncrementalState()
         if (restored) {
-          console.log('✅ Restored incremental state, starting polling...')
           this.startPolling(this.selectedVersionId, 'incremental')
         }
 
@@ -1673,7 +1578,6 @@ export default {
             fromVersionId: oldVersionId,
             timestamp: new Date(),
           })
-          console.log('📡 Emitted VERSION_SWITCHED socket event')
         }
 
         await this.fetchProjectData(this.project._id)
@@ -1729,7 +1633,6 @@ export default {
     async checkAndRestorePolling() {
       if (this.hasProcessingVersion) {
         const processingVersion = this.processingVersion
-        console.log('🔄 Found processing version, restoring polling:', processingVersion._id)
 
         // QUAN TRỌNG: Xác định mode dựa trên version details
         const isIncremental =
@@ -1774,7 +1677,6 @@ export default {
         type: 'incremental',
       }
       localStorage.setItem(`incremental_${this.project._id}`, JSON.stringify(incrementalState))
-      console.log('💾 Saved incremental state to localStorage:', incrementalState)
     },
 
     clearIncrementalState() {
@@ -1783,7 +1685,6 @@ export default {
       this.agentState = null
       this.agentMessage = null
       this.processingProgress = 0
-      console.log('🗑️ Cleared incremental state from localStorage')
     },
 
     restoreIncrementalState() {
@@ -1801,7 +1702,6 @@ export default {
           const MAX_AGE = 60 * 60 * 1000 // 1 giờ
 
           if (stateAge < MAX_AGE && state.isProcessing) {
-            console.log('🔄 Restoring incremental state from localStorage:', state)
             this.isProcessingIncremental = state.isProcessing
             this.estimateInfo = { ...state.estimateInfo }
             this.batchProgress = { ...state.batchProgress }
@@ -2001,7 +1901,6 @@ export default {
           if (response.data.data?.newVersionId) {
             this.selectedVersionId = response.data.data.newVersionId
             saveSelectedVersion(this.project._id, this.selectedVersionId)
-            console.log('🔄 Updated selectedVersionId to new version:', this.selectedVersionId)
           }
           
           // Xóa inputs tạm thời và fetch data mới
@@ -2102,7 +2001,6 @@ export default {
           if (response.data.data?.newVersionId) {
             this.selectedVersionId = response.data.data.newVersionId
             saveSelectedVersion(this.project._id, this.selectedVersionId)
-            console.log('🔄 Updated selectedVersionId to new version:', this.selectedVersionId)
           }
           this.toast.success('Đã xoá đầu vào!')
           await this.fetchProjectData(this.project._id)
@@ -2130,11 +2028,9 @@ export default {
       this.$router.push('/dashboard')
     },
     handleActiveUsersUpdate(activeUsers) {
-      console.log('🔄 Active users updated in parent:', activeUsers)
       this.activeUsers = activeUsers
     },
     handleEstimateReceived(event) {
-      console.log('📊 Received estimate event:', event)
 
       // Chỉ xử lý nếu cùng versionId
       if (event.versionId !== this.selectedVersionId) {
@@ -2165,7 +2061,6 @@ export default {
     },
 
     handleIncrementalProgress(event) {
-      console.log('📊 Received incremental progress event:', event)
 
       // Chỉ xử lý nếu cùng versionId
       if (event.versionId !== this.selectedVersionId) {
@@ -2213,14 +2108,12 @@ export default {
         this.saveIncrementalState()
       }
 
-      console.log(`🔄 Updated loading state from realtime: ${event.isProcessing ? 'processing' : 'completed'}`)
 
       // ✅ MỚI: Refresh usecases ngay khi nhận progress update (trong lúc processing)
       // Để user thấy usecases mới xuất hiện từng batch một
       // ✅ QUAN TRỌNG: Refresh data khi có shouldRefresh flag hoặc khi đang processing
       const shouldRefresh = event.shouldRefresh === true;
       if (event.isProcessing || shouldRefresh) {
-        console.log(`🔄 Processing in progress${shouldRefresh ? ' (shouldRefresh flag)' : ''}, fetching new usecases...`)
         // ✅ FIX: Giảm debounce từ 500ms xuống 200ms để fetch nhanh hơn
         if (this.incrementalFetchTimeout) {
           clearTimeout(this.incrementalFetchTimeout)
@@ -2232,8 +2125,6 @@ export default {
 
       // Nếu hoàn thành, refresh toàn bộ data ngay lập tức
       if (!event.isProcessing) {
-        console.log('✅ Incremental analysis completed via realtime, refreshing data...')
-        console.log(`📊 Current usecases count before refresh: ${this.useCases.length}`)
         // ✅ Xóa state khi hoàn thành
         this.clearIncrementalState()
         if (this.incrementalFetchTimeout) {
@@ -2242,7 +2133,6 @@ export default {
         // ✅ FIX: Gọi fetchUseCases trực tiếp để đảm bảo usecases được refresh ngay
         // Sau đó mới fetch toàn bộ project data
         this.fetchUseCases().then(() => {
-          console.log(`✅ Usecases refreshed after completion: ${this.useCases.length} usecases`)
           // Fetch toàn bộ project data sau khi usecases đã được refresh
           setTimeout(() => {
             this.fetchProjectData(this.project._id)
@@ -2281,12 +2171,10 @@ export default {
           })
           
           if (addedCount > 0) {
-            console.log(`✅ Added ${addedCount} new usecases incrementally (total: ${this.useCases.length})`)
             this.$forceUpdate()
           } else if (newUseCases.length > 0 && newUseCases.length !== this.useCases.length) {
             // ✅ FIX: Nếu số lượng khác nhau nhưng không có usecase mới, có thể có vấn đề với merge
             // Replace toàn bộ để đảm bảo đồng bộ
-            console.log(`🔄 Usecases count mismatch (API: ${newUseCases.length}, Local: ${this.useCases.length}), replacing all...`)
             this.useCases = newUseCases
             this.$forceUpdate()
           }
@@ -2303,7 +2191,6 @@ export default {
       this.currentPollingVersionId = null
     },
     async retryIncrementalAnalysis() {
-      console.log('🔄 Retry incremental analysis triggered')
 
       if (this.isProcessingIncremental || this.isRetrying) {
         this.toast.warning('Đang có phân tích chạy sẵn')

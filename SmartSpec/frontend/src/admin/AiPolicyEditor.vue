@@ -12,6 +12,7 @@ const props = defineProps({
   projects: { type: Array, default: () => [] }, // [{ id, name, member?: boolean }]
   used: { type: Object, default: null }, // { day: {calls,tokens,costUsd,runs}, week, month }
   compact: { type: Boolean, default: false },
+  plan: { type: Boolean, default: false }, // dùng cho gói tài khoản: bỏ phần chọn dự án, câu chữ theo gói
 })
 
 const PERIODS = Object.keys(PERIOD_LABELS)
@@ -70,10 +71,10 @@ const fmtUsed = (metric, v) => (metric === 'cost_usd' ? fmtUsd(v) : fmtNumber(v)
   <div class="pe">
     <label class="pe-switch">
       <input v-model="policy.aiEnabled" type="checkbox" />
-      <span><strong>Cho phép dùng AI</strong><small>Tắt: mọi tính năng AI (sinh đặc tả, Copilot, AI lập kế hoạch, giao task cho AI) đều bị chặn với tài khoản này.</small></span>
+      <span><strong>Cho phép dùng AI</strong><small v-if="plan">Tắt: tài khoản dùng gói này không dùng được tính năng AI nào.</small><small v-else>Tắt: mọi tính năng AI (sinh đặc tả, Copilot, AI lập kế hoạch, giao task cho AI) đều bị chặn với tài khoản này.</small></span>
     </label>
 
-    <fieldset class="pe-block" :disabled="!policy.aiEnabled">
+    <fieldset v-if="!plan" class="pe-block" :disabled="!policy.aiEnabled">
       <legend>Dùng AI trong dự án nào</legend>
       <div class="wk-row">
         <label class="wk-check"><input v-model="policy.projectScope" type="radio" value="all" /> Mọi dự án</label>

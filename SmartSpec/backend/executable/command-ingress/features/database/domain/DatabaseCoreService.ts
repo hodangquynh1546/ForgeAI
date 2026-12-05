@@ -1,4 +1,5 @@
 import logger from "../../../../../lib/logger";
+import { ConflictError, isStale, takeBaseStamp } from "../../../shared/conflict";
 import DatabaseModel from "../../../../../internal/model/database";
 import { DatabaseGeminiService } from "../domain/GeminiService";
 import { GenerateDatabasePayload, Table } from "./interfaces";
@@ -56,8 +57,8 @@ export class DatabaseCoreService {
                     "minor"
                 );
 
-                if (!bumpRes.data) {
-                    const errorMsg = "Auto bump failed";
+                if (!bumpRes.data?.newVersion) {
+                    const errorMsg = bumpRes.message || "Auto bump failed";
                     // Emit failed event
                     if (databaseSocketService && projectId && versionId && userId) {
                         databaseSocketService.emitProgress(projectId, versionId, userId, 100, 'failed', false, undefined, [errorMsg]);
@@ -189,6 +190,14 @@ export class DatabaseCoreService {
      * Cập nhật Database
      */
     public async updateDatabase(userId: string, databaseId: string, updateData: any) {
+        // Khoá lạc quan: lưu cả thiết kế (thay cả mảng tables) mà người khác đã lưu sau khi mình mở → 409, không đè
+        const baseStamp = takeBaseStamp(updateData);
+        for (const k of ["_id", "version_id", "project_id"]) delete updateData?.[k];
+        const staleCheck = (current: any) => {
+            if (isStale(baseStamp, current?.updatedAt)) {
+                throw new ConflictError("Thiết kế CSDL vừa được người khác lưu sau khi bạn mở. Hãy tải lại để xem bản mới rồi sửa lại.", "STALE", null);
+            }
+        };
         // Validate foreign key relationships if tables are being updated
         // 1️⃣ Lấy database hiện tại
         const db = await DatabaseModel.findById(databaseId);
@@ -208,8 +217,8 @@ export class DatabaseCoreService {
                 "minor"
             );
 
-            if (!bumpRes.data) {
-                throw new Error("Auto bump failed");
+            if (!bumpRes.data?.newVersion) {
+                throw new Error(bumpRes.message || "Auto bump failed");
             }
 
             version = bumpRes.data.newVersion;
@@ -221,6 +230,10 @@ export class DatabaseCoreService {
             } else {
                 throw new Error("Database no longer exists in new version after bump");
             }
+            // so mốc với bản đích: bản nháp đang có (dùng lại) hoặc bản chốt vừa được sao chép
+            staleCheck(bumpRes.data.reused ? await DatabaseModel.findById(databaseId).lean() : db);
+        } else {
+            staleCheck(db);
         }
         if (updateData.tables) {
             updateData.tables.forEach((table: Table) => {
@@ -309,8 +322,8 @@ export class DatabaseCoreService {
                 "minor"
             );
 
-            if (!bumpRes.data) {
-                throw new Error("Auto bump failed");
+            if (!bumpRes.data?.newVersion) {
+                throw new Error(bumpRes.message || "Auto bump failed");
             }
 
             version = bumpRes.data.newVersion;

@@ -1,5 +1,7 @@
 <script setup>
 import { ref, watch } from 'vue'
+import { setIssuePoints } from './issueOps'
+import { errorMessage } from './errors'
 import { wh } from './client'
 import { PRIORITY_LABELS, TYPE_LABELS } from './labels'
 import { useWork } from './context'
@@ -16,8 +18,11 @@ const props = defineProps({
   issue: { type: Object, required: true },
   draggable: { type: Boolean, default: false },
   nested: { type: Boolean, default: false },
+  /** Hiện ô chọn để thao tác hàng loạt (Backlog). */
+  selectable: { type: Boolean, default: false },
+  selected: { type: Boolean, default: false },
 })
-const emit = defineEmits(['changed', 'error', 'move'])
+const emit = defineEmits(['changed', 'error', 'move', 'select'])
 const { can, workflow, issueLink, tick } = useWork()
 
 const open = ref(false)
@@ -34,6 +39,33 @@ async function loadChildren() {
 }
 watch([open, () => props.issue.childCount, tick], loadChildren)
 
+/** Sửa Story Points ngay trên dòng: Enter hoặc rời ô để lưu, Esc để huỷ. */
+const savingPoints = ref(false)
+async function savePoints(e) {
+  const raw = e.target.value.trim()
+  const val = raw === '' ? null : Number(raw)
+  if (val === (props.issue.storyPoints ?? null)) return
+  if (val !== null && (!Number.isInteger(val) || val < 0 || val > 100)) {
+    e.target.value = props.issue.storyPoints ?? ''
+    emit('error', 'Story Points phải là số nguyên từ 0 đến 100.')
+    return
+  }
+  savingPoints.value = true
+  try {
+    await setIssuePoints(props.issue.id, val)
+    emit('changed')
+  } catch (err) {
+    e.target.value = props.issue.storyPoints ?? ''
+    emit('error', errorMessage(err))
+  } finally {
+    savingPoints.value = false
+  }
+}
+function resetPoints(e) {
+  e.target.value = props.issue.storyPoints ?? ''
+  e.target.blur()
+}
+
 function dragStart(e) {
   e.dataTransfer.setData('text/plain', props.issue.id)
   e.dataTransfer.effectAllowed = 'move'
@@ -49,7 +81,7 @@ function drop(e) {
 <template>
   <li
     class="wk-issue"
-    :class="{ 'drop-target': over }"
+    :class="{ 'drop-target': over, 'wk-issue-selected': selected }"
     @dragover="draggable && ($event.preventDefault(), (over = true))"
     @dragleave="over = false"
     @drop="drop"
@@ -58,6 +90,14 @@ function drop(e) {
       {{ open ? '▾' : '▸' }}
     </button>
     <span v-else class="wk-toggle" aria-hidden="true" />
+    <input
+      v-if="selectable && !nested"
+      type="checkbox"
+      class="wk-select"
+      :checked="selected"
+      :aria-label="`Chọn ${issue.key}`"
+      @click="emit('select', issue.id, $event.target.checked, $event.shiftKey)"
+    />
     <span v-if="draggable" class="wk-drag" draggable="true" title="Kéo để sắp xếp" @dragstart="dragStart">⠿</span>
     <div class="wk-issue-main">
       <div class="wk-issue-title">
@@ -76,7 +116,24 @@ function drop(e) {
         <span v-for="l in issue.labels" :key="l" class="wk-chip">{{ l }}</span>
       </div>
     </div>
-    <span class="wk-points" title="Story Points">{{ issue.storyPoints ?? '–' }}</span>
+    <input
+      v-if="can('EDIT_ISSUES') && !nested"
+      class="wk-points wk-points-input"
+      type="number"
+      min="0"
+      max="100"
+      step="1"
+      inputmode="numeric"
+      placeholder="SP"
+      title="Story Points: gõ số rồi Enter để lưu"
+      :aria-label="`Story Points của ${issue.key}`"
+      :value="issue.storyPoints ?? ''"
+      :disabled="savingPoints"
+      @keydown.enter.prevent="$event.target.blur()"
+      @keydown.esc.prevent="resetPoints"
+      @change="savePoints"
+    />
+    <span v-else class="wk-points" title="Story Points">{{ issue.storyPoints != null ? `${issue.storyPoints} SP` : '–' }}</span>
     <InlineControls v-if="can('EDIT_ISSUES')" :issue="issue" @done="emit('changed')" @error="emit('error', $event)" />
     <template v-else>
       <span :class="`wk-priority-${issue.priority.toLowerCase()}`">{{ PRIORITY_LABELS[issue.priority] }}</span>

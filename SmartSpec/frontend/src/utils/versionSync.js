@@ -16,7 +16,6 @@ export function saveSelectedVersion(projectId, versionId) {
   try {
     const key = `${STORAGE_KEY_PREFIX}${projectId}`
     localStorage.setItem(key, versionId)
-    console.log('💾 Saved selected version:', { projectId, versionId })
   } catch (error) {
     console.error('Error saving selected version:', error)
   }
@@ -47,7 +46,6 @@ export function clearSelectedVersion(projectId) {
   try {
     const key = `${STORAGE_KEY_PREFIX}${projectId}`
     localStorage.removeItem(key)
-    console.log('🗑️ Cleared selected version for project:', projectId)
   } catch (error) {
     console.error('Error clearing selected version:', error)
   }
@@ -79,15 +77,17 @@ export function isOwner(project) {
 export function filterApprovedVersions(versions, currentVersionId = null) {
   if (!versions || versions.length === 0) return []
   
-  // 1️⃣ Chỉ lấy các version đã được approve (version_temporary = false hoặc không có field này)
-  const approved = versions.filter((v) => v.version_temporary === false || v.version_temporary === undefined)
+  // 1️⃣ Giữ cả bản nháp (bản đang làm việc, thường là bản hiện tại); bản nháp mang số của bản gốc nên tách khoá
+  //    riêng để không bị gộp với bản đã chốt cùng số (API trước đây không trả version_temporary nên chưa từng lọc).
+  const approved = versions
   
   // 2️⃣ Deduplicate theo version_number
   // Nhóm theo version_number và giữ lại version mới nhất hoặc version trùng với currentVersionId
   const versionMap = new Map()
   
   approved.forEach((version) => {
-    const versionNumber = version.version_number || `${version.version_major}.${version.version_minor}`
+    const versionNumber =
+      (version.version_number || `${version.version_major}.${version.version_minor}`) + (version.version_temporary ? '#draft' : '')
     const existing = versionMap.get(versionNumber)
     
     if (!existing) {

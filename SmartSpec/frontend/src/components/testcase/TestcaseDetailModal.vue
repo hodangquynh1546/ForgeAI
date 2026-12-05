@@ -12,6 +12,10 @@
             <span class="material-symbols-outlined">edit</span>
             Sửa
           </button>
+          <button class="btn btn-secondary" title="Lịch sử chỉnh sửa" @click="$emit('history')">
+            <span class="material-symbols-outlined">history</span>
+            Lịch sử
+          </button>
           <button class="btn-close" @click="$emit('close')">
             <span class="material-symbols-outlined">close</span>
           </button>
@@ -497,25 +501,28 @@
             </div>
           </div>
         </div>
+        <SpecComments v-if="projectId" :project-id="String(projectId)" entity="testcase" :item="testcase" />
       </div>
     </div>
   </div>
 </template>
 
 <script>
+import SpecComments from '@/components/comments/SpecComments.vue'
 import { ref, onMounted, computed } from 'vue'
 import WorkhubBugBadge from '@/components/workhub/WorkhubBugBadge.vue'
 
 export default {
   name: 'TestcaseDetailModal',
-  components: { WorkhubBugBadge },
+  components: { WorkhubBugBadge, SpecComments },
   props: {
     testcase: {
       type: Object,
       required: true,
     },
+    projectId: { type: String, default: '' }, // bật phần bình luận
   },
-  emits: ['close', 'execute', 'edit'],
+  emits: ['close', 'execute', 'edit', 'history'],
   setup(props, { emit }) {
     const STATUS_LABELS = { passed: 'Đạt', failed: 'Thất bại', blocked: 'Bị chặn', not_executed: 'Chưa chạy', in_progress: 'Đang thực hiện', skipped: 'Bỏ qua' }
     const activeTab = ref('steps')

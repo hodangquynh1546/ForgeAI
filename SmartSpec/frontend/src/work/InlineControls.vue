@@ -1,6 +1,6 @@
 <script setup>
 import { ref } from 'vue'
-import { wh } from './client'
+import { setIssueAssignee, setIssuePriority, setIssueStatus } from './issueOps'
 import { errorMessage } from './errors'
 import { ISSUE_PRIORITIES, PRIORITY_LABELS } from './labels'
 import { useWork } from './context'
@@ -23,31 +23,9 @@ async function run(call) {
   }
 }
 
-const setStatus = (status) => run(() => wh(`/api/issues/${props.issue.id}/status`, { method: 'PUT', body: { status } }))
-const assign = (id) => run(() => wh(`/api/issues/${props.issue.id}/assignee`, { method: 'PUT', body: { assigneeId: id || null } }))
-const setPriority = (priority) =>
-  run(async () => {
-    // endpoint sửa nhận toàn bộ công việc: đọc bản đầy đủ trước để không đổi trường khác
-    const d = (await wh(`/api/issues/${props.issue.id}`)).issue
-    await wh(`/api/issues/${props.issue.id}`, {
-      method: 'PUT',
-      body: {
-        type: d.type,
-        title: d.title,
-        description: d.description ?? null,
-        priority,
-        refinement: d.refinement,
-        parentId: d.parent?.id ?? null,
-        startDate: d.startDate,
-        dueDate: d.dueDate,
-        storyPoints: d.storyPoints,
-        originalEstimateMinutes: d.originalEstimateMinutes,
-        remainingEstimateMinutes: d.remainingEstimateMinutes,
-        acceptanceCriteria: d.acceptanceCriteria ?? null,
-        labels: d.labels,
-      },
-    })
-  })
+const setStatus = (status) => run(() => setIssueStatus(props.issue.id, status))
+const assign = (id) => run(() => setIssueAssignee(props.issue.id, id))
+const setPriority = (priority) => run(() => setIssuePriority(props.issue.id, priority))
 </script>
 
 <template>

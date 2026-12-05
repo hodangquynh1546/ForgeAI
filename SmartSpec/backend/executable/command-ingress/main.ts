@@ -8,9 +8,17 @@ config({ path: path.join(process.cwd(), ".env") });
 import { createHttpServer } from "./app";
 import mongoose from "mongoose";
 import env from "./utils/env";
+import { setHealthRedis } from "./features/system/domain/health";
 import { connectRedis } from "../../lib/redis";
 import { startCoreEvents } from "./features/core/events";
 import { startRunWatchdog } from "./features/agent/domain/service";
+import { startAudioRetention } from "./shared/fileRetention";
+import { useRedisForActivity } from "./shared/projectActivity";
+import { useRedisForLocks } from "./shared/keyedLock";
+import { currentUserId } from "./shared/requestContext";
+import { setRevisionUserResolver } from "../../internal/hooks/revisions";
+
+setRevisionUserResolver(currentUserId); // lịch sử use case/test case ghi tên người sửa
 
 async function start() {
   await mongoose.connect(env.MONGO_URI);
@@ -20,6 +28,9 @@ async function start() {
   try {
     if (process.env.REDIS_URI) {
       redisClient = await connectRedis();
+      useRedisForActivity(redisClient as any); // khoá "Claude đang ghi" dùng chung giữa các bản Lõi
+      useRedisForLocks(redisClient as any); // hàng đợi tạo bản nháp/preview dùng chung giữa các bản Lõi
+      setHealthRedis(redisClient); // trang Tình trạng hệ thống
       logger.info('✅ Redis connected successfully');
       logger.info(`   Redis URI: ${process.env.REDIS_URI.replace(/:[^:@]+@/, ':****@')}`); // Ẩn password nếu có
     } else {
@@ -39,6 +50,7 @@ async function start() {
   initSocket(server);
   startCoreEvents(); // Lõi → Công việc (CORE_EVENTS_ENABLED)
   startRunWatchdog(); // lượt chạy AI mất liên lạc với thiết bị → ERROR
+  startAudioRetention(); // xoá file âm thanh cũ hơn AUDIO_RETENTION_DAYS ngày
 
   server.listen(env.PORT, () => {
     logger.info(`Server running on port http://localhost:${env.PORT}`);

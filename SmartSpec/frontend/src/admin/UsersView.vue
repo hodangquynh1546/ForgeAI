@@ -28,6 +28,50 @@ const usage = ref({})
 const limitedOnly = ref(false)
 const accounts = ref({}) // { [userId]: { maxProjects, monthlyPrice, projectsUsed } }
 const billing = ref(null)
+const plans = ref([])
+// Liên kết với phân hệ Công việc: null = đang tải; mode 'core' = dùng token Lõi chung (không có cột này)
+const whLinks = ref(null)
+// Xuất danh sách người dùng (tên, email, trạng thái, gói, số dự án) ra CSV mở được bằng Excel
+const exporting = ref(false)
+async function exportCsv() {
+  exporting.value = true
+  try {
+    const res = await axiosClient.get('/api/system/admin/export/users.csv', { responseType: 'blob' })
+    const url = URL.createObjectURL(res.data)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `nguoi-dung-${new Date().toISOString().slice(0, 10)}.csv`
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+  } catch (e) {
+    toast.error(apiError(e, 'Không xuất được danh sách'))
+  } finally {
+    exporting.value = false
+  }
+}
+
+async function loadLinks() {
+  try {
+    const { data } = await axiosClient.get('/api/admin/workhub-links')
+    whLinks.value = data.data
+  } catch {
+    whLinks.value = { mode: 'error', links: {} }
+  }
+}
+const showLinks = computed(() => whLinks.value?.mode !== 'core')
+const linkOf = (u) => whLinks.value?.links?.[u.id] ?? null
+async function resyncWork(u) {
+  if (!(await appConfirm(`Mở khoá & đồng bộ phần Công việc của ${u.email}? Bỏ khoá còn sót bên Công việc, đồng bộ lại các dự án người này sở hữu và ảnh đại diện.`, { confirmLabel: 'Đồng bộ' }))) return
+  await act(u, async () => {
+    const { data } = await axiosClient.post(`/api/admin/users/${u.id}/workhub-resync`)
+    return data.data
+  }, (r) => {
+    const parts = [r.unlocked ? 'đã mở khoá' : r.inactive ? 'tài khoản đang bị khoá ở ForgeAI nên giữ khoá' : 'chưa mở khoá được (Công việc không phản hồi)', `đồng bộ ${r.projects} dự án`]
+    if (r.linked === false) parts.push('chưa liên kết: sẽ tự liên kết ở lần đăng nhập tới')
+    return `Công việc: ${parts.join(', ')}`
+  })
+  loadLinks()
+} // gói tài khoản (Basic/Premium/Pro/…); tài khoản không theo gói = Tuỳ chỉnh
 
 async function load() {
   try {
@@ -51,16 +95,22 @@ async function loadUsage() {
 }
 async function loadAccounts() {
   try {
-    const [{ data: a }, { data: b }] = await Promise.all([axiosClient.get('/api/admin/accounts'), axiosClient.get('/api/admin/billing')])
+    const [{ data: a }, { data: b }, { data: pl }] = await Promise.all([
+      axiosClient.get('/api/admin/accounts'),
+      axiosClient.get('/api/admin/billing'),
+      axiosClient.get('/api/admin/plans'),
+    ])
     accounts.value = Object.fromEntries(a.data.map((x) => [x.id, x]))
     billing.value = b.data
+    plans.value = pl.data.plans
   } catch (e) {
     toast.error(apiError(e, 'Không tải được giới hạn dự án'))
   }
 }
 const acc = (u) => accounts.value[u.id] ?? { maxProjects: null, monthlyPrice: null, projectsUsed: u.owned_projects ?? 0 }
+const planOf = (u) => plans.value.find((p) => p.id === acc(u).planId) ?? null
 const full = (u) => acc(u).maxProjects !== null && acc(u).projectsUsed >= acc(u).maxProjects
-onMounted(() => Promise.all([load(), loadUsage(), loadAccounts()]))
+onMounted(() => Promise.all([load(), loadUsage(), loadAccounts(), loadLinks()]))
 watch(period, loadUsage)
 const use = (u) => usage.value[u.id] ?? { calls: 0, tokens: 0, costUsd: 0, runs: 0, tasks: 0, failed: 0, limited: false }
 
@@ -133,7 +183,7 @@ async function bulk(action) {
 
 // cấp tài khoản
 const adding = ref(false)
-const blank = () => ({ email: '', name: '', password: '', requirePasswordChange: true, sendWelcomeEmail: true, maxProjects: '', monthlyPrice: '' })
+const blank = () => ({ email: '', name: '', password: '', requirePasswordChange: true, sendWelcomeEmail: true, maxProjects: '', monthlyPrice: '', planId: '' })
 const form = ref(blank())
 const withPolicy = ref(false)
 const newPolicy = ref(emptyPolicy())
@@ -148,21 +198,54 @@ watch(withPolicy, async (on) => {
     toast.error(apiError(e, 'Không tải được danh sách dự án'))
   }
 })
+const chosenPlan = computed(() => plans.value.find((p) => p.id === form.value.planId) ?? null)
+const money = (v) => `${fmtNumber(v)} ${billing.value?.currency ?? 'VND'}`
+// Tuỳ chỉnh: giá gợi ý theo bảng tính giá (số dự án + trần chi phí AI/tháng nếu đặt giới hạn AI).
+const quote = ref(null)
+let quoteTimer = null
+let quoteSeq = 0
+watch(
+  () => adding.value && !form.value.planId && JSON.stringify([form.value.maxProjects, withPolicy.value && newPolicy.value]),
+  (key) => {
+    clearTimeout(quoteTimer)
+    if (!key) return (quote.value = null)
+    quoteTimer = setTimeout(async () => {
+      const seq = ++quoteSeq
+      const pol = withPolicy.value ? newPolicy.value : null
+      try {
+        const { data } = await axiosClient.post('/api/admin/plans/quote', {
+          maxProjects: form.value.maxProjects === '' ? null : Number(form.value.maxProjects),
+          aiEnabled: pol ? pol.aiEnabled : true,
+          limits: pol ? pol.limits : { day: {}, week: {}, month: {} },
+        })
+        if (seq === quoteSeq) quote.value = data.data
+      } catch {
+        if (seq === quoteSeq) quote.value = null
+      }
+    }, 250)
+  },
+)
 async function create() {
   saving.value = true
   try {
-    const { maxProjects, monthlyPrice, ...body } = { ...form.value, email: form.value.email.trim() }
+    const { maxProjects, monthlyPrice, planId, ...body } = { ...form.value, email: form.value.email.trim() }
     if (!body.password) delete body.password
     const { data } = await axiosClient.post('/api/users', body)
     const u = data.data
-    if (withPolicy.value && hasRestriction(newPolicy.value)) {
+    if (planId) {
+      try {
+        await axiosClient.put(`/api/admin/users/${u.id}/plan`, { planId })
+      } catch (e) {
+        toast.error(`Đã tạo tài khoản nhưng chưa gán được gói: ${apiError(e)}. Mở trang chi tiết để gán lại.`)
+      }
+    } else if (withPolicy.value && hasRestriction(newPolicy.value)) {
       try {
         await axiosClient.put(`/api/admin/users/${u.id}/ai-policy`, newPolicy.value)
       } catch (e) {
         toast.error(`Đã tạo tài khoản nhưng chưa lưu được giới hạn AI: ${apiError(e)}. Mở trang chi tiết để đặt lại.`)
       }
     }
-    if (maxProjects !== '' || monthlyPrice !== '') {
+    if (!planId && (maxProjects !== '' || monthlyPrice !== '')) {
       try {
         await axiosClient.put(`/api/admin/users/${u.id}/account`, { maxProjects: maxProjects === '' ? null : Number(maxProjects), monthlyPrice: monthlyPrice === '' ? null : Number(monthlyPrice) })
       } catch (e) {
@@ -191,9 +274,14 @@ async function create() {
       <h1>Người dùng</h1>
       <p>Cấp tài khoản, khoá/mở khoá, giới hạn AI và theo dõi mức dùng của từng người.</p>
     </div>
-    <button class="wk-btn" type="button" @click="adding = !adding">
-      <span class="material-symbols-outlined" style="font-size: 18px; vertical-align: -4px">person_add</span> Thêm người dùng
-    </button>
+    <div class="wk-row">
+      <button class="wk-btn wk-btn-secondary" type="button" :disabled="exporting" @click="exportCsv">
+        <span class="material-symbols-outlined" style="font-size: 18px; vertical-align: -4px">download</span> Xuất CSV
+      </button>
+      <button class="wk-btn" type="button" @click="adding = !adding">
+        <span class="material-symbols-outlined" style="font-size: 18px; vertical-align: -4px">person_add</span> Thêm người dùng
+      </button>
+    </div>
   </header>
 
   <p v-if="failure" class="wk-card wk-alert">{{ failure }}</p>
@@ -213,21 +301,40 @@ async function create() {
       <label>Email<input v-model="form.email" type="email" required autocomplete="off" /></label>
       <label>Họ tên<input v-model="form.name" type="text" placeholder="Mặc định lấy theo email" /></label>
       <label>Mật khẩu<input v-model="form.password" type="text" minlength="8" placeholder="Để trống: hệ thống tự sinh" autocomplete="new-password" /></label>
+      <label>Gói tài khoản
+        <select v-model="form.planId">
+          <option value="">Tuỳ chỉnh (đặt riêng)</option>
+          <option v-for="p in plans" :key="p.id" :value="p.id">{{ p.name }} · {{ money(p.monthlyPrice) }}/tháng</option>
+        </select>
+        <small class="wk-muted"><router-link to="/admin/plans">Quản lý gói</router-link></small>
+      </label>
+      <template v-if="!form.planId">
       <label>Số dự án tối đa
         <input v-model="form.maxProjects" type="number" min="0" max="1000" step="1" placeholder="Để trống: không giới hạn" />
         <small class="wk-muted">Tính cả dự án tự tạo và dự án được mời vào</small>
       </label>
       <label>Giá thuê bao / tháng ({{ billing?.currency ?? 'VND' }})
         <input v-model="form.monthlyPrice" type="number" min="0" step="any" :placeholder="billing ? `Để trống: giá mặc định ${fmtNumber(billing.defaultPrice)}` : 'Để trống: giá mặc định'" />
+        <small v-if="quote" class="wk-muted">
+          Giá gợi ý: <strong>{{ money(quote.total) }}</strong>
+          <button class="ad-link-btn" type="button" :title="quote.lines.map((l) => `${l.label}: ${money(l.amount)}`).join('\n')" @click="form.monthlyPrice = quote.total">Dùng giá này</button>
+        </small>
       </label>
+      </template>
     </div>
+    <p v-if="chosenPlan" class="ad-plan-note">
+      <span class="material-symbols-outlined" aria-hidden="true">workspace_premium</span>
+      <span>Gói <strong>{{ chosenPlan.name }}</strong>: {{ money(chosenPlan.monthlyPrice) }}/tháng,
+      {{ chosenPlan.maxProjects === null ? 'không giới hạn dự án' : `tối đa ${chosenPlan.maxProjects} dự án` }},
+      {{ chosenPlan.aiEnabled ? 'có AI theo giới hạn của gói' : 'không dùng AI' }}.</span>
+    </p>
     <p class="wk-small wk-muted" style="margin: 0">Người dùng tự đăng nhập, tự tạo dự án hoặc nhận lời mời vào dự án của người khác, trong giới hạn số dự án ở trên.</p>
     <div class="wk-row">
       <label class="wk-check"><input v-model="form.requirePasswordChange" type="checkbox" /> Bắt đổi mật khẩu ở lần đăng nhập đầu</label>
       <label class="wk-check"><input v-model="form.sendWelcomeEmail" type="checkbox" /> Gửi email thông tin đăng nhập</label>
     </div>
-    <label class="wk-check"><input v-model="withPolicy" type="checkbox" /> Đặt giới hạn AI ngay (bật/tắt AI, dự án được dùng, trần theo ngày/tuần/tháng)</label>
-    <AiPolicyEditor v-if="withPolicy" v-model="newPolicy" :projects="projectChoices" compact />
+    <label v-if="!form.planId" class="wk-check"><input v-model="withPolicy" type="checkbox" /> Đặt giới hạn AI ngay (bật/tắt AI, dự án được dùng, trần theo ngày/tuần/tháng)</label>
+    <AiPolicyEditor v-if="withPolicy && !form.planId" v-model="newPolicy" :projects="projectChoices" compact />
     <div class="wk-row">
       <button class="wk-btn" type="submit" :disabled="saving">{{ saving ? 'Đang tạo…' : 'Tạo tài khoản' }}</button>
       <button class="wk-btn wk-btn-secondary" type="button" @click="adding = false">Huỷ</button>
@@ -264,12 +371,13 @@ async function create() {
           <th class="num">Chi phí</th>
           <th class="num" title="Số lượt giao task cho AI trong kỳ">Task giao AI</th>
           <th class="num" title="Dự án đang làm việc (tự tạo + được chia sẻ) / số tối đa">Dự án</th>
+          <th v-if="showLinks" title="Tài khoản đã liên kết với phân hệ Công việc (WorkHub) chưa">Công việc</th>
           <th class="actions"><span class="sr-only">Thao tác</span></th>
         </tr>
       </thead>
       <tbody>
-        <tr v-if="users === null"><td colspan="9" class="ad-empty">Đang tải…</td></tr>
-        <tr v-else-if="!shown.length"><td colspan="9" class="ad-empty">Không có người dùng nào khớp.</td></tr>
+        <tr v-if="users === null"><td colspan="10" class="ad-empty">Đang tải…</td></tr>
+        <tr v-else-if="!shown.length"><td colspan="10" class="ad-empty">Không có người dùng nào khớp.</td></tr>
         <template v-for="u in shown" :key="u.id">
           <tr>
             <td class="check"><input type="checkbox" :checked="selected.has(u.id)" :disabled="u.id === myId" :aria-label="`Chọn ${u.email}`" @change="toggle(u.id)" /></td>
@@ -290,6 +398,7 @@ async function create() {
                 <span class="ad-pill" :class="u.status === 'ACTIVE' ? 'ok' : 'bad'">{{ u.status === 'ACTIVE' ? 'Hoạt động' : 'Bị khoá' }}</span>
                 <span v-if="u.email_verified === false" class="ad-pill warn">Chưa xác thực email</span>
                 <span v-if="u.must_change_password" class="ad-pill">Chờ đổi mật khẩu</span>
+                <span class="ad-pill" :class="{ plan: planOf(u) }" :title="planOf(u) ? 'Gói tài khoản' : 'Không theo gói: đặt riêng'">{{ planOf(u)?.name ?? 'Tuỳ chỉnh' }}</span>
                 <span v-if="use(u).limited" class="ad-pill warn" title="Có giới hạn AI riêng">Giới hạn AI</span>
               </div>
             </td>
@@ -298,9 +407,16 @@ async function create() {
             <td class="num">{{ fmtUsd(use(u).costUsd) }}</td>
             <td class="num">{{ fmtNumber(use(u).runs) }}</td>
             <td class="num"><span :class="{ 'wk-error-line': full(u) }" :title="full(u) ? 'Đã đủ số dự án được phép' : ''">{{ acc(u).projectsUsed }}<span class="wk-muted"> / {{ acc(u).maxProjects ?? '∞' }}</span></span></td>
+            <td v-if="showLinks">
+              <span v-if="whLinks === null" class="wk-muted wk-small">…</span>
+              <span v-else-if="linkOf(u)?.linked" class="ad-pill ok" :title="linkOf(u).email ? `Liên kết với ${linkOf(u).email}` : ''">Đã liên kết</span>
+              <span v-else-if="linkOf(u)?.error" class="ad-pill warn" :title="linkOf(u).error">Không rõ</span>
+              <span v-else class="ad-pill" title="Tự liên kết ở lần đăng nhập tới">Chưa liên kết</span>
+            </td>
             <td class="actions">
               <button v-if="u.status === 'ACTIVE'" class="ad-icon-btn" type="button" title="Khoá tài khoản" :disabled="busy[u.id] || u.id === myId" @click="setActive(u, false)"><span class="material-symbols-outlined">lock</span></button>
               <button v-else class="ad-icon-btn" type="button" title="Mở khoá" :disabled="busy[u.id]" @click="setActive(u, true)"><span class="material-symbols-outlined">lock_open</span></button>
+              <button v-if="showLinks" class="ad-icon-btn" type="button" title="Mở khoá & đồng bộ phần Công việc" :disabled="busy[u.id]" @click="resyncWork(u)"><span class="material-symbols-outlined">sync</span></button>
               <router-link class="ad-icon-btn" :to="`/admin/users/${u.id}`" title="Mức dùng và giới hạn AI"><span class="material-symbols-outlined">monitoring</span></router-link>
               <button class="ad-icon-btn" type="button" title="Đặt lại mật khẩu" :disabled="busy[u.id] || u.provider === 'GOOGLE'" @click="resetPassword(u)"><span class="material-symbols-outlined">password</span></button>
               <button class="ad-icon-btn danger" type="button" title="Xoá tài khoản" :disabled="busy[u.id] || u.id === myId" @click="remove(u)"><span class="material-symbols-outlined">delete</span></button>
@@ -316,5 +432,9 @@ async function create() {
 .ad-user-link { color: inherit; }
 .ad-user-link:hover { text-decoration: none; }
 .ad-user-link:hover strong { text-decoration: underline; }
+.ad-link-btn { border: 0; background: none; padding: 0 0 0 6px; color: var(--accent); cursor: pointer; font: inherit; text-decoration: underline; }
+.ad-plan-note { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 13px; }
+.ad-plan-note .material-symbols-outlined { font-size: 18px; color: var(--accent); }
+.ad-pill.plan { background: var(--accent-soft); color: var(--accent-text); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 </style>

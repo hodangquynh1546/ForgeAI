@@ -281,7 +281,6 @@ export default {
           pollingData.versionId = pollingInterval.value.versionId
         }
 
-        console.log('📤 Emitting polling data:', pollingData)
 
         emit('close-during-creation', {
           projectData: { ...projectData.value },

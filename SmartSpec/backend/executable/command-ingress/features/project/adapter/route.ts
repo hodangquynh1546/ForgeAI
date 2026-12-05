@@ -2,6 +2,7 @@ import { Router, Request, Response, NextFunction } from 'express';
 import { ProjectController } from './controller'; // đường dẫn tới controller của bạn
 import { requireAuthorizedUser, requireRole } from '../../../middlewares/auth';
 import multer from 'multer';
+import env from '../../../utils/env';
 
 export default function initProjectRoute(controller: ProjectController) {
 
@@ -15,6 +16,11 @@ export default function initProjectRoute(controller: ProjectController) {
   router.post("/",
     requireAuthorizedUser,
     (req: Request, res: Response, next: NextFunction) => controller.createProject(req as any, res, next));
+
+  // POST /projects/demo -> dữ liệu mẫu cho e2e/smoke test. Đã bỏ khỏi giao diện (12/2026): chỉ bật khi DEV=true.
+  if (env.DEV) router.post('/demo',
+    requireAuthorizedUser,
+    (req: Request, res: Response, next: NextFunction) => controller.createDemoProject(req as any, res, next));
 
   // PUT /:projectId -> update project
   router.put('/:projectId',
@@ -35,6 +41,11 @@ export default function initProjectRoute(controller: ProjectController) {
   router.get('/recent',
     requireAuthorizedUser,
     (req: Request, res: Response, next: NextFunction) => controller.getRecentProjects(req as any, res, next));
+
+  // GET /summary -> số liệu tóm tắt cho thẻ dự án ở trang chủ ({ [projectId]: {...} })
+  router.get('/summary',
+    requireAuthorizedUser,
+    (req: Request, res: Response, next: NextFunction) => controller.getProjectSummaries(req as any, res, next));
 
   // GET /shared -> lấy danh sách project đã được chia sẻ cho user
   router.get('/shared',

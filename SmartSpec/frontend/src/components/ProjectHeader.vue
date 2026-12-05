@@ -72,8 +72,13 @@
                       <span class="material-symbols-outlined">history</span>
                     </div>
                     <div class="version-details">
-                      <span class="version-number">Phiên bản {{ version.version_number }}</span>
-                      <span class="version-date">{{ formatDate(version.created_at) }}</span>
+                      <span class="version-number">
+                        Phiên bản {{ version.version_number }}
+                        <span class="version-status-pill" :class="version.version_temporary ? 'is-draft' : 'is-final'">{{
+                          version.version_temporary ? 'Bản nháp' : 'Đã chốt'
+                        }}</span>
+                      </span>
+                      <span class="version-date">{{ versionMeta(version) }}</span>
                     </div>
                   </div>
 
@@ -88,8 +93,22 @@
                   </button>
                 </div>
               </div>
+              <button
+                v-if="(versions || []).length > 1"
+                class="compare-btn"
+                @click="openCompare"
+              >
+                <span class="material-symbols-outlined">compare_arrows</span>
+                So sánh phiên bản
+              </button>
             </div>
           </div>
+          <VersionCompareModal
+            v-if="showCompare"
+            :versions="versions"
+            :current-id="selectedVersionId ? String(selectedVersionId) : ''"
+            @close="showCompare = false"
+          />
 
           <!-- <button
             v-if="hasFailedVersion && !isRetrying"
@@ -176,12 +195,13 @@ import {
 } from '@/utils/versionSync'
 import { rollbackVersion, setCurrentVersion } from '@/api/version'
 import WorkhubChip from '@/components/workhub/WorkhubChip.vue'
+import VersionCompareModal from '@/components/VersionCompareModal.vue'
 import AccountMenu from '@/components/AccountMenu.vue'
 import NotificationBell from '@/components/NotificationBell.vue'
 export default {
   name: 'ProjectHeaderModern',
   components: {
-    AccountMenu, NotificationBell, WorkhubChip },
+    AccountMenu, NotificationBell, WorkhubChip, VersionCompareModal },
   props: {
     project: {
       type: Object,
@@ -211,6 +231,7 @@ export default {
       isOpen: false,
       showActiveUsers: false,
       isComponentMounted: false,
+      showCompare: false,
     }
   },
   computed: {
@@ -229,7 +250,7 @@ export default {
       // Ưu tiên hiển thị version đang được chọn
       const selectedVersion = this.approvedVersions.find((v) => v._id === this.selectedVersionId)
       if (selectedVersion) {
-        return `Version ${selectedVersion.version_number}`
+        return `Version ${selectedVersion.version_number}${selectedVersion.version_temporary ? ' · Nháp' : ''}`
       }
 
       // Fallback: hiển thị current version từ project
@@ -253,7 +274,6 @@ export default {
     },
     currentUserId() {
       const userId = localStorage.getItem('userId')
-      console.log('🔍 Current User ID from localStorage:', userId)
       return userId
     },
     isOwner() {
@@ -288,6 +308,13 @@ export default {
     },
   },
   methods: {
+    /** "Chốt bởi An · 05/12/2026 14:30" cho bản đã chốt, "Bản làm việc · tạo ..." cho bản nháp. */
+    versionMeta(version) {
+      if (version.version_temporary) return `Đang sửa · tạo ${this.formatDate(version.created_at)}`
+      const who = version.approved_by?.name || version.approved_by?.email
+      const when = this.formatDate(version.approved_at || version.updated_at || version.created_at)
+      return who ? `Chốt bởi ${who} · ${when}` : when
+    },
     toggleDescription() {
       this.showDescription = !this.showDescription
     },
@@ -297,6 +324,10 @@ export default {
       if (this.isOpen) {
         this.showActiveUsers = false
       }
+    },
+    openCompare() {
+      this.isOpen = false
+      this.showCompare = true
     },
     async selectVersion(version) {
       if (!this.isComponentMounted) return
@@ -317,7 +348,6 @@ export default {
         this.$emit('version-selected', version._id)
         this.isOpen = false
 
-        console.log('✅ Version selected successfully:', version.version_number)
       } catch (error) {
         console.error('❌ Failed to set current version:', error)
         // Có thể thêm thông báo lỗi cho user ở đây
@@ -449,13 +479,11 @@ export default {
     },
     getFullAvatarUrl(avatarUrl) {
       if (!avatarUrl) {
-        console.log('❌ No avatar_url provided')
         return ''
       }
 
       // Nếu đã là full URL hoặc blob URL
       if (avatarUrl.startsWith('http') || avatarUrl.startsWith('blob:')) {
-        console.log('✅ Already full URL:', avatarUrl)
         return avatarUrl
       }
 
@@ -464,7 +492,6 @@ export default {
       const baseUrl = (import.meta.env.VITE_BACKEND_URL ?? 'http://localhost:8000')
       const fullUrl = `${baseUrl}${cleanUrl}`
 
-      console.log('🔗 Header constructed avatar URL:', fullUrl)
       return fullUrl
     },
     handleResize() {
@@ -515,7 +542,6 @@ export default {
     document.addEventListener('touchstart', this.handleTouchStart, { passive: false })
 
 
-    console.log('✅ ProjectHeaderModern mounted successfully')
   },
   beforeUnmount() {
     this.isComponentMounted = false
@@ -526,13 +552,10 @@ export default {
     document.removeEventListener('touchstart', this.handleTouchStart)
     
 
-    console.log('✅ ProjectHeaderModern unmounted cleanly')
   },
   // Lifecycle hook để xử lý lỗi
-  errorCaptured(err, vm, info) {
+  errorCaptured(err) {
     console.error('🚨 Error captured in ProjectHeaderModern:', err)
-    console.log('Component:', vm)
-    console.log('Info:', info)
     return false
   },
 }
@@ -747,6 +770,20 @@ export default {
   font-size: 0.875rem;
 }
 
+.version-status-pill {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  vertical-align: 1px;
+  border: 1px solid var(--border);
+  white-space: nowrap;
+}
+.version-status-pill.is-draft { color: var(--warning); border-color: currentColor; }
+.version-status-pill.is-final { color: var(--success); border-color: currentColor; }
+
 .dropdown-arrow {
   font-size: 18px;
   color: var(--muted);
@@ -760,8 +797,10 @@ export default {
 .dropdown-menu {
   position: absolute;
   top: 100%;
-  left: 0;
-  right: 0;
+  /* rộng ra hai bên ô chọn (ô chọn giữ nguyên cỡ) để "So sánh phiên bản", ngày giờ nằm trên một dòng */
+  left: -48px;
+  right: -48px;
+  min-width: 300px;
   margin-top: 8px;
   background: var(--surface);
   border: 1px solid var(--border);
@@ -778,6 +817,27 @@ export default {
   font-size: 0.875rem;
   font-weight: 600;
   color: var(--ink);
+}
+
+.compare-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 10px 16px;
+  border: 0;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.compare-btn:hover {
+  background: var(--bg);
+}
+.compare-btn .material-symbols-outlined {
+  font-size: 18px;
 }
 
 .version-list {
@@ -1212,57 +1272,9 @@ export default {
 }
 
 /* Responsive Design */
-@media (max-width: 1024px) {
-  .header-content {
-    flex-direction: column;
-    gap: 20px;
-  }
-
-  .header-right {
-    width: 100%;
-    justify-content: space-between;
-    flex-wrap: wrap;
-  }
-
-  .version-control,
-  .active-users-indicator {
-    flex: 1;
-    min-width: auto;
-  }
-}
-
-@media (max-width: 768px) {
-  .project-header-modern {
-    padding: 20px;
-  }
-
-  .header-left {
-    flex-direction: column;
-    gap: 16px;
-  }
-
-  .project-title-section {
-    flex-direction: column;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .header-right {
-    flex-direction: row;
-    gap: 12px;
-  }
-
-  .version-control,
-  .active-users-indicator {
-    width: 30%;
-  }
-
-  .active-users-dropdown {
-    right: auto;
-    left: 0;
-    width: 100%;
-  }
-}
+.dropdown-menu .compare-btn,
+.dropdown-menu .version-date,
+.dropdown-menu .version-number { white-space: nowrap; }
 
 /* Animation for dropdowns */
 .dropdown-menu,
@@ -1280,206 +1292,106 @@ export default {
     transform: translateY(0);
   }
 }
-/* Thêm vào phần responsive hiện tại */
 
-/* Tablet breakpoint */
+/* Máy tính bảng: hai hàng (tên dự án / các nút) */
 @media (max-width: 1024px) {
   .header-content {
     flex-direction: column;
-    gap: 20px;
-  }
-
-  .header-left {
-    width: 100%;
+    align-items: stretch;
+    gap: 14px;
   }
 
   .header-right {
     width: 100%;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 12px;
-  }
-
-  .version-control,
-  .active-users-indicator,
-  .members-btn {
-    flex: 1;
-    min-width: 200px;
-  }
-
-  .project-title {
-    font-size: 1.5rem;
-    max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    justify-content: flex-start;
   }
 }
 
-/* Mobile breakpoint */
+/* Điện thoại: tên dự án một dòng (cắt bằng …), nút quay lại chỉ còn biểu tượng, các nút xuống hàng gọn */
 @media (max-width: 768px) {
   .project-header-modern {
-    padding: 16px;
-    border-radius: var(--radius-field);
+    padding: 12px 14px;
   }
 
   .header-left {
-    flex-direction: column;
-    gap: 12px;
-    align-items: stretch;
+    gap: 10px;
   }
 
   .back-btn {
-    align-self: flex-start;
-    padding: 8px 12px;
+    flex: none;
+    padding: 8px;
   }
 
-  .project-info {
-    align-items: stretch;
-  }
-
-  .project-title-section {
-    flex-direction: column;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .project-title {
-    font-size: 1.25rem;
-    line-height: 1.3;
-  }
-
-  .header-right {
-    flex-direction: column;
-    gap: 8px;
-  }
-
-  .version-control,
-  .active-users-indicator,
-  .members-btn {
-    width: 100%;
-    min-width: auto;
-  }
-
-  /* Cải thiện dropdown trên mobile */
-  .active-users-dropdown {
-    right: 0;
-    left: 0;
-    width: 100%;
-    max-height: 50vh;
-  }
-
-  .dropdown-menu {
-    right: 0;
-    left: 0;
-    width: 100%;
-  }
-
-  /* Tối ưu text và icon trên mobile */
-  .btn-text {
-    font-size: 0.75rem;
-  }
-
-  .selector-content,
-  .active-users-count,
-  .members-count {
-    font-size: 0.875rem;
-  }
-
-  .material-symbols-outlined {
-    font-size: 20px;
-  }
-}
-
-/* Small mobile breakpoint */
-@media (max-width: 480px) {
-  .project-header-modern {
-    padding: 12px;
-    margin-bottom: 16px;
-  }
-
-  .header-content {
-    gap: 16px;
-  }
-  .header-right {
-    flex-direction: row;
-    gap: 2px;
-    justify-content: space-around;
-  }
-  .back-btn {
-    padding: 6px 10px;
-    font-size: 0.75rem;
-  }
-
-  .project-title {
-    font-size: 1.125rem;
-    position: absolute;
-    top: 10px;
-  }
-  .header-left {
-    position: relative;
-  }
-  .version-control,
-  .active-users-indicator,
-  .members-btn {
-    max-width: calc(30% - 2px);
-  }
-  .material-symbols-outlined {
-    font-size: 14px;
-  }
-  .selector-header {
-    max-height: 50px;
-  }
-  .dropdown-arrow {
-    display: none;
-  }
-  .arrow {
-    display: none;
-  }
-  .toggle-description-btn {
-    font-size: 0.7rem;
-    padding: 4px 8px;
-    position: absolute;
-    top: 0px;
-    right: 0px;
-  }
-
-  /* Ẩn text dài, chỉ hiện icon trên mobile nhỏ */
   .back-btn .btn-text,
   .toggle-description-btn .btn-text {
     display: none;
   }
 
-  .back-btn,
-  .toggle-description-btn {
-    padding: 8px;
+  .project-info {
+    flex: 1;
+    min-width: 0;
   }
 
-  /* Tối ưu version selector */
-  .selector-header {
-    padding: 8px 12px;
+  .project-title {
+    font-size: 1.15rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
-  .selector-label {
-    font-size: 0.7rem;
+  .header-right {
+    gap: 8px;
   }
 
-  .version-label {
-    font-size: 0.8rem;
+  /* chuông + tài khoản ghim góc phải hàng tên dự án, không chiếm một hàng riêng */
+  .project-header-modern {
+    position: relative;
   }
 
-  /* Tối ưu active users và members */
-  .active-users-trigger,
-  .members-btn {
-    padding: 8px 12px;
+  .header-left {
+    box-sizing: border-box;
+    width: 100%;
+    padding-right: 92px;
   }
 
-  .count {
-    font-size: 0.9rem;
+  .project-title-section {
+    min-width: 0;
+    flex: 0 1 auto;
   }
 
-  .label {
-    font-size: 0.7rem;
+  .header-right > .nb,
+  .header-right > .account-menu {
+    position: absolute;
+    top: 12px;
+  }
+
+  .header-right > .account-menu {
+    right: 14px;
+  }
+
+  .header-right > .nb {
+    right: 60px;
+  }
+
+  /* đủ chỗ cho nhãn: hết chỗ thì xuống hàng thay vì bóp chữ */
+  .version-control,
+  .active-users-indicator {
+    flex: 1 1 150px;
+    min-width: 150px;
+  }
+
+  .selector-header,
+  .active-users-trigger {
+    padding: 6px 10px;
+  }
+
+  .dropdown-menu,
+  .active-users-dropdown {
+    left: 0;
+    right: auto;
+    width: min(320px, calc(100vw - 28px));
+    max-height: 60vh;
+    overflow-y: auto;
   }
 }
 
@@ -1514,38 +1426,6 @@ export default {
   }
 }
 
-/* Landscape mobile optimization */
-@media (max-width: 768px) and (orientation: landscape) {
-  .project-header-modern {
-    padding: 12px;
-  }
-  .project-title-section {
-    align-items: center;
-  }
-  .project-title {
-    width: 100%;
-    text-align: center;
-  }
-  .header-content {
-    flex-direction: row;
-    flex-wrap: wrap;
-  }
-
-  .header-left {
-    flex: 1;
-    min-width: 60%;
-  }
-
-  .header-right {
-    flex: 1;
-    min-width: 35%;
-  }
-
-  .active-users-dropdown,
-  .dropdown-menu {
-    max-height: 40vh;
-  }
-}
 .version-option {
   display: flex;
   align-items: center;

@@ -6,6 +6,8 @@ export const getMyProjects = () => axiosClient.get(`/api/projects/myproject`);
 export const getSharedProjects = () => axiosClient.get(`/api/projects/shared`);
 export const getRecentProjects = () => axiosClient.get(`/api/projects/recent`);
 export const getTrashedProjects = () => axiosClient.get(`/api/projects/trashed`);
+// { [projectId]: { usecases, testcases, passed, executed, tables, tasks, tasksDone } } của phiên bản hiện tại
+export const getProjectSummaries = () => axiosClient.get(`/api/projects/summary`);
 export const getProjectDetail = (id) => axiosClient.get(`/api/projects/${id}`);
 
 export const createProject = (data) => axiosClient.post(`/api/projects`, data);
@@ -14,7 +16,7 @@ export const deleteProject = (id) => axiosClient.delete(`/api/projects/${id}`);
 export const restoreProject = (id) => axiosClient.post(`/api/projects/${id}/restore`);
 // Trong file api/project.js
 export const retryProjectAnalysis = (projectId, versionId, userId) => {
-  console.log('🔍 Retry API call with:', { projectId, versionId, userId }); // THÊM LOG
+   // THÊM LOG
 
   return axiosClient.post(`/api/orchestrate/projects/${projectId}/versions/${versionId}/retry`, {
     mode: 'incremental',
@@ -36,6 +38,11 @@ export const usecaseApi = {
     axiosClient.put(`/api/usecaseManagement/versions/${versionId}/usecases/${usecaseId}`, data),
   deleteUsecase: (versionId, usecaseId) =>
     axiosClient.delete(`/api/usecaseManagement/versions/${versionId}/usecases/${usecaseId}`),
+  // Kiểm tra chất lượng đặc tả (không dùng AI)
+  getSpecQuality: (versionId) => axiosClient.get(`/api/usecaseManagement/versions/${versionId}/quality`),
+  // Tác động khi sửa/xoá: test case, bảng CSDL, sơ đồ, task bên Công việc
+  getUsecaseImpact: (versionId, usecaseId) =>
+    axiosClient.get(`/api/usecaseManagement/versions/${versionId}/usecases/${usecaseId}/impact`),
   // Bulk operations
   bulkUpdateUsecases: (versionId, data) =>
     axiosClient.put(`/api/usecaseManagement/versions/${versionId}/usecases/bulk-update`, data),

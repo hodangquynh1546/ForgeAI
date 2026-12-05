@@ -55,6 +55,10 @@ case "${1:-}" in
     (cd "$ROOT/WorkHub" && docker compose up -d) >/dev/null 2>&1 || echo "  ! WorkHub compose failed"
     sleep 8
 
+    # Thư mục Documents đồng bộ iCloud hay sinh bản trùng "X 2.class" trong target/ → Spring Boot báo
+    # "Unable to find a single main class" và WorkHub không lên. Chỉ xoá bản trùng trong thư mục build (sinh lại được).
+    [ -d "$ROOT/WorkHub/backend/target" ] && find "$ROOT/WorkHub/backend/target" -name "* [0-9].class" -type f -delete 2>/dev/null
+
     echo "Chế độ: $MODE"
     if [ "$MODE" = core ]; then
       # Không webhook/identity sang Bridge; khoá nội bộ X-Integration-Key = INTEGRATION_WEBHOOK_SECRET (cùng giá trị bên Lõi).
@@ -65,7 +69,6 @@ case "${1:-}" in
         INTEGRATION_WEBHOOK_URL=http://localhost:8090/webhooks/workhub INTEGRATION_WEBHOOK_SECRET="$WEBHOOK_SECRET" \
         INTEGRATION_IDENTITY_URL=http://localhost:8090/identity/smartspec/verify CORE_JWT_SECRET="$WORK_CORE_SECRET" ./mvnw -q spring-boot:run
     fi
-    start_one workhub-frontend "$ROOT/WorkHub/frontend" npx vite
     if [ "$MODE" = core ]; then
       echo "• ForgeBridge không chạy (chế độ Lõi)"
     elif [ -f "$BRIDGE_DIR/.env" ]; then
@@ -86,11 +89,13 @@ case "${1:-}" in
         GOOGLE_OAUTH_REDIRECT_URL=http://localhost:8000/api/auth/google/oauth BRIDGE_URL=http://localhost:8090 BRIDGE_SECRET="$BRIDGE_SECRET" \
         ${CORE_ENV[@]+"${CORE_ENV[@]}"} npx ts-node executable/command-ingress/main.ts
     fi
-    start_one smartspec-frontend "$ROOT/SmartSpec/frontend" env VITE_API_TARGET=http://localhost:8000 npx vite
 
     wait_http workhub-backend http://localhost:8080/actuator/health 120
     [ "$MODE" = core ] || wait_http forgebridge http://localhost:8090/health 30
     wait_http smartspec-backend http://localhost:8000/api/workhub/status 90
+    # giao diện chạy sau khi backend đã sẵn sàng: tránh hàng loạt lỗi proxy ECONNREFUSED (/api/me…) lúc khởi động
+    start_one workhub-frontend "$ROOT/WorkHub/frontend" npx vite
+    start_one smartspec-frontend "$ROOT/SmartSpec/frontend" env VITE_API_TARGET=http://localhost:8000 npx vite
     wait_http smartspec-frontend http://localhost:5174 30
     wait_http workhub-frontend http://localhost:5173 30
     cat <<MSG

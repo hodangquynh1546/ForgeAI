@@ -3,6 +3,9 @@ import { UsecaseController } from './controller'; // đường dẫn tới contr
 import { requireAuthorizedUser } from '../../../middlewares/auth';
 import { guardProjectResources } from '../../../middlewares/projectAccess';
 import multer from 'multer';
+import { usecaseImpact } from '../domain/impact';
+import { specQuality } from '../domain/quality';
+import { buildSrs } from '../domain/srs';
 
 export default function initUsecaseRoute(controller: UsecaseController) {
 
@@ -26,6 +29,39 @@ export default function initUsecaseRoute(controller: UsecaseController) {
     requireAuthorizedUser,
     (req: Request, res: Response, next: NextFunction) => controller.addUsecaseToVersion(req as any, res, next)
   );
+
+  // GET /versions/:versionId/quality -> kiểm tra chất lượng đặc tả (không dùng AI)
+  router.get('/versions/:versionId/quality', async (req: Request, res: Response) => {
+    try {
+      const data = await specQuality(req.params.versionId);
+      if (!data) return void res.status(404).json({ success: false, message: 'Phiên bản không hợp lệ' });
+      res.json({ success: true, data });
+    } catch (e: any) {
+      res.status(500).json({ success: false, message: e?.message ?? 'Lỗi' });
+    }
+  });
+
+  // GET /versions/:versionId/srs -> tài liệu SRS (Markdown) để giao diện xuất DOCX/PDF
+  router.get('/versions/:versionId/srs', async (req: Request, res: Response) => {
+    try {
+      const data = await buildSrs(req.params.versionId);
+      if (!data) return void res.status(404).json({ success: false, message: 'Không tìm thấy phiên bản' });
+      res.json({ success: true, data });
+    } catch (e: any) {
+      res.status(500).json({ success: false, message: e?.message ?? 'Lỗi' });
+    }
+  });
+
+  // GET /versions/:versionId/usecases/:usecaseId/impact -> tác động khi sửa/xoá (test case, bảng, sơ đồ, task)
+  router.get('/versions/:versionId/usecases/:usecaseId/impact', async (req: Request, res: Response) => {
+    try {
+      const data = await usecaseImpact(req.params.versionId, req.params.usecaseId);
+      if (!data) return void res.status(404).json({ success: false, message: 'Không tìm thấy use case trong phiên bản này' });
+      res.json({ success: true, data });
+    } catch (e: any) {
+      res.status(500).json({ success: false, message: e?.message ?? 'Lỗi' });
+    }
+  });
 
   // PUT /versions/:versionId/usecases/:usecaseId -> Cập nhật usecase
   router.put(

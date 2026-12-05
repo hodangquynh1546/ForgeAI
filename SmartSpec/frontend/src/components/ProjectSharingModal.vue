@@ -87,7 +87,7 @@
                 type="text"
                 placeholder="Tìm theo tên hoặc email..."
                 class="form-input search-input"
-                @input="handleSearch"
+                aria-label="Tìm thành viên"
               />
               <select
                 v-model="selectedRoleFilter"
@@ -102,7 +102,7 @@
             </div>
 
             <div class="card-actions">
-              <button @click="openInviteModal" class="btn btn-primary">Mời</button>
+              <button v-if="isOwner" @click="openInviteModal" class="btn btn-primary">Mời</button>
               <button v-if="!isOwner" @click="handleLeaveProject" class="btn btn-danger">
                 Rời dự án
               </button>
@@ -142,7 +142,18 @@
                     </div>
                   </td>
                   <td class="role-cell">
-                    <span class="role-badge">{{ ROLE_LABEL[member.role] || member.role }}</span>
+                    <select
+                      v-if="isOwner && member.role !== 'owner' && ['accepted', 'pending'].includes(member.status)"
+                      class="form-select role-select"
+                      :value="member.role"
+                      :disabled="roleBusy === member.id"
+                      :aria-label="`Vai trò của ${member.name}`"
+                      @change="changeRole(member, $event)"
+                    >
+                      <option value="editor">Người chỉnh sửa</option>
+                      <option value="viewer">Người xem</option>
+                    </select>
+                    <span v-else class="role-badge">{{ ROLE_LABEL[member.role] || member.role }}</span>
                   </td>
                   <td class="date-cell">{{ formatDate(member.date) }}</td>
                   <td class="status-cell">
@@ -172,7 +183,15 @@
                   </td>
                 </tr>
                 <tr v-if="filteredMembers.length === 0">
-                  <td colspan="5" class="text-center">Không có thành viên nào khớp điều kiện.</td>
+                  <td colspan="5" class="text-center">
+                    <template v-if="isOwner && searchQuery.trim().length >= 2">
+                      Chưa có ai trong dự án khớp “{{ searchQuery.trim() }}”. Ô này chỉ lọc thành viên hiện có.
+                      <button type="button" class="btn btn-primary btn-inline" @click="inviteFromFilter">
+                        Tìm &amp; mời “{{ searchQuery.trim() }}”
+                      </button>
+                    </template>
+                    <template v-else>Không có thành viên nào khớp điều kiện.</template>
+                  </td>
                 </tr>
               </tbody>
             </table>
@@ -235,7 +254,7 @@
                 <!-- No results message -->
                 <div
                   v-if="
-                    showSuggestions && userSuggestions.length === 0 && inviteForm.email.length >= 2
+                    showSuggestions && !isSearchingUsers && searchedTerm && userSuggestions.length === 0 && inviteForm.email.trim().length >= 2
                   "
                   class="suggestions-dropdown no-results"
                 >
@@ -294,7 +313,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted, watch } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import shareApi from '@/api/share'
 import projectApi from '@/api/project'
@@ -499,52 +518,54 @@ async function loadProjectInvites() {
   }
 }
 
-async function handleSearch() {
-  if (searchQuery.value.trim().length > 2) {
-    isSearching.value = true
-    try {
-      const searchRes = await shareApi.searchMembers(props.projectId, searchQuery.value.trim())
-      members.value = searchRes.data?.data || []
-    } catch (err) {
-      console.error('Error searching members:', err)
-      addToast('Không tìm được thành viên. Hãy thử lại.', 'error')
-    }
-  } else {
-    isSearching.value = false
-    await loadProjectInvites()
-  }
-}
-
 // User search and suggestions
 let searchUsersTimeout
+let searchSeq = 0 // chỉ nhận phản hồi của lần gõ cuối: phản hồi chậm của từ khoá cũ không được đè kết quả mới
+const searchedTerm = ref('')
 async function handleEmailInput() {
   showSuggestions.value = true
   clearTimeout(searchUsersTimeout)
+  const term = inviteForm.email.trim()
+  const seq = ++searchSeq
 
-  if (inviteForm.email.length < 2) {
+  if (term.length < 2) {
     userSuggestions.value = []
+    searchedTerm.value = ''
+    isSearchingUsers.value = false
     return
   }
 
   isSearchingUsers.value = true
   searchUsersTimeout = setTimeout(async () => {
     try {
-      const searchRes = await shareApi.searchUsers(inviteForm.email.trim())
+      const searchRes = await shareApi.searchUsers(term)
+      if (seq !== searchSeq) return
       userSuggestions.value = (searchRes.data?.data || []).map(user => ({
         ...user,
         avatarLoadError: false
       }))
+      searchedTerm.value = term
     } catch (err) {
+      if (seq !== searchSeq) return
       console.error('Error searching users:', err)
       userSuggestions.value = []
+      searchedTerm.value = term
 
       if (err.response?.status !== 400) {
         addToast('Không tìm được người dùng. Kiểm tra kết nối rồi thử lại.', 'error')
       }
     } finally {
-      isSearchingUsers.value = false
+      if (seq === searchSeq) isSearchingUsers.value = false
     }
   }, 300)
+}
+
+/** Từ ô lọc thành viên (không có ai khớp) → mở khung Mời với từ khoá đó và tìm luôn. */
+function inviteFromFilter() {
+  const term = searchQuery.value.trim()
+  openInviteModal()
+  inviteForm.email = term
+  handleEmailInput()
 }
 
 function selectSuggestion(user) {
@@ -577,9 +598,9 @@ async function handleInviteMemberSubmit() {
   isInviteLoading.value = true
 
   try {
-    await shareApi.inviteMember(props.projectId, inviteForm.email, inviteForm.role)
-
-    addToast('Đã gửi lời mời', 'success')
+    const { data } = await shareApi.inviteMember(props.projectId, inviteForm.email.trim(), inviteForm.role)
+    // máy chủ báo rõ khi chỉ gửi được lời mời trong ứng dụng (email lỗi)
+    addToast(data?.message || 'Đã gửi lời mời', data?.data?.emailSent === false ? 'info' : 'success')
     closeInviteModal()
     await loadProjectInvites()
   } catch (err) {
@@ -622,7 +643,7 @@ function confirmCancelInvitation(member) {
         addToast('Đã huỷ lời mời', 'info')
       } catch (err) {
         console.error('Error cancelling invitation:', err)
-        addToast('Huỷ lời mời thất bại', 'error')
+        addToast(err.response?.data?.message || 'Huỷ lời mời thất bại', 'error')
       }
     }
   )
@@ -644,7 +665,7 @@ function confirmRemoveMember(member) {
         addToast('Đã gỡ thành viên', 'success')
       } catch (err) {
         console.error('Error removing member:', err)
-        addToast('Gỡ thành viên thất bại. Hãy thử lại.', 'error')
+        addToast(err.response?.data?.message || 'Gỡ thành viên thất bại. Hãy thử lại.', 'error')
       }
     }
   )
@@ -667,10 +688,27 @@ function handleLeaveProject() {
         router.push('/dashboard')
       } catch (err) {
         console.error('Error leaving project:', err)
-        addToast('Rời dự án thất bại. Hãy thử lại.', 'error')
+        addToast(err.response?.data?.message || 'Rời dự án thất bại. Hãy thử lại.', 'error')
       }
     }
   )
+}
+
+const roleBusy = ref(null)
+async function changeRole(member, event) {
+  const role = event.target.value
+  const before = member.role
+  roleBusy.value = member.id
+  try {
+    const { data } = await shareApi.changeMemberRole(props.projectId, member.id, role)
+    member.role = role
+    addToast(data?.message || 'Đã đổi vai trò', 'success')
+  } catch (err) {
+    event.target.value = before
+    addToast(err.response?.data?.message || 'Không đổi được vai trò. Hãy thử lại.', 'error')
+  } finally {
+    roleBusy.value = null
+  }
 }
 
 function openInviteModal() {
@@ -678,6 +716,7 @@ function openInviteModal() {
   inviteForm.email = ''
   inviteForm.role = 'editor'
   userSuggestions.value = []
+  searchedTerm.value = ''
   showSuggestions.value = false
 }
 
@@ -686,6 +725,9 @@ function closeInviteModal() {
   inviteForm.email = ''
   inviteForm.role = 'editor'
   isInviteLoading.value = false
+  searchSeq++
+  isSearchingUsers.value = false
+  searchedTerm.value = ''
   userSuggestions.value = []
   showSuggestions.value = false
 }
@@ -693,22 +735,15 @@ function closeInviteModal() {
 // Lifecycle
 onMounted(loadData)
 
-// Watch for search query changes with debounce
-let searchTimeout
-watch(searchQuery, (newValue) => {
-  clearTimeout(searchTimeout)
-  if (newValue.trim().length > 2) {
-    searchTimeout = setTimeout(() => {
-      handleSearch()
-    }, 500)
-  } else if (newValue.trim() === '') {
-    isSearching.value = false
-    loadProjectInvites()
-  }
-})
 </script>
 
 <style scoped>
+.btn-inline {
+  margin-left: 8px;
+  padding: 4px 10px;
+  font-size: 13px;
+}
+
 .status-badge {
   padding: 3px 8px;
   border-radius: var(--radius-field);
@@ -763,6 +798,16 @@ watch(searchQuery, (newValue) => {
 .role-badge,
 .text-muted {
   text-transform: none;
+}
+
+.form-select.role-select {
+  height: 32px;
+  padding-block: 0;
+  padding-inline: 8px 28px;
+  line-height: 30px;
+  font-size: 13px;
+  width: auto;
+  min-width: 150px;
 }
 
 .data-table tbody tr td:nth-child(2),

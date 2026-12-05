@@ -290,21 +290,12 @@ export default {
     }
 
     const extractTablesFromDatabase = (database) => {
-      console.log('🔍 Database structure for extraction:', database)
-      console.log('🔍 Database tables:', database.tables)
-      console.log('🔍 Database tables type:', typeof database.tables)
-      console.log('🔍 Database tables length:', database.tables?.length)
 
       if (!database || !database.tables) {
-        console.log('❌ No tables array found in database')
         return []
       }
 
-      const tables = database.tables.map((table, index) => {
-        console.log(`📋 Processing table ${index}:`, table)
-        console.log(`📋 Table name: ${table.name}`)
-        console.log(`📋 Table columns:`, table.columns)
-
+      const tables = database.tables.map((table) => {
         return {
           name: table.name,
           row_count: table.row_count || 0,
@@ -315,7 +306,6 @@ export default {
         }
       })
 
-      console.log('✅ Final tables array:', tables)
       return tables
     }
 
@@ -325,27 +315,19 @@ export default {
 
       try {
         let databaseData = null
-        console.log('🔍 Loading tables for version:', props.versionId)
 
         if (props.versionId) {
           const response = await getDatabasesByVersion(props.versionId)
-          console.log('📊 Response data.data:', response.data?.data)
 
           const databases = response.data?.data || response.data || []
-          console.log('📋 Databases array length:', databases.length)
 
           if (databases && databases.length > 0) {
             const database = databases[0]
-            console.log('🔍 Selected database ID:', database._id)
 
             const databaseId = database._id || database.id
             databaseData = await getDatabaseWithReferences(databaseId)
-            console.log('📋 Database with references response:', databaseData)
 
             // DEBUG: Kiểm tra cấu trúc nested
-            console.log('🔍 databaseData.data:', databaseData.data)
-            console.log('🔍 databaseData.data.data:', databaseData.data?.data)
-            console.log('🔍 databaseData.data.data?.tables:', databaseData.data?.data?.tables)
           }
         }
 
@@ -356,25 +338,17 @@ export default {
           // Nếu có nested data.data, lấy cái trong cùng
           if (db && db.data) {
             db = db.data
-            console.log('🔄 Using nested db.data')
           }
 
-          console.log('📋 Final database object:', db)
-          console.log('📋 Database tables:', db?.tables)
-          console.log('📋 Database tables length:', db?.tables?.length)
 
           if (db && db.tables && db.tables.length > 0) {
             const tables = extractTablesFromDatabase(db)
-            console.log('✅ Extracted tables:', tables)
             databaseTables.value = tables
-            console.log(`🎉 Successfully loaded ${tables.length} tables`)
           } else {
-            console.log('❌ No tables found in final database object')
             databaseTables.value = []
             toast.warning('Lược đồ chưa có bảng')
           }
         } else {
-          console.log('❌ No database data available')
           databaseTables.value = []
           toast.warning('Chưa có lược đồ cơ sở dữ liệu')
         }

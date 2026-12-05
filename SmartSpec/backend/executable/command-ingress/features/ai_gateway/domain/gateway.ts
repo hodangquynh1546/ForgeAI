@@ -34,6 +34,11 @@ export interface AiCall {
   effort?: "low" | "medium" | "high" | "xhigh" | "max";
   /** nhận từng đoạn chữ khi đang sinh (Copilot) */
   onText?: (delta: string) => void;
+  /**
+   * Lệnh gọi của hệ thống, không tính cho người dùng (bot hỗ trợ): không áp giới hạn AI của tài khoản, không ghi
+   * user_id vào mức dùng. Quota của nhóm tài nguyên vẫn áp dụng; nơi gọi tự giới hạn tần suất.
+   */
+  exemptUser?: boolean;
 }
 
 export interface AiResult {
@@ -149,7 +154,7 @@ export async function record(call: AiCall, a: { keyId: string | null; groupId: s
 
 export async function complete(input: AiCall): Promise<AiResult> {
   // nơi gọi không truyền userId (đường cũ của đặc tả/UML/CSDL…) → lấy người gọi của request hiện tại
-  const call: AiCall = input.userId ? input : { ...input, userId: currentUserId() };
+  const call: AiCall = input.exemptUser ? { ...input, userId: null } : input.userId ? input : { ...input, userId: currentUserId() };
   const allocation = await allocate(call.userId, call.projectId);
   const policy = await checkUserPolicy(call.userId, call.projectId, "call");
   if (!policy.allowed) {

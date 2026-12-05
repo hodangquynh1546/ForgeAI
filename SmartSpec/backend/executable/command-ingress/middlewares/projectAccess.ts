@@ -1,3 +1,4 @@
+import User from "../../../internal/model/user";
 import { NextFunction, Response, Router } from "express";
 import { Types } from "mongoose";
 import Project from "../../../internal/model/project";
@@ -91,7 +92,31 @@ const evaluate = async (
     return { status: 403, message: "Viewer không có quyền chỉnh sửa" };
   }
   if ((req as any).viaAccessToken) return claudeRules(req, project, projectId);
+  if (needsWrite(req)) announceHumanWrite(req, projectId, userId);
   return null;
+};
+
+/**
+ * Người dùng web ghi thành công → báo những người khác đang mở dự án (giao diện hiện "X vừa cập nhật … · Tải lại").
+ * Một request chỉ báo một lần dù đi qua nhiều lớp guard.
+ */
+const announceHumanWrite = (req: HttpRequest, projectId: string, userId: string) => {
+  if ((req as any).humanWriteTracked) return;
+  (req as any).humanWriteTracked = true;
+  const res = (req as any).res as Response | undefined;
+  res?.on("finish", async () => {
+    if (res.statusCode >= 400) return;
+    try {
+      const user: any = await User.findById(userId).select("name email").lean();
+      io.to(`project_${projectId}`).emit("spec_changed", {
+        projectId,
+        entity: entityOf(req.originalUrl ?? req.url),
+        by: String(userId),
+        byName: user?.name || user?.email || "Một thành viên",
+        at: Date.now(),
+      });
+    } catch { /* socket chưa khởi tạo (test) */ }
+  });
 };
 
 /** Thực thể bị đổi, suy từ đường dẫn: giao diện dùng để biết tab nào cần tải lại. */

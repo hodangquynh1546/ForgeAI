@@ -73,9 +73,7 @@ const testApi = async () => {
     lastApiCall.value = new Date().toLocaleTimeString('vi-VN')
     lastError.value = ''
     
-    console.log(' Testing API call...')
     const response = await getUsers()
-    console.log(' API test successful:', response)
     
     if (response?.data) {
       usersCount.value = response.data.length
@@ -96,7 +94,6 @@ const clearTokens = () => {
   localStorage.removeItem('accessToken')
   localStorage.removeItem('adminToken')
   localStorage.removeItem('adminToken')
-  console.log(' Tokens cleared')
 }
 
 const refreshData = () => {

@@ -1,4 +1,5 @@
 <script setup>
+import { appConfirm } from '@/utils/dialog'
 import { computed, reactive, ref, watch } from 'vue'
 import { wh } from './client'
 import { errorMessage } from './errors'
@@ -7,6 +8,7 @@ import { useWork } from './context'
 import { ISSUE_PRIORITIES, ISSUE_TYPES, PRIORITY_LABELS, REFINEMENT_LABELS, REFINEMENTS, TYPE_LABELS } from './labels'
 import IssueRow from './IssueRow.vue'
 import ExportMenu from './ExportMenu.vue'
+import { deleteIssue, setIssueAssignee, setIssuePriority, setIssueStatus } from './issueOps'
 
 const PAGE_SIZE = 200
 /** Sub-task cần công việc cha nên được tạo ở trang của công việc cha. */
@@ -128,6 +130,79 @@ const groups = computed(() => {
   return [...byEpic.values()].sort((a, b) => (a.key === 'none' ? 1 : b.key === 'none' ? -1 : 0))
 })
 
+// Chọn nhiều để sửa hàng loạt. Giữ Shift khi bấm để chọn cả đoạn từ ô bấm trước.
+const canBulk = computed(() => can('EDIT_ISSUES'))
+const selected = ref(new Set())
+let lastPicked = null
+const visibleIds = computed(() => groups.value.flatMap((g) => g.issues.map((i) => i.id)))
+const allSelected = computed(() => visibleIds.value.length > 0 && visibleIds.value.every((id) => selected.value.has(id)))
+function pick(id, on, shift) {
+  const next = new Set(selected.value)
+  const ids = visibleIds.value
+  const a = ids.indexOf(lastPicked)
+  const b = ids.indexOf(id)
+  const range = shift && a >= 0 && b >= 0 ? ids.slice(Math.min(a, b), Math.max(a, b) + 1) : [id]
+  range.forEach((x) => (on ? next.add(x) : next.delete(x)))
+  lastPicked = id
+  selected.value = next
+}
+const toggleAll = () => (selected.value = allSelected.value ? new Set() : new Set(visibleIds.value))
+const clearSelection = () => (selected.value = new Set())
+// Đổi bộ lọc thì bỏ những việc không còn hiện trong danh sách.
+watch(visibleIds, (ids) => {
+  const keep = new Set(ids)
+  if ([...selected.value].some((id) => !keep.has(id))) selected.value = new Set([...selected.value].filter((id) => keep.has(id)))
+})
+const { data: sprints } = useResource(at('/sprints'))
+const openSprints = computed(() => (sprints.value ?? []).filter((s) => s.status === 'ACTIVE' || s.status === 'FUTURE'))
+const bulk = reactive({ busy: false, done: 0, total: 0, note: null })
+async function runBulk(label, fn) {
+  const ids = [...selected.value]
+  if (!ids.length) return
+  Object.assign(bulk, { busy: true, done: 0, total: ids.length, note: null })
+  actionError.value = null
+  const failed = []
+  for (const id of ids) {
+    try {
+      await fn(id)
+    } catch (e) {
+      failed.push(`${items.value?.find((i) => i.id === id)?.key ?? id}: ${errorMessage(e)}`)
+    }
+    bulk.done++
+  }
+  bulk.busy = false
+  bulk.note = failed.length ? null : label(ids.length)
+  if (failed.length) actionError.value = `Không cập nhật được ${failed.length}/${ids.length} công việc. ${failed.slice(0, 3).join('; ')}`
+  if (!failed.length) clearSelection()
+  changed()
+}
+const bulkPriority = (p) => p && runBulk((n) => `Đã đổi độ ưu tiên của ${n} công việc thành "${PRIORITY_LABELS[p]}".`, (id) => setIssuePriority(id, p))
+const bulkStatus = (s) => s && runBulk((n) => `Đã chuyển ${n} công việc sang "${workflow.value.names[s] ?? s}".`, (id) => setIssueStatus(id, s))
+const bulkAssign = (v) => v && runBulk((n) => (v === 'NONE' ? `Đã bỏ giao ${n} công việc.` : `Đã giao ${n} công việc cho ${members.value?.find((m) => m.userId === v)?.fullName ?? ''}.`), (id) => setIssueAssignee(id, v === 'NONE' ? null : v))
+async function bulkSprint(sprintId) {
+  if (!sprintId) return
+  const ids = [...selected.value]
+  const sprint = openSprints.value.find((s) => s.id === sprintId)
+  Object.assign(bulk, { busy: true, done: 0, total: ids.length, note: null })
+  actionError.value = null
+  try {
+    await wh(`/api/sprints/${sprintId}/issues`, { method: 'POST', body: { issueIds: ids, includeChildren: true } })
+    bulk.note = `Đã đưa ${ids.length} công việc vào ${sprint?.name ?? 'Sprint'}.`
+    clearSelection()
+  } catch (e) {
+    actionError.value = errorMessage(e)
+  } finally {
+    bulk.busy = false
+    changed()
+  }
+}
+async function bulkDelete() {
+  const n = selected.value.size
+  if (!(await appConfirm(`Xoá ${n} công việc đã chọn? Lịch sử được giữ nhưng các công việc này biến mất khỏi Backlog.`, { title: 'Xoá hàng loạt', confirmLabel: `Xoá ${n} công việc`, danger: true }))) return
+  runBulk((n) => `Đã xoá ${n} công việc.`, deleteIssue)
+}
+const resetSelect = (e) => (e.target.value = '')
+
 // Thêm nhanh
 const quick = reactive({ type: 'TASK', title: '', busy: false, error: null })
 async function quickCreate() {
@@ -214,16 +289,47 @@ async function quickCreate() {
       </div>
     </div>
 
+    <div v-if="canBulk && selected.size" class="bl-bulk" role="toolbar" aria-label="Thao tác hàng loạt">
+      <strong>Đã chọn {{ selected.size }}</strong>
+      <select :disabled="bulk.busy" aria-label="Đổi độ ưu tiên" @change="bulkPriority($event.target.value); resetSelect($event)">
+        <option value="">Độ ưu tiên…</option>
+        <option v-for="p in ISSUE_PRIORITIES" :key="p" :value="p">{{ PRIORITY_LABELS[p] }}</option>
+      </select>
+      <select :disabled="bulk.busy" aria-label="Đổi trạng thái" @change="bulkStatus($event.target.value); resetSelect($event)">
+        <option value="">Trạng thái…</option>
+        <option v-for="st in workflow.enabled" :key="st" :value="st">{{ workflow.names[st] }}</option>
+      </select>
+      <select :disabled="bulk.busy" aria-label="Giao cho" @change="bulkAssign($event.target.value); resetSelect($event)">
+        <option value="">Giao cho…</option>
+        <option value="NONE">Bỏ giao</option>
+        <option v-for="m in members ?? []" :key="m.userId" :value="m.userId">{{ m.fullName }}</option>
+      </select>
+      <select v-if="can('MANAGE_SPRINTS') || can('MANAGE_BACKLOG')" :disabled="bulk.busy || !openSprints.length" :title="openSprints.length ? '' : 'Chưa có Sprint đang chạy hoặc sắp tới'" aria-label="Đưa vào Sprint" @change="bulkSprint($event.target.value); resetSelect($event)">
+        <option value="">{{ openSprints.length ? 'Đưa vào Sprint…' : 'Chưa có Sprint' }}</option>
+        <option v-for="sp in openSprints" :key="sp.id" :value="sp.id">{{ sp.name }}{{ sp.status === 'ACTIVE' ? ' (đang chạy)' : '' }}</option>
+      </select>
+      <button v-if="can('MANAGE_BACKLOG')" type="button" class="wk-btn wk-btn-danger wk-btn-small" :disabled="bulk.busy" @click="bulkDelete">Xoá</button>
+      <span v-if="bulk.busy" class="wk-muted wk-small">Đang cập nhật {{ bulk.done }}/{{ bulk.total }}…</span>
+      <button type="button" class="wk-btn wk-btn-secondary wk-btn-small bl-bulk-clear" :disabled="bulk.busy" @click="clearSelection">Bỏ chọn</button>
+    </div>
+    <p v-if="bulk.note && !selected.size" class="bl-note" role="status">{{ bulk.note }}</p>
+
     <p v-if="loadError || actionError" class="wk-error-line">{{ loadError || actionError }}</p>
     <p v-if="items === null && !loadError" class="wk-muted">Đang tải…</p>
     <p v-if="items?.length === 0" class="wk-muted">{{ filtered ? 'Không có công việc nào khớp bộ lọc.' : 'Backlog đang trống. Hãy thêm công việc đầu tiên ở trên.' }}</p>
     <p v-if="items && total > items.length" class="wk-info wk-card">Đang hiển thị {{ items.length }}/{{ total }} công việc đầu tiên. Hãy dùng bộ lọc để thu hẹp danh sách.</p>
-    <p v-if="canDrag && items && items.length > 1" class="wk-muted wk-small">Kéo biểu tượng ⠿ để sắp xếp thứ tự ưu tiên.</p>
+    <div v-if="items?.length" class="bl-hint">
+      <label v-if="canBulk" class="wk-check"><input type="checkbox" :checked="allSelected" @change="toggleAll" /> Chọn tất cả</label>
+      <span class="wk-muted wk-small">
+        <template v-if="canBulk">Tích ô ở đầu dòng để sửa nhiều công việc cùng lúc (giữ Shift để chọn cả đoạn).</template>
+        <template v-if="canDrag && items.length > 1"> Kéo biểu tượng ⠿ để sắp xếp thứ tự ưu tiên.</template>
+      </span>
+    </div>
 
     <div v-for="group in groups" :key="group.key">
       <h3 v-if="group.title" style="margin: 8px 0 2px">{{ group.title }}</h3>
       <ul class="wk-list">
-        <IssueRow v-for="issue in group.issues" :key="issue.id" :issue="issue" :draggable="canDrag" @changed="changed" @error="actionError = $event" @move="move" />
+        <IssueRow v-for="issue in group.issues" :key="issue.id" :issue="issue" :draggable="canDrag" :selectable="canBulk" :selected="selected.has(issue.id)" @select="pick" @changed="changed" @error="actionError = $event" @move="move" />
         <li
           v-if="canDrag"
           class="wk-drop-end"
@@ -243,5 +349,10 @@ async function quickCreate() {
 .bl-filters .wk-btn-small { height: 32px; }
 .bl-more { display: inline-flex; align-items: center; gap: 6px; }
 .bl-more.on { background: var(--sunken); }
+.bl-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--ink); border-radius: var(--radius-field, 8px); background: var(--sunken); position: sticky; top: 0; z-index: 5; }
+.bl-bulk select { height: 32px; padding-block: 0 !important; font-size: 12.5px; max-width: 170px; }
+.bl-bulk-clear { margin-left: auto; }
+.bl-hint { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.bl-note { margin: 0; font-size: 12.5px; color: var(--success); }
 .bl-count { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--ink); color: var(--ink-text); font-size: 11px; line-height: 18px; text-align: center; }
 </style>

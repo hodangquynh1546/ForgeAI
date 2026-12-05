@@ -187,7 +187,6 @@ export default {
   computed: {
     formattedReceivedInvitations() {
       return (this.receivedInvitations || []).map((inv) => {
-        console.log('Processing received invite:', inv)
 
         // Xử lý trường hợp có inviter object hoặc chỉ có invitedBy string
         let inviterObj = inv.inviter
@@ -240,11 +239,6 @@ export default {
     },
   },
   mounted() {
-    console.log(
-      '📥 Raw received invitations:',
-      JSON.parse(JSON.stringify(this.receivedInvitations))
-    )
-    console.log('📤 Raw sent invitations:', JSON.parse(JSON.stringify(this.sentInvitations)))
   },
   methods: {
     close() {

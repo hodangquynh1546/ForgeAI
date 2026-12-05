@@ -86,7 +86,86 @@ jobs:
           cache: npm
           cache-dependency-path: SmartSpec/frontend/package-lock.json
       - run: npm ci
+      - run: npm run lint
       - run: npm run build
+
+  # Luồng nghiệp vụ trên DB tạm (không AI, không WorkHub): smoke API (backend/scripts/api-smoke*.cjs) + Playwright
+  # `e2e/isolated.spec.js` (ô thả xuống không bị che, chốt phiên bản, mời thành viên). Mongo phải là replica set vì
+  # sửa use case chạy trong transaction.
+  smartspec-e2e:
+    needs: changes
+    if: needs.changes.outputs.smartspec-backend == 'true' || needs.changes.outputs.smartspec-frontend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SELF_REGISTRATION: "true"
+      MAIL_ENABLED: "false"
+      AUTH_RATE_LIMIT: "1000"
+      WORKHUB_ENABLED: "false"
+      DEV: "true"
+      PORT: "8000"
+      CLIENT_URL: http://localhost:5175
+      MONGO_URI: mongodb://localhost:27017/smartspec_e2e?directConnection=true
+      JWT_SECRET: ci-access-secret
+      JWT_REFRESH_SECRET: ci-refresh-secret
+      JWT_OTP_SECRET: ci-otp-secret
+      JWT_EMAIL_SECRET: ci-email-secret
+      GOOGLE_OAUTH_CLIENT_ID: ci
+      GOOGLE_OAUTH_CLIENT_SECRET: ci
+      GOOGLE_OAUTH_REDIRECT_URL: http://localhost:8000/api/auth/google/callback
+      UPLOADS_PATH: ./uploads
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            SmartSpec/backend/package-lock.json
+            SmartSpec/frontend/package-lock.json
+      - name: MongoDB (replica set)
+        run: |
+          docker run -d --name mongo -p 27017:27017 mongo:7 --replSet rs0 --bind_ip_all
+          for i in $(seq 1 30); do docker exec mongo mongosh --quiet --eval 'db.runCommand({ping:1})' && break; sleep 2; done
+          docker exec mongo mongosh --quiet --eval 'rs.initiate({_id:"rs0",members:[{_id:0,host:"localhost:27017"}]})'
+      - name: Backend
+        working-directory: SmartSpec/backend
+        run: |
+          npm ci
+          mkdir -p uploads
+          nohup npx ts-node executable/command-ingress/main.ts > backend.log 2>&1 &
+          for i in $(seq 1 90); do curl -s -o /dev/null http://localhost:8000/api/auth/me && exit 0; sleep 2; done
+          cat backend.log; exit 1
+      # smoke hỗ trợ/hệ thống cần một quản trị viên: đăng ký tài khoản thử rồi nâng quyền thẳng trong DB tạm
+      - name: Test admin account
+        run: |
+          curl -sf -X POST http://localhost:8000/api/auth/register -H 'Content-Type: application/json' \
+            -d '{"email":"e2e-admin@example.test","password":"correct-horse-battery","confirmPassword":"correct-horse-battery"}' > /dev/null
+          docker exec mongo mongosh --quiet smartspec_e2e --eval 'db.users.updateOne({email:"e2e-admin@example.test"},{$set:{system_role:"ADMIN"}})'
+      - name: Smoke API
+        working-directory: SmartSpec/backend
+        env:
+          SS_URL: http://localhost:8000
+        run: for f in scripts/api-smoke*.cjs; do echo "== $f"; node "$f" || exit 1; done
+      - name: Playwright (isolated)
+        working-directory: SmartSpec/frontend
+        env:
+          VITE_BACKEND_URL: http://localhost:8000
+          VITE_API_TARGET: http://localhost:8000
+          VITE_WORKHUB_TARGET: http://127.0.0.1:9
+          E2E_API: http://localhost:8000
+          E2E_BASE_URL: http://localhost:5175
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          nohup npx vite --port 5175 --strictPort > vite.log 2>&1 &
+          for i in $(seq 1 60); do curl -s -o /dev/null http://localhost:5175 && break; sleep 2; done
+          npx playwright test isolated
+      - name: Logs khi lỗi
+        if: failure()
+        run: |
+          tail -200 SmartSpec/backend/backend.log || true
+          tail -50 SmartSpec/frontend/vite.log || true
 
   workhub-backend:
     needs: changes
@@ -172,7 +251,7 @@ jobs:
 
   ci-ok:
     if: always()
-    needs: [smartspec-backend, smartspec-frontend, workhub-backend, workhub-frontend, forgebridge, agent-extension, docker]
+    needs: [smartspec-backend, smartspec-frontend, smartspec-e2e, workhub-backend, workhub-frontend, forgebridge, agent-extension, docker]
     runs-on: ubuntu-latest
     steps:
       - name: Every job that ran succeeded

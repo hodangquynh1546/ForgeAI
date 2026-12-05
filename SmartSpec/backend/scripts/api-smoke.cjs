@@ -2,7 +2,7 @@
 // AUTH_RATE_LIMIT=1000 WORKHUB_ENABLED=false and a throw-away MONGO_URI (database smartspec_e2e): node scripts/api-smoke.cjs
 const R = "../node_modules/";
 const { MongoClient, ObjectId } = require(R + "mongodb");
-const SS = "http://localhost:8000";
+const SS = process.env.SS_URL || "http://localhost:8000";
 let pass = 0, fail = 0;
 const t = (name, cond, extra = "") => { if (cond) { pass++; console.log("✓ " + name); } else { fail++; console.log("✗ " + name + (extra ? "  → " + extra : "")); } };
 const call = async (tok, m, p, b) => { const r = await fetch(SS + p, { method: m, headers: { "Content-Type": "application/json", ...(tok ? { Authorization: "Bearer " + tok } : {}) }, body: b === undefined ? undefined : JSON.stringify(b) }); const x = await r.text(); let d; try { d = JSON.parse(x) } catch { d = x } return { s: r.status, d, raw: x }; };

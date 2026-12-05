@@ -30,6 +30,8 @@ const tableSchema = new Schema(
       y: { type: Number, default: 0 },
     },
     columns: [columnSchema],
+    // số lần sửa cấu trúc bảng: khoá lạc quan theo từng bảng (hai người sửa CÙNG một bảng → người sau nhận 409)
+    rev: { type: Number, default: 0 },
   },
   { _id: false }
 );

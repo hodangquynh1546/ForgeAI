@@ -417,6 +417,7 @@
         class="tab-button"
         :class="{ active: isActiveTab('usecase') }"
         @click="navigateToTab('usecase')"
+        :title="`${altKey}+1`"
       >
         <span class="material-symbols-outlined">list_alt</span>
         Use case
@@ -426,6 +427,7 @@
         class="tab-button"
         :class="{ active: isActiveTab('testcases') }"
         @click="navigateToTab('testcases')"
+        :title="`${altKey}+2`"
       >
         <span class="material-symbols-outlined">play_arrow</span>
         Test case
@@ -434,6 +436,7 @@
         class="tab-button"
         :class="{ active: isActiveTab('database') }"
         @click="navigateToTab('database')"
+        :title="`${altKey}+3`"
       >
         <span class="material-symbols-outlined">storage</span>
         Cơ sở dữ liệu
@@ -442,6 +445,7 @@
         class="tab-button"
         :class="{ active: isActiveTab('uml') }"
         @click="navigateToTab('uml')"
+        :title="`${altKey}+4`"
       >
         <span class="material-symbols-outlined">account_tree</span>
         UML
@@ -450,6 +454,7 @@
         class="tab-button"
         :class="{ active: isActiveTab('tasks') }"
         @click="navigateToTab('tasks')"
+        :title="`${altKey}+5`"
       >
         <span class="material-symbols-outlined">view_kanban</span>
         Công việc
@@ -458,6 +463,7 @@
         class="tab-button"
         :class="{ active: isActiveTab('copilot') }"
         @click="navigateToTab('copilot')"
+        :title="`${altKey}+6`"
       >
         <span class="material-symbols-outlined">smart_toy</span>
         Trợ lý AI
@@ -466,6 +472,7 @@
         class="tab-button"
         :class="{ active: isActiveTab('output') }"
         @click="navigateToTab('output')"
+        :title="`${altKey}+7`"
       >
         <span class="material-symbols-outlined">output</span>
         Nhật ký
@@ -474,6 +481,15 @@
 
     <!-- Router View với keep-alive để giữ state -->
     <div ref="viewEl" class="router-view-container">
+      <!-- người khác vừa lưu (B3): báo và để người dùng tự tải lại, không làm mất chỗ đang xem/đang lọc -->
+      <div v-if="othersChanged" class="pl-others-changed" role="status">
+        <span class="material-symbols-outlined">sync_problem</span>
+        <span>{{ othersChangedText }}</span>
+        <button type="button" class="pl-oc-btn" @click="reloadOthersChange">Tải lại</button>
+        <button type="button" class="pl-oc-close" aria-label="Đóng" @click="othersChanged = null">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
       <!-- keep-alive bọc trực tiếp router-view không có tác dụng ở vue-router 4 (chỉ cảnh báo): mỗi tab tải lại dữ liệu khi mở -->
       <router-view :key="`${projectId}-${selectedVersionId}-${refreshKey}`" />
     </div>
@@ -523,6 +539,7 @@ export default {
     // header dự án + thanh tab đứng yên khi cuộn; trang con dính tiêu đề/bộ lọc ngay dưới (`--pl-top`)
     const headerEl = ref(null)
     const tabsEl = ref(null)
+    const altKey = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌥' : 'Alt'
     useStickyHeight(headerEl, '--ph-h')
     useStickyHeight(tabsEl, '--tabs-h')
     // trong tab Đặc tả: thanh lọc rồi dòng tiêu đề cột của bảng dính nối tiếp nhau dưới thanh tab
@@ -580,11 +597,6 @@ export default {
         })
 
         localStorage.setItem(getStorageKey(), JSON.stringify(processesToSave))
-        console.log(
-          '💾 Saved LLM processes to storage:',
-          Object.keys(processesToSave).length,
-          'processes'
-        )
       } catch (error) {
         console.error('❌ Error saving processes to storage:', error)
       }
@@ -620,14 +632,6 @@ export default {
             }
           }
         })
-
-        if (Object.keys(llmProcesses.value).length > 0) {
-          console.log(
-            '🔄 Restored LLM processes from storage:',
-            Object.keys(llmProcesses.value).length,
-            'processes'
-          )
-        }
       } catch (error) {
         console.error('❌ Error restoring processes from storage:', error)
         // Clear corrupted data
@@ -664,8 +668,33 @@ export default {
       toast.info(`Claude vừa cập nhật ${entities.map((e) => SPEC_LABELS[e] ?? e).join(', ')}`, { timeout: 2500 })
     }
 
+    // Thành viên khác (web) vừa lưu: gom theo người + loại, hiện thanh "… · Tải lại"
+    const othersChanged = ref(null) // { names: Set, entities: Set }
+    const othersChangedText = computed(() => {
+      const c = othersChanged.value
+      if (!c) return ''
+      const who = [...c.names].join(', ')
+      return `${who} vừa cập nhật ${[...c.entities].map((e) => SPEC_LABELS[e] ?? e).join(', ')}.`
+    })
+    const reloadOthersChange = async () => {
+      othersChanged.value = null
+      const before = currentId()
+      await Promise.all([fetchProjectData(), fetchVersions()])
+      const after = currentId()
+      if (before && after && before !== after && String(selectedVersionId.value) === String(before)) selectedVersionId.value = after
+      else refreshKey.value++
+    }
+
     function onSpecChanged(event) {
       if (!event || String(event.projectId) !== String(projectId.value)) return
+      if (event.by && event.by !== 'claude') {
+        if (String(event.by) === String(localStorage.getItem('userId'))) return // chính mình
+        const c = othersChanged.value ?? { names: new Set(), entities: new Set() }
+        c.names.add(event.byName || 'Một thành viên')
+        c.entities.add(event.entity || 'spec')
+        othersChanged.value = { names: c.names, entities: c.entities }
+        return
+      }
       pendingEntities.add(event.entity || 'spec')
       clearTimeout(specTimer)
       specTimer = setTimeout(applySpecChange, 700) // gom các lần ghi liên tiếp thành một lần tải lại
@@ -1143,16 +1172,6 @@ export default {
     // Handle progress events from socket
     const handleLLMProgressEvent = (event) => {
       // Debug log để kiểm tra event structure
-      console.log('📥 Received LLM progress event:', {
-        type: event.type,
-        stage: event.stage,
-        progress: event.progress,
-        isProcessing: event.isProcessing,
-        errors: event.errors,
-        errorMessage: event.errorMessage,
-        error: event.error,
-        hasErrors: event.errors && event.errors.length > 0,
-      })
 
       // Determine process type from event
       let processType = null
@@ -1219,11 +1238,6 @@ export default {
             (stage !== 'completed' && stage !== 'failed' && stage !== 'error'))
 
         if (isNewProcessStarting) {
-          console.log(`🔄 [${processType}] Resetting completed process for new generation`, {
-            oldStatus: existingProcess?.status,
-            newStage: stage,
-            isProcessing: event.isProcessing,
-          })
           // Reset process về trạng thái ban đầu - xóa hoàn toàn process cũ
           delete llmProcesses.value[processKey]
           saveProcessesToStorage()
@@ -1236,20 +1250,6 @@ export default {
         // Backend có thể gửi stage: "completed" nhưng vẫn có errors (partial success)
         const hasErrors = Array.isArray(event.errors) && event.errors.length > 0
         const hasErrorMessage = event.error || event.errorMessage || event.message
-
-        // Debug log cho testcase
-        if (processType === 'testcase') {
-          console.log('🔍 Testcase event check:', {
-            stage,
-            progress,
-            isProcessing: event.isProcessing,
-            errors: event.errors,
-            errorMessage: event.errorMessage,
-            error: event.error,
-            hasErrors,
-            hasErrorMessage,
-          })
-        }
 
         // ✅ Kiểm tra failed: stage === 'failed' HOẶC có errors
         if (
@@ -1283,7 +1283,6 @@ export default {
             timestamp: existingProcess?.timestamp || Date.now(),
           }
           saveProcessesToStorage()
-          console.log('❌ Process failed:', processKey, friendlyErrorMsg)
           return
         }
 
@@ -1327,7 +1326,6 @@ export default {
               versionId: event.versionId || selectedVersionId.value,
               userId,
             })
-            console.log('📢 Emitted database-generation-completed event')
           }
 
           // ✅ Không tự động xóa - chỉ xóa khi user đóng thủ công
@@ -1447,13 +1445,6 @@ export default {
 
       socket.on('uml_event', (event) => {
         // ✅ Đảm bảo giữ nguyên tất cả fields từ event, đặc biệt là errors
-        console.log('📥 [UML Event] Received:', {
-          stage: event.stage,
-          progress: event.progress,
-          isProcessing: event.isProcessing,
-          errors: event.errors,
-          errorMessage: event.errorMessage,
-        })
         handleLLMProgressEvent({
           ...event,
           type: 'UML_PROGRESS',
@@ -1466,13 +1457,6 @@ export default {
 
       socket.on('database_event', (event) => {
         // ✅ Đảm bảo giữ nguyên tất cả fields từ event, đặc biệt là errors
-        console.log('📥 [Database Event] Received:', {
-          stage: event.stage,
-          progress: event.progress,
-          isProcessing: event.isProcessing,
-          errors: event.errors,
-          errorMessage: event.errorMessage,
-        })
         handleLLMProgressEvent({
           ...event,
           type: 'DATABASE_PROGRESS',
@@ -1489,7 +1473,6 @@ export default {
       // 🔥 REALTIME: Listen for project events (e.g., member accepted invitation)
       socket.on('project_event', (event) => {
         if (event.type === 'MEMBER_ACCEPTED' && event.projectId === projectId.value) {
-          console.log('📥 [Project Event] Member accepted:', event.member)
           // Refetch project data để cập nhật members count
           fetchProjectData()
         }
@@ -1570,6 +1553,7 @@ export default {
         if (newId !== oldId) {
           fetchProjectData()
           fetchVersions()
+          if (newId) localStorage.setItem('forge.lastProject', String(newId)) // trang Trợ giúp, bot: "mở trong dự án gần nhất"
         }
       },
       { immediate: true }
@@ -1670,8 +1654,12 @@ export default {
     })
 
     return {
+      othersChanged,
+      othersChangedText,
+      reloadOthersChange,
       headerEl,
       tabsEl,
+      altKey,
       viewEl,
       project,
       versions,
@@ -2260,9 +2248,29 @@ export default {
   top: var(--ph-h, 0px);
   z-index: 29;
 }
-.pl-sticky-head { position: sticky; top: 0; z-index: 30; }
+/* header phải nằm trên thanh tab (polish.css: tab z 55) để dropdown phiên bản/mô tả/thành viên không bị tab đè */
+.pl-sticky-head { position: sticky; top: 0; z-index: 60; }
 
 /* Một lề thống nhất cho mọi tab: các view tự đặt padding/max-width khác nhau (0–60px) nên trang nhìn lệch. */
+.pl-others-changed {
+  position: sticky;
+  top: calc(var(--pl-top, 0px) + 8px);
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-field);
+  background: var(--warning-soft);
+  color: var(--text);
+  font-size: 13px;
+}
+.pl-others-changed > span:nth-child(2) { flex: 1; }
+.pl-oc-btn { padding: 4px 12px; border-radius: var(--radius-field); border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; font-weight: 600; }
+.pl-oc-close { border: 0; background: none; color: var(--muted); cursor: pointer; display: inline-flex; }
+
 .router-view-container {
   flex: 1;
   min-height: 0;

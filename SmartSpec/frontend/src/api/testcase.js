@@ -58,6 +58,10 @@ export const bulkExecuteTestCases = (projectId, data) =>
 /**
  * Bulk update test cases
  */
+// Gỡ cờ "cần xem lại" (use case nguồn đã đổi/bị xoá)
+export const markTestcasesReviewed = (projectId, testCaseIds) =>
+    axiosClient.post(`/api/testcases/projects/${projectId}/testcases/review-done`, { testCaseIds });
+
 export const bulkUpdateTestCases = (projectId, data) =>
     axiosClient.put(`/api/testcases/projects/${projectId}/testcases/bulk-update`, data);
 
@@ -347,6 +351,7 @@ export const testcaseApi = {
     // Bulk Operations
     bulkExecuteTestCases,
     bulkUpdateTestCases,
+    markTestcasesReviewed,
     bulkDeleteTestCases,
 
     // Reporting & Analytics

@@ -188,7 +188,7 @@
 
 <script>
 import { appAlert, appConfirm } from '@/utils/dialog'
-import { debounce } from 'lodash'
+import { debounce } from '@/utils/debounce'
 import html2canvas from 'html2canvas'
 import DiagramControls from './components/DiagramControls.vue'
 import DiagramContainer from './components/DiagramContainer.vue'
@@ -763,13 +763,18 @@ export default {
 
       this.updateContainerSize()
       this.scheduleAutoSave()
+      // Bố trí xong thì cho thấy toàn bộ sơ đồ (thẻ đã đo lại kích thước ở lượt vẽ sau)
+      this.$nextTick(() => {
+        this.layoutTick++
+        this.fitToScreen()
+      })
     },
     /** Kích thước thật của thẻ bảng (đo DOM nếu đã vẽ, không thì ước theo số cột); thẻ bị chặn cao tối đa 500px. */
     tableSize(table) {
       const el = this.$el?.querySelector?.(`.table-card[data-table="${CSS.escape(table.name || '')}"]`)
       const estimate = 64 + (table.description ? 40 : 0) + (table.columns?.length || 0) * 34
       const h = el?.offsetHeight || estimate
-      return { w: el?.offsetWidth || 320, h: Math.min(500, Math.max(200, h)) }
+      return { w: el?.offsetWidth || 320, h: Math.min(500, Math.max(80, h)) }
     },
     tableBox(name) {
       const t = this.localTables.find((x) => x.name === name)
@@ -1073,14 +1078,12 @@ export default {
       this.highlightRelatedTables(column, table)
     },
     highlightRelatedTables(column, table) {
-      console.log('Highlighting related tables for column:', table.name, column.name)
 
       this.localTables.forEach((t) => {
         t.isHighlighted = false
       })
 
       table.isHighlighted = true
-      console.log('Highlighted current table:', table.name)
 
       this.allRelationships.forEach((relationship) => {
         const isFromColumn =
@@ -1093,7 +1096,6 @@ export default {
           const targetTable = this.localTables.find((t) => t.name === targetTableName)
 
           if (targetTable) {
-            console.log('Highlighting related table:', targetTable.name)
             targetTable.isHighlighted = true
           }
         }
@@ -1110,7 +1112,6 @@ export default {
       this.localTables.forEach((table) => {
         table.isHighlighted = false
       })
-      console.log('Cleared all highlights')
 
       if (this.focusedTable) {
         this.localTables.forEach((t) => {
@@ -1475,11 +1476,8 @@ export default {
           onclone: (clonedDoc) => {
             // Đảm bảo SVG trong cloned document có đầy đủ styles và attributes
             const clonedSvgs = clonedDoc.querySelectorAll('svg.relationships-layer')
-            console.log('Found SVG elements:', clonedSvgs.length)
             
-            clonedSvgs.forEach((svg, index) => {
-              console.log(`Processing SVG ${index + 1}`)
-              
+            clonedSvgs.forEach((svg) => {
               // Remove CSS transform và apply trực tiếp vào SVG
               svg.style.transform = 'none'
               svg.style.position = 'absolute'
@@ -1506,7 +1504,6 @@ export default {
               
               // Move tất cả paths vào transform group
               const paths = Array.from(svg.querySelectorAll('path'))
-              console.log(`Found ${paths.length} paths in SVG ${index + 1}`)
               
               // Lưu marker-end trước khi remove
               const pathMarkers = paths.map(p => ({

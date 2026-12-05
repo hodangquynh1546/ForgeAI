@@ -1,6 +1,5 @@
 // Test Dashboard APIs
 export const testDashboard = async () => {
-  console.log('Testing Dashboard APIs...')
   
   try {
     const { getUsers, getProjects, getApiKeys } = await import('@/api/admin')
@@ -12,9 +11,6 @@ export const testDashboard = async () => {
       getApiKeys()
     ])
     
-    console.log('Users API:', usersRes?.data)
-    console.log('Projects API:', projectsRes?.data)
-    console.log('API Keys API:', apiKeysRes?.data)
     
     // Process data like Dashboard does
     const users = usersRes?.data?.data || usersRes?.data || []
@@ -28,7 +24,6 @@ export const testDashboard = async () => {
       activeApiKeys: apiKeys.filter(k => k.is_active).length
     }
     
-    console.log('Dashboard Stats:', stats)
     
     // User role stats
     const roleCounts = {}
@@ -44,7 +39,6 @@ export const testDashboard = async () => {
       color: ['blue', 'green', 'purple', 'orange'][index % 4]
     }))
     
-    console.log('👥 User Role Stats:', userRoleStats)
     
     // API provider stats
     const providerCounts = {}
@@ -60,7 +54,6 @@ export const testDashboard = async () => {
       color: ['blue', 'green', 'purple', 'orange'][index % 4]
     }))
     
-    console.log('API Provider Stats:', apiProviderStats)
     
     return { stats, userRoleStats, apiProviderStats }
     

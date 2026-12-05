@@ -166,13 +166,18 @@ export default {
       type: Object,
       default: null,
     },
+    /** Use case chọn sẵn khi mở (ví dụ "Sinh test case cho use case này"). */
+    initialSelected: {
+      type: Array,
+      default: () => [],
+    },
   },
   emits: ['close', 'generate'],
   setup(props, { emit }) {
     const toast = useToast()
 
     // State management
-    const selectedRequirements = ref([])
+    const selectedRequirements = ref(props.initialSelected.map(String))
     const searchQuery = ref('')
 
     // Configuration
@@ -297,36 +302,18 @@ export default {
         return
       }
 
-      console.log('🔍 Starting test case generation with requirements:', {
-        original: selectedRequirements.value,
-        filtered: validRequirementIds,
-        requirements: props.requirements.map(req => ({
-          _id: req._id,
-          id: req.id,
-          requirement_id: req.requirement_id,
-          name: req.name,
-          computedId: getRequirementId(req)
-        }))
-      })
 
       // Đóng modal ngay lập tức
       handleClose()
 
       // Gọi API generate trong background - progress sẽ hiển thị qua socket events trong ProjectLayout
       try {
-        const response = await testcaseApi.generateTestCases(props.projectId, props.versionId, {
+        await testcaseApi.generateTestCases(props.projectId, props.versionId, {
           selectedRequirementIds: validRequirementIds,
           language: configuration.value.language,
           testType: configuration.value.testType,
         })
 
-        const savedTestCases = response.data.data || response.data || []
-        const savedCount = savedTestCases.length || 0
-
-        console.log('✅ Test case generation completed:', {
-          savedCount,
-          response: response.data
-        })
 
         /*if (savedCount === 0) {
           toast.warning('Chưa sinh được test case. Hãy thử yêu cầu hoặc tuỳ chọn khác.')
@@ -353,8 +340,8 @@ export default {
 
     // Lifecycle
     onMounted(() => {
-      // Auto-select all requirements if there are few
-      if (props.requirements.length > 0 && props.requirements.length <= 10) {
+      // Auto-select all requirements if there are few (trừ khi được mở cho use case cụ thể)
+      if (!props.initialSelected.length && props.requirements.length > 0 && props.requirements.length <= 10) {
         selectedRequirements.value = props.requirements
           .map((req) => getRequirementId(req))
           .filter((id) => id && id !== '')

@@ -9,9 +9,28 @@ import ProjectModel from "../../../../../internal/model/project";
 import UserModel from "../../../../../internal/model/user";
 import { logSocketService } from "./log.socket.service";
 
+/** Id các tài khoản quản trị (nhớ 60 giây): nhật ký không ghi và không hiện hoạt động của quản trị viên. */
+let adminIdsCache: { at: number; ids: Types.ObjectId[] } | null = null;
+export async function adminUserIds(): Promise<Types.ObjectId[]> {
+  if (adminIdsCache && Date.now() - adminIdsCache.at < 60_000) return adminIdsCache.ids;
+  let ids: Types.ObjectId[] = [];
+  try {
+    ids = ((await UserModel.find({ system_role: "ADMIN" }).select("_id").lean()) ?? []).map((u: any) => u._id);
+  } catch {
+    return [];
+  }
+  adminIdsCache = { at: Date.now(), ids };
+  return ids;
+}
+
 export class LogService {
   async createLog(dto: CreateLogDTO) {
     try {
+      // Hoạt động của tài khoản quản trị không ghi vào nhật ký (trừ đăng nhập sai: cảnh báo bảo mật)
+      if (dto.user_id && dto.action !== "failed_login" && Types.ObjectId.isValid(String(dto.user_id))) {
+        const admins = await adminUserIds();
+        if (admins.some((id) => String(id) === String(dto.user_id))) return null;
+      }
       logger.info("🟢 [createLog] DTO:", dto);
 
       const docData: any = {
@@ -23,6 +42,8 @@ export class LogService {
         level: dto.level || "info",
         ip: dto.ip || null,
         user_agent: dto.user_agent || null,
+        // việc do AI làm (Claude qua MCP, Trợ lý AI): trước đây bị bỏ ở đây nên nhật ký không bao giờ đánh dấu được
+        performed_by_ai: !!(dto as any).performed_by_ai,
         created_at: new Date(),
       };
 
@@ -400,6 +421,11 @@ export class LogService {
     }
     for (const k of ["project_id", "user_id", "target_id"]) { const v = oid(filters[k]); if (v) mongoFilter[k] = v; }
     if (filters.performed_by_ai === "true" || filters.performed_by_ai === true) mongoFilter.performed_by_ai = true;
+    // bản ghi cũ của quản trị viên (trước khi ngừng ghi) cũng không hiện
+    if (!mongoFilter.user_id) {
+      const admins = await adminUserIds();
+      if (admins.length) mongoFilter.user_id = { $nin: admins };
+    }
     const q = str(filters.q);
     if (q) {
       const re = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").slice(0, 100), "i");

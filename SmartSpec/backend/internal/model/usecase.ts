@@ -1,4 +1,5 @@
 import { InferSchemaType, model, Schema } from "mongoose";
+import { attachRevisionHooks } from "../hooks/revisions";
 import { randomUUID } from "crypto";
 import { attachUsecaseHooks } from "../hooks/design-changed";
 
@@ -273,5 +274,6 @@ usecaseSchema.index({ project_id: 1, priority: 1 });
 usecaseSchema.index({ version_id: 1, priority: 1 });
 
 type UsecaseSchemaInferType = InferSchemaType<typeof usecaseSchema>;
-attachUsecaseHooks(usecaseSchema); // mọi đường ghi/xoá use case (kể cả hoàn tác ở bản xem trước) → đồng bộ WorkHub
+attachUsecaseHooks(usecaseSchema);
+attachRevisionHooks(usecaseSchema, "usecase"); // lịch sử nội dung theo lineage (xem/khôi phục bản cũ) // mọi đường ghi/xoá use case (kể cả hoàn tác ở bản xem trước) → đồng bộ WorkHub
 export default model<UsecaseSchemaInferType>("usecases", usecaseSchema);

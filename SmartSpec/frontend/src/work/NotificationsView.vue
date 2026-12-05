@@ -1,4 +1,5 @@
 <script setup>
+import axiosClient from '@/utils/axiosClient'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { wh } from './client'
@@ -83,6 +84,26 @@ async function changePref(type, inApp, email) {
   }
 }
 const group = (alert) => (prefs.data.value ?? []).filter((p) => p.alert === alert)
+
+// Email từ Đặc tả (lời mời dự án, admin trả lời hỗ trợ, được nhắc tên): tắt từng loại, thông báo trong app vẫn luôn hiện.
+const SPEC_EMAILS = [
+  { kind: 'invites', name: 'Lời mời tham gia dự án', hint: 'Email kèm nút Chấp nhận / Từ chối' },
+  { kind: 'mentions', name: 'Được nhắc tên trong bình luận', hint: 'Chỉ gửi khi bạn đang không mở ForgeAI' },
+  { kind: 'support', name: 'Quản trị viên trả lời hỗ trợ', hint: 'Chỉ gửi khi bạn đang không mở ForgeAI' },
+]
+const emailOff = ref(null)
+const specPrefsError = ref(null)
+axiosClient.get('/api/users/me/preferences').then(({ data }) => { emailOff.value = data.data.emailOff ?? [] }).catch(() => { emailOff.value = [] })
+async function toggleSpecEmail(kind, on) {
+  specPrefsError.value = null
+  const next = on ? emailOff.value.filter((k) => k !== kind) : [...emailOff.value, kind]
+  try {
+    const { data } = await axiosClient.put('/api/users/me/preferences', { emailOff: next })
+    emailOff.value = data.data.emailOff
+  } catch (e) {
+    specPrefsError.value = e?.response?.data?.message || 'Không lưu được cài đặt'
+  }
+}
 </script>
 
 <template>
@@ -135,7 +156,20 @@ const group = (alert) => (prefs.data.value ?? []).filter((p) => p.alert === aler
 
       <section class="wk-card wk-stack">
         <h2>Cách nhận thông báo</h2>
-        <p class="wk-muted wk-small">Thông báo Công việc: chọn từng loại có hiện trong ứng dụng, gửi email, cả hai hoặc không nhận. Thông báo Đặc tả (lời mời, thành viên dự án) luôn hiện trong ứng dụng.</p>
+        <h3>Email từ Đặc tả</h3>
+        <p class="wk-muted wk-small">Thông báo Đặc tả luôn hiện trong ứng dụng; bỏ chọn để không nhận email loại đó. Email bảo mật (xác thực, đặt lại mật khẩu) luôn được gửi.</p>
+        <p v-if="specPrefsError" class="wk-error-line">{{ specPrefsError }}</p>
+        <table v-if="emailOff" class="wk-table">
+          <thead><tr><th>Loại</th><th>Email</th></tr></thead>
+          <tbody>
+            <tr v-for="e in SPEC_EMAILS" :key="e.kind">
+              <td><strong>{{ e.name }}</strong><div class="wk-muted wk-small">{{ e.hint }}</div></td>
+              <td><input type="checkbox" :checked="!emailOff.includes(e.kind)" :aria-label="`${e.name}: email`" @change="toggleSpecEmail(e.kind, $event.target.checked)" /></td>
+            </tr>
+          </tbody>
+        </table>
+        <h3>Thông báo Công việc</h3>
+        <p class="wk-muted wk-small">Chọn từng loại có hiện trong ứng dụng, gửi email, cả hai hoặc không nhận.</p>
         <p v-if="prefs.error.value || prefsError" class="wk-error-line">{{ prefs.error.value || prefsError }}</p>
         <div v-for="alert in [false, true]" :key="String(alert)" class="wk-stack" style="gap: 4px">
           <h3>{{ alert ? 'Cảnh báo tiến độ' : 'Hoạt động' }}</h3>

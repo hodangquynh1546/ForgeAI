@@ -17,12 +17,47 @@
       <div class="project-header">
         <h3>{{ project.name }}</h3>
 
+        <button
+          v-if="!isTrashed && !isCreating"
+          type="button"
+          class="pin-btn"
+          :class="{ on: pinned }"
+          :aria-pressed="pinned ? 'true' : 'false'"
+          :title="pinned ? 'Bỏ ghim' : 'Ghim lên đầu'"
+          :aria-label="pinned ? 'Bỏ ghim dự án' : 'Ghim dự án lên đầu'"
+          @click.stop="$emit('toggle-pin', project._id || project.id)"
+        >
+          <span class="material-symbols-outlined">push_pin</span>
+        </button>
         <span v-if="!isTrashed" class="project-type fab-container" :class="projectType">
           {{ projectType === 'my' ? 'Của tôi' : 'Được chia sẻ' }}
         </span>
       </div>
 
       <p class="project-description">{{ project.description }}</p>
+
+      <div v-if="!isTrashed && summary" class="card-stats">
+        <span class="cs" :title="`${summary.usecases} use case ở phiên bản hiện tại`">
+          <span class="material-symbols-outlined" aria-hidden="true">list_alt</span>{{ summary.usecases }} use case
+        </span>
+        <span
+          class="cs"
+          :title="summary.testcases ? `${summary.testcases} test case · đã chạy ${summary.executed} · đạt ${summary.passed}` : 'Chưa có test case'"
+        >
+          <span class="material-symbols-outlined" aria-hidden="true">fact_check</span>
+          <template v-if="summary.testcases">{{ summary.testcases }} test<template v-if="summary.executed"> · {{ passRate }}% đạt</template></template>
+          <template v-else>0 test</template>
+        </span>
+        <span v-if="summary.tables" class="cs" :title="`${summary.tables} bảng CSDL`">
+          <span class="material-symbols-outlined" aria-hidden="true">table_chart</span>{{ summary.tables }} bảng
+        </span>
+        <span v-if="summary.tasks" class="cs" :title="`${summary.tasksDone}/${summary.tasks} use case đã làm xong bên Công việc`">
+          <span class="material-symbols-outlined" aria-hidden="true">task_alt</span>{{ summary.tasksDone }}/{{ summary.tasks }} xong
+        </span>
+        <span v-for="r in attention" :key="r.key" class="cs cs--warn" :class="'cs--' + r.key">
+          <span class="material-symbols-outlined" aria-hidden="true">{{ r.icon }}</span>{{ r.text }}
+        </span>
+      </div>
 
       <div class="project-meta">
         <div class="meta-left">
@@ -129,6 +164,7 @@
 </template>
 
 <script>
+import { attentionReasons } from '@/utils/projectAttention'
 import { appAlert } from '@/utils/dialog'
 // Custom directive for click outside
 const clickOutside = {
@@ -159,6 +195,8 @@ export default {
     showDelete: { type: Boolean, default: true },
     isTrashed: { type: Boolean, default: false },
     isSelected: { type: Boolean, default: false },
+    summary: { type: Object, default: null },
+    pinned: { type: Boolean, default: false },
   },
   data() {
     return {
@@ -175,6 +213,13 @@ export default {
     }
   },
   computed: {
+    attention() {
+      return attentionReasons(this.summary)
+    },
+    passRate() {
+      const s = this.summary
+      return s?.executed ? Math.round((s.passed / s.executed) * 100) : 0
+    },
     isOwner() {
       const currentUserId = localStorage.getItem('userId')
       if (!this.project.owner_id || !currentUserId) return false
@@ -322,29 +367,21 @@ export default {
         const versionToCheck = this.temporaryVersion || this.currentVersion
         
         if (!versionToCheck) {
-          console.log('⚠️ No version to check for pending changes')
           this.pendingChangesCount = 0
           return
         }
 
-        console.log('🔄 Loading pending changes for version:', versionToCheck._id, {
-          isTemporary: versionToCheck.version_temporary === true
-        })
         const response = await getPreview(versionToCheck._id)
-        console.log('📦 Preview response:', response.data)
         
         if (response.data && response.data.data) {
           const changes = response.data.data.changes || []
           this.pendingChangesCount = changes.length
-          console.log(`✅ Loaded ${this.pendingChangesCount} pending changes for project ${this.project._id}`)
         } else {
           this.pendingChangesCount = 0
-          console.log('⚠️ No changes data in response')
         }
       } catch (error) {
         // Nếu lỗi 404 hoặc preview không tồn tại, không có pending changes
         if (error.response?.status === 404) {
-          console.log('ℹ️ No preview found (no pending changes)')
           this.pendingChangesCount = 0
         } else {
           console.error('❌ Error loading pending changes:', error)
@@ -521,14 +558,12 @@ export default {
     handleProjectChangesUpdated(event) {
       // Only refresh if this is the affected project
       if (event && event.projectId === this.project._id) {
-        console.log('🔄 Refreshing ProjectCard after changes update:', event)
         this.refreshProjectData()
       }
     },
     handleProjectDataUpdated(event) {
       // Refresh when project data is updated from other pages (e.g., UsecaseManagement)
       if (event && event.projectId === this.project._id) {
-        console.log('🔄 Refreshing ProjectCard after project data update:', event)
         this.refreshProjectData()
       }
     },
@@ -537,6 +572,49 @@ export default {
 </script>
 
 <style scoped>
+.pin-btn {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  margin-left: auto;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+.pin-btn .material-symbols-outlined { font-size: 18px; }
+.project-card:hover .pin-btn,
+.pin-btn:focus-visible,
+.pin-btn.on,
+.project-card.mobile .pin-btn { opacity: 1; }
+.pin-btn:hover { background: var(--sunken); color: var(--text); }
+.pin-btn.on { color: var(--text); }
+.pin-btn.on .material-symbols-outlined { font-variation-settings: 'FILL' 1; transform: rotate(35deg); }
+.card-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 12px;
+}
+.card-stats .cs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--sunken);
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.card-stats .cs .material-symbols-outlined { font-size: 14px; }
+.card-stats .cs--warn { background: color-mix(in srgb, var(--warning) 14%, transparent); color: var(--warning); }
+.card-stats .cs--failed { background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger); }
 /* Giữ nguyên tất cả CSS hiện có và thêm style mới */
 
 .project-card {

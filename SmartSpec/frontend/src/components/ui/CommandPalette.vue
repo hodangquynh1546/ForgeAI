@@ -1,7 +1,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { getMyProjects, getSharedProjects, getProjectDetail, usecaseApi } from '@/api/project'
+import { getMyProjects, getSharedProjects, getProjectDetail, getDatabasesByVersion, usecaseApi } from '@/api/project'
 import { getTestCasesByProject } from '@/api/testcase'
 import { getSelectedVersion } from '@/utils/versionSync'
 import { isAdmin } from '@/utils/authGuard'
@@ -38,7 +38,7 @@ async function loadProjects() {
 
 const pid = computed(() => (route.path.match(/^\/project\/([^/]+)/) || [])[1] || null)
 // Use case + test case của dự án đang mở (phiên bản đang chọn), nhớ 60 giây theo dự án + phiên bản.
-const specs = ref({ key: '', at: 0, ucs: [], tcs: [] })
+const specs = ref({ key: '', at: 0, ucs: [], tcs: [], tables: [] })
 async function loadSpecs() {
   const id = pid.value
   if (!id) return
@@ -52,9 +52,10 @@ async function loadSpecs() {
   const key = `${id}:${vid}`
   if (specs.value.key === key && Date.now() - specs.value.at < 60_000) return
   const list = (r) => { const d = r?.data?.data ?? r?.data; return Array.isArray(d) ? d : d?.usecases ?? d?.testcases ?? d?.items ?? [] }
-  const [uc, tc] = await Promise.allSettled([usecaseApi.getUsecases(vid), getTestCasesByProject(id, { versionId: vid })])
+  const [uc, tc, db] = await Promise.allSettled([usecaseApi.getUsecases(vid), getTestCasesByProject(id, { versionId: vid }), getDatabasesByVersion(vid)])
   if (pid.value !== id) return
-  specs.value = { key, at: Date.now(), ucs: uc.value ? list(uc.value) : [], tcs: tc.value ? list(tc.value) : [] }
+  const dbs = db.value ? list(db.value) : []
+  specs.value = { key, at: Date.now(), ucs: uc.value ? list(uc.value) : [], tcs: tc.value ? list(tc.value) : [], tables: dbs.flatMap((d) => d?.tables ?? []) }
 }
 const TABS = [
   ['Use case', 'list_alt', 'editor', 'uc dac ta'], ['Test case', 'play_arrow', 'testcases', 'tc kiem thu'], ['Cơ sở dữ liệu', 'storage', 'database', 'csdl db database bang'],
@@ -78,6 +79,14 @@ const items = computed(() => {
       out.push({ group: 'Test case', label: t.title || 'Test case chưa đặt tên', icon: 'play_arrow', kw: 'tc', deep: true, run: () => router.push({ path: `/project/${pid.value}/testcases`, query: { open: t._id } }) })
     }
   }
+  if (pid.value && specs.value.key.startsWith(pid.value + ':')) {
+    // bảng CSDL: tìm theo tên bảng hoặc tên cột (cột khớp hiện ở dòng phụ)
+    for (const t of specs.value.tables) {
+      if (!t?.name) continue
+      const cols = (t.columns ?? []).map((c) => c?.name).filter(Boolean)
+      out.push({ group: 'Bảng CSDL', label: t.name, hint: cols.slice(0, 8).join(', ') + (cols.length > 8 ? '…' : ''), icon: 'table', kw: `bang table csdl db ${cols.join(' ')}`, deep: true, run: () => router.push({ path: `/project/${pid.value}/database`, query: { table: t.name } }) })
+    }
+  }
   for (const p of projects.value) out.push({ group: 'Dự án', label: p.name, hint: p.description, icon: 'folder', run: () => router.push(`/project/${p._id}/editor`) })
   out.push(
     { group: 'Đi tới', label: 'Tạo dự án mới', icon: 'add', kw: 'new project them', run: () => router.push({ path: '/dashboard', query: { new: '1' } }) },
@@ -85,6 +94,9 @@ const items = computed(() => {
     { group: 'Đi tới', label: 'Thông báo', icon: 'notifications', run: () => router.push('/notifications') },
     { group: 'Đi tới', label: 'Workspace và team', icon: 'corporate_fare', run: () => router.push('/org') },
     { group: 'Đi tới', label: 'Kết nối Claude', icon: 'hub', run: () => router.push('/connect-claude') },
+    { group: 'Trợ giúp', label: 'Hỏi trợ lý hướng dẫn', icon: 'smart_toy', kw: 'help tro giup huong dan bot hoi', run: () => window.dispatchEvent(new CustomEvent('forge:support', { detail: { tab: 'bot' } })) },
+    { group: 'Trợ giúp', label: 'Nhắn quản trị viên', icon: 'support_agent', kw: 'admin lien he ho tro bao loi', run: () => window.dispatchEvent(new CustomEvent('forge:support', { detail: { tab: 'admin' } })) },
+    { group: 'Trợ giúp', label: 'Trang Trợ giúp', icon: 'help', kw: 'help huong dan tai lieu', run: () => router.push('/help') },
   )
   if (isAdmin()) out.push({ group: 'Đi tới', label: 'Trang quản trị', icon: 'admin_panel_settings', run: () => router.push('/admin') })
   out.push(
@@ -113,6 +125,7 @@ function show() {
   nextTick(() => input.value?.focus())
 }
 function hide() { open.value = false }
+const openShortcuts = () => window.dispatchEvent(new Event('forge:shortcuts'))
 function run(it) { if (!it) return; hide(); it.run() }
 function move(d) {
   const n = results.value.length; if (!n) return
@@ -153,7 +166,7 @@ watch(() => route.fullPath, hide)
           </template>
           <li v-if="!results.length" class="cp-empty">Không có kết quả cho “{{ q }}”</li>
         </ul>
-        <div class="cp-foot"><span><kbd>↑</kbd><kbd>↓</kbd> chọn</span><span><kbd>Enter</kbd> mở</span><span><kbd>{{ MAC ? '⌘' : 'Ctrl' }}</kbd>+<kbd>K</kbd> mở/đóng</span></div>
+        <div class="cp-foot"><span><kbd>↑</kbd><kbd>↓</kbd> chọn</span><span><kbd>Enter</kbd> mở</span><span><kbd>{{ MAC ? '⌘' : 'Ctrl' }}</kbd>+<kbd>K</kbd> mở/đóng</span><button type="button" class="cp-more" @click="hide(); openShortcuts()"><kbd>?</kbd> mọi phím tắt</button></div>
       </div>
     </div>
   </Teleport>
@@ -173,6 +186,8 @@ watch(() => route.fullPath, hide)
 .cp-label { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none; max-width: 60%; }
 .cp-hint { font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .cp-empty { padding: 24px; text-align: center; color: var(--muted); font-size: 14px; }
+.cp-more { margin-left: auto; border: 0; background: transparent; color: var(--muted); font: inherit; cursor: pointer; padding: 0; }
+.cp-more:hover { color: var(--text); }
 .cp-foot { display: flex; gap: 16px; padding: 8px 16px; border-top: 1px solid var(--border); font-size: 12px; color: var(--muted); }
 kbd { display: inline-block; min-width: 18px; padding: 1px 5px; margin: 0 2px; border: 1px solid var(--border-strong); border-bottom-width: 2px; border-radius: 4px; font: 11px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--text); background: var(--bg); text-align: center; }
 </style>
