@@ -567,7 +567,10 @@ export default {
 
     this.onSocketNotification = (data) => {
       // văn bản thuần: tên dự án/người dùng nằm trong nội dung, không được hiểu là HTML
-      this.toast.info(`${SPEC_TITLES[data.title] ?? data.title}: ${data.message ?? ''}`)
+      // tin hỗ trợ đã có khung chat + chấm đỏ riêng; sự kiện không có tiêu đề thì không hiện toast "undefined"
+      if (data?.title && data.type !== 'SUPPORT') {
+        this.toast.info(data.message ? `${SPEC_TITLES[data.title] ?? data.title}: ${data.message}` : (SPEC_TITLES[data.title] ?? data.title))
+      }
       if (data.type === 'invitation' || data.title?.includes('Request to join')) {
         this.fetchMyInvitationsRealtime()
       }
@@ -1374,6 +1377,7 @@ export default {
 .quick-chip.on { background: var(--ink); color: var(--ink-text); border-color: var(--ink); }
 .quick-empty { display: flex; align-items: center; gap: 12px; padding: 32px 0; color: var(--muted); font-size: 14px; }
 .empty-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+.empty-actions > .btn-primary { margin: 0; } /* margin auto (căn giữa khi đứng một mình) đẩy nút bên cạnh ra mép */
 .btn-guide { display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 13px; text-decoration: none; }
 .btn-guide:hover { background: var(--sunken); }
 .btn-guide .material-symbols-outlined { font-size: 17px; }

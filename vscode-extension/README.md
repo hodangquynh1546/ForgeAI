@@ -2,18 +2,47 @@
 
 > Thay cho `ForgeBridge/vscode-extension` (đã bỏ).
 
-## Việc của tôi
+## Khung ForgeAI (biểu tượng riêng trên thanh bên trái)
 
-Khung **ForgeAI: Việc của tôi** trong thanh Explorer: các việc chưa xong được giao cho bạn, gom theo dự án (đang làm
-trước, rồi theo độ ưu tiên và hạn), kèm trạng thái, điểm, hạn, "bị chặn", "yêu cầu đổi". Tự làm mới mỗi 2 phút khi khung
-đang mở; nút ⟳ để làm mới ngay.
+Bấm biểu tượng **ForgeAI** trên Activity Bar (cột biểu tượng bên trái) để mở thanh bên của ForgeAI.
 
-- Bấm một việc: mở trang việc trên web.
-- Chuột phải: **Đổi trạng thái…**, **Giao cho AI…** (nút ✨ trên dòng). Giao cho AI tạo lượt chạy như nút trên web (dự án
-  phải đã liên kết kho GitHub) rồi hỏi có chạy ngay trên máy này không.
+**Thanh bên "Việc của tôi"**
+- Các việc chưa xong được giao cho bạn, dạng thẻ, gom theo dự án. Mỗi thẻ có trạng thái, độ ưu tiên, hạn, điểm, sprint,
+  "bị chặn", "yêu cầu đổi", và trạng thái lượt chạy AI gần nhất.
+- Lọc theo chữ (mã/tên), dự án và trạng thái.
+- Thẻ "Agent đang chạy trên máy này" kèm việc agent đang làm. Thẻ nhắc khi agent cần bạn trả lời hoặc lượt chạy bị lỗi.
+- Danh sách lượt chạy AI gần đây.
+- Nút **▶ Nhận task AI đang chờ** và **⟳** làm mới. Thanh bên tự làm mới mỗi 2 phút khi đang hiện.
 
-Dữ liệu đến từ `GET /api/agent/my-tasks` của Lõi (token thiết bị). Lõi ký một access token 60 giây cho chính người dùng
-của thiết bị và hỏi module Công việc thay họ, nên quyền vẫn do module Công việc kiểm tra.
+**Tab chi tiết task** (bấm một thẻ)
+- Mô tả và tiêu chí chấp nhận (Markdown), việc con, checklist, use case gắn với task.
+- Cảnh báo "use case đã đổi" kèm khác biệt.
+- Đổi trạng thái. Bình luận (đọc/gửi).
+- **Giao cho AI**: hướng dẫn thêm, ngân sách tối đa (USD), tuỳ chọn "Chạy ngay trên máy này".
+- Lịch sử các lượt chạy AI của task.
+
+**Tab theo dõi lượt chạy** (giống Claude Code)
+- Trạng thái, thời gian, chi phí, số lượt, số file đổi, kết quả test, PR, CI, review.
+- **Trực tiếp** (khi agent chạy trên máy này): agent viết gì, đọc/sửa file nào (diff từng lần sửa), chạy lệnh gì và kết
+  quả, công cụ bị chặn.
+- **Dòng thời gian**: sự kiện Lõi ghi lại, xem được cả lượt chạy ở máy khác.
+- Điều khiển:
+  - **Dừng**: dừng ngay trên máy và báo Lõi huỷ.
+  - **Trả lời** khi agent hỏi (chạy tiếp đúng phiên cũ).
+  - **Chạy lại** lượt lỗi.
+  - **Yêu cầu sửa tiếp** trên cùng PR.
+  - **Chạy ngay trên máy này** cho lượt đang chờ.
+  - **Xem thay đổi**: diff nhánh so với nhánh gốc, cả nhánh hoặc từng file.
+
+Lệnh: **ForgeAI: Nhận task tiếp theo**, **ForgeAI: Mở lượt chạy AI…**, **ForgeAI: Làm mới**, **ForgeAI: Đăng nhập/Đăng xuất**.
+
+**API Lõi dùng cho khung** (token thiết bị, `/api/agent`). Lõi ký một access token 60 giây cho chính người dùng của
+thiết bị và hỏi module Công việc thay họ, nên quyền vẫn do module Công việc kiểm tra.
+- Việc của tôi: `GET /my-tasks`, `GET /my-tasks/:id?projectId=`, `PUT /my-tasks/:id/status`.
+- Bình luận và giao cho AI: `POST /my-tasks/:id/comments`, `POST /my-tasks/:id/run`.
+- Lượt chạy: `GET /my-runs`, `GET /my-runs/:id`, `POST /my-runs/:id/{cancel|answer|retry|follow-up}`.
+
+Sự kiện trực tiếp (diff, kết quả lệnh) chỉ nằm trong VS Code của máy đang chạy. Lõi chỉ nhận dòng log tóm tắt như trước.
 
 AI coding agent của ForgeAI chạy **trên máy lập trình viên** (quyết định đã chốt): nhận task từ ForgeAI, đọc ngữ cảnh,
 tạo nhánh, sửa code, chạy test, rồi ForgeAI đẩy nhánh và mở PR. Mọi lệnh gọi Claude đi qua **Cổng AI của Lõi**: key
@@ -49,7 +78,10 @@ Chạy thử trong VS Code: mở thư mục này, F5 (Extension Development Host
 | `src/agent.ts` | `runAgent()` bọc `query()` của `@anthropic-ai/claude-agent-sdk`: cwd = workspace, `canUseTool` → `policy.ts`, `maxTurns`, `maxBudgetUsd`, `settingSources: []` (không nạp cấu hình Claude Code cá nhân), env trỏ về Cổng AI. |
 | `src/policy.ts` | Giới hạn workspace & lệnh (hàm thuần, có test): chỉ file trong workspace, không .env/khoá/.git, lệnh trong danh sách cho phép, cấm push/viết lại lịch sử/tải script từ mạng/đọc biến bí mật. |
 | `src/extension.ts` | Lệnh VS Code. |
-| `src/myTasks.ts`, `src/myTasksView.ts` | Khung "Việc của tôi": dựng cây (hàm thuần, có test) và provider/lệnh. |
+| `src/ui/` | Khung ForgeAI: thanh bên (`sidebar.ts`), tab task (`taskPanel.ts`), tab lượt chạy (`runPanel.ts`), sự kiện trực tiếp (`live.ts`), khung HTML + CSP (`html.ts`). |
+| `media/` | Script/CSS của webview (dựng DOM bằng `textContent`, không HTML thô ngoài Markdown đã escape) và biểu tượng. |
+| `src/liveEvents.ts` | Sự kiện trực tiếp từ tin nhắn agent: công cụ, đường dẫn tương đối, diff dòng (hàm thuần, có test). |
+| `src/markdown.ts` | Markdown tối giản → HTML an toàn (escape trước; có test chống chèn mã). |
 
 ## Kết quả spike Agent SDK (sprint 9)
 

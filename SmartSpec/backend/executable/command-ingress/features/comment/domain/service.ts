@@ -184,7 +184,7 @@ async function notifyMentions(a: { project: any; kind: CommentEntity; targetId: 
   const base = env.CLIENT_URL || "http://localhost:5174";
   for (const id of a.mentions) {
     await Notification.create({ recipient_id: id, sender_id: a.authorId, type: "MENTION", title: "Bạn được nhắc đến", message, link });
-    void emit(`user_${id}`, "notification", { type: "MENTION" });
+    void emit(`user_${id}`, "notification", { type: "MENTION", title: "Bạn được nhắc đến", message });
     if (await isOnline(id)) continue;
     const user: any = await User.findById(id).select("email name setting").lean();
     if (!user?.email || !wantsEmail(user, "mentions")) continue;

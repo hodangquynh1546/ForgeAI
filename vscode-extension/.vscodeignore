@@ -1,0 +1,7 @@
+# chỉ đóng gói dist/ + node_modules chạy thật (vsce tự bỏ devDependencies)
+src/**
+dist/test/**
+dist/**/*.map
+tsconfig.json
+.gitignore
+*.vsix

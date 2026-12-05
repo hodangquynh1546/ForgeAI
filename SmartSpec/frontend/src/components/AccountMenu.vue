@@ -84,8 +84,11 @@ async function unlinkWorkhub() {
       <hr />
       <button role="menuitem" class="danger" @click="signOut"><span class="material-symbols-outlined">logout</span> Đăng xuất</button>
     </div>
-    <PersonalInfor v-if="showPersonal" :user="user" @close="showPersonal = false; load()" @avatar-updated="load" />
-    <ModelSelectionModal v-model="showModels" />
+    <!-- đưa ra <body>: header dùng backdrop-filter nên position: fixed bên trong bị neo theo header (hộp lệch, mất phần trên) -->
+    <Teleport to="body">
+      <PersonalInfor v-if="showPersonal" :user="user" @close="showPersonal = false; load()" @avatar-updated="load" />
+      <ModelSelectionModal v-model="showModels" />
+    </Teleport>
   </div>
 </template>
 

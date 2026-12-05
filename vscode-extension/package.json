@@ -2,7 +2,7 @@
   "name": "forgeai-agent",
   "displayName": "ForgeAI Agent",
   "description": "Chạy AI coding agent của ForgeAI trên máy lập trình viên: nhận task, sửa code, chạy test, mở PR. Mọi lệnh gọi Claude đi qua Cổng AI của ForgeAI.",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "publisher": "forgeai",
   "private": true,
   "license": "UNLICENSED",
@@ -24,35 +24,22 @@
       },
       {
         "command": "forgeai.runNext",
-        "title": "ForgeAI: Nhận task tiếp theo"
+        "title": "ForgeAI: Nhận task tiếp theo",
+        "icon": "$(play)"
+      },
+      {
+        "command": "forgeai.refresh",
+        "title": "ForgeAI: Làm mới",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "forgeai.openRun",
+        "title": "ForgeAI: Mở lượt chạy AI…",
+        "icon": "$(history)"
       },
       {
         "command": "forgeai.trialAgent",
         "title": "ForgeAI: Thử agent (spike)"
-      },
-      {
-        "command": "forgeai.myTasks.refresh",
-        "title": "Làm mới",
-        "category": "ForgeAI",
-        "icon": "$(refresh)"
-      },
-      {
-        "command": "forgeai.myTasks.open",
-        "title": "Mở trên web",
-        "category": "ForgeAI",
-        "icon": "$(link-external)"
-      },
-      {
-        "command": "forgeai.myTasks.setStatus",
-        "title": "Đổi trạng thái…",
-        "category": "ForgeAI",
-        "icon": "$(arrow-swap)"
-      },
-      {
-        "command": "forgeai.myTasks.runAi",
-        "title": "Giao cho AI…",
-        "category": "ForgeAI",
-        "icon": "$(sparkle)"
       }
     ],
     "configuration": {
@@ -124,55 +111,39 @@
       }
     },
     "views": {
-      "explorer": [
+      "forgeai": [
         {
-          "id": "forgeai.myTasks",
-          "name": "ForgeAI: Việc của tôi"
+          "type": "webview",
+          "id": "forgeai.sidebar",
+          "name": "Việc của tôi"
         }
       ]
     },
     "menus": {
       "view/title": [
         {
-          "command": "forgeai.myTasks.refresh",
-          "when": "view == forgeai.myTasks",
-          "group": "navigation"
+          "command": "forgeai.runNext",
+          "when": "view == forgeai.sidebar",
+          "group": "navigation@1"
+        },
+        {
+          "command": "forgeai.openRun",
+          "when": "view == forgeai.sidebar",
+          "group": "navigation@2"
+        },
+        {
+          "command": "forgeai.refresh",
+          "when": "view == forgeai.sidebar",
+          "group": "navigation@3"
         }
-      ],
-      "view/item/context": [
+      ]
+    },
+    "viewsContainers": {
+      "activitybar": [
         {
-          "command": "forgeai.myTasks.runAi",
-          "when": "view == forgeai.myTasks && viewItem == forgeai.task",
-          "group": "inline@1"
-        },
-        {
-          "command": "forgeai.myTasks.open",
-          "when": "view == forgeai.myTasks && viewItem == forgeai.task",
-          "group": "1_open@1"
-        },
-        {
-          "command": "forgeai.myTasks.setStatus",
-          "when": "view == forgeai.myTasks && viewItem == forgeai.task",
-          "group": "2_edit@1"
-        },
-        {
-          "command": "forgeai.myTasks.runAi",
-          "when": "view == forgeai.myTasks && viewItem == forgeai.task",
-          "group": "2_edit@2"
-        }
-      ],
-      "commandPalette": [
-        {
-          "command": "forgeai.myTasks.open",
-          "when": "false"
-        },
-        {
-          "command": "forgeai.myTasks.setStatus",
-          "when": "false"
-        },
-        {
-          "command": "forgeai.myTasks.runAi",
-          "when": "false"
+          "id": "forgeai",
+          "title": "ForgeAI",
+          "icon": "media/forgeai.svg"
         }
       ]
     }

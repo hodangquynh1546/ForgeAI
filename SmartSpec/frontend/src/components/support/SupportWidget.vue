@@ -149,7 +149,11 @@ function onMessage(p) {
   if (m.from === 'admin') {
     adminTyping.value = false
     if (support.open && support.tab === 'admin' && !document.hidden) markRead(true) // đang mở đúng tab: đọc luôn
-    else support.unread = p.unread ?? support.unread + 1
+    else {
+      support.unread = p.unread ?? support.unread + 1
+      const text = String(m.body || '').replace(/\s+/g, ' ').trim()
+      toast.info(`Quản trị viên: ${text.length > 120 ? text.slice(0, 120) + '…' : text}`, { onClick: () => openSupport('admin') })
+    }
   }
   if (!thread.value) loadThread()
   scrollDown()

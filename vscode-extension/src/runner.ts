@@ -1,6 +1,7 @@
 import { runAgent } from "./agent";
 import { runClaudeCli } from "./claudeCli";
 import { CoreClient, EventBuffer, RunContext } from "./core";
+import type { LiveEvent } from "./liveEvents";
 import * as fs from "fs";
 import { changedSince, commitAll, prepareWorktree, pushBranch, remoteFor, removeWorktree, worktreePath } from "./git";
 import { buildPrompt, commitMessage, extractQuestion, SYSTEM_APPEND } from "./prompt";
@@ -26,6 +27,10 @@ export interface RunnerDeps {
   testCommand?: string | null;
   author: { name: string; email: string };
   log: (line: string) => void;
+  /** sự kiện trực tiếp cho khung theo dõi (không gửi lên Lõi) */
+  onEvent?: (e: LiveEvent) => void;
+  /** dừng từ giao diện (nút Dừng): huỷ ngay trên máy, không chờ nhịp tim */
+  signal?: AbortSignal;
 }
 
 /** Chạy tiếp phiên cũ sau khi người giao trả lời: chỉ cần gửi câu trả lời. */
@@ -46,7 +51,11 @@ export async function pushAndOpenPr(core: CoreClient, ctx: RunContext, worktree:
 export async function executeRun(ctx: RunContext, d: RunnerDeps): Promise<"done" | "question" | "error" | "cancelled" | "released"> {
   const id = ctx.run.id;
   const events = new EventBuffer((batch) => d.core.events(id, batch));
-  const say = (type: string, message: string, data?: unknown) => { d.log(message); events.push(type, message, data); };
+  const say = (type: string, message: string, data?: unknown) => {
+    d.log(message);
+    events.push(type, message, data);
+    if (type !== "log") d.onEvent?.({ kind: "log", at: Date.now(), level: type, text: message });
+  };
 
   const remote = await remoteFor(d.workspaceRoot, ctx.run.repo.full_name);
   if (!remote) {
@@ -67,6 +76,9 @@ export async function executeRun(ctx: RunContext, d: RunnerDeps): Promise<"done"
 
   const abort = new AbortController();
   let cancelled = false;
+  const stop = () => { cancelled = true; abort.abort(); };
+  if (d.signal?.aborted) stop();
+  d.signal?.addEventListener("abort", stop, { once: true });
   let finished = false;
   const beat = setInterval(() => {
     d.core.heartbeat(id).then((s) => {
@@ -87,13 +99,14 @@ export async function executeRun(ctx: RunContext, d: RunnerDeps): Promise<"done"
       onSession: (sessionId: string) => { if (!started) { started = true; void d.core.start(id, sessionId); } },
       onLog: (l: string) => say("log", l),
       onDenied: (tool: string, reason: string) => events.push("denied", `${tool}: ${reason}`),
+      onEvent: d.onEvent,
     };
     if (local) say("info", "Chạy bằng Claude Code trên máy này (tài khoản Claude của bạn, không tính vào hạn mức ForgeAI)");
     const result = local
       ? await runClaudeCli({ ...common, bin: d.claudeBin })
       : await runAgent({ ...common, gateway: { baseUrl: d.gatewayBaseUrl, token: token! } });
     if (!started) await d.core.start(id, result.sessionId);
-    if (cancelled) { say("warning", "Đã huỷ từ ForgeAI"); return "cancelled"; }
+    if (cancelled) { say("warning", d.signal?.aborted ? "Đã dừng từ VS Code" : "Đã huỷ từ ForgeAI"); return "cancelled"; }
     if (abort.signal.aborted) throw new Error(`Quá thời gian ${ctx.limits.timeoutMin} phút`);
 
     const question = extractQuestion(result.text);
@@ -121,7 +134,7 @@ export async function executeRun(ctx: RunContext, d: RunnerDeps): Promise<"done"
     await events.flush();
     await d.core.finish(id, { summary: result.text, filesChanged: files, tests, turns: result.turns, commitSha: commit.sha, sessionId: result.sessionId });
     finished = true;
-    await pushAndOpenPr(d.core, ctx, worktree, d.log);
+    await pushAndOpenPr(d.core, ctx, worktree, (l) => { d.log(l); d.onEvent?.({ kind: "log", at: Date.now(), level: "pr", text: l }); });
     await removeWorktree(d.workspaceRoot, worktree);
     return "done";
   } catch (e) {
@@ -132,6 +145,7 @@ export async function executeRun(ctx: RunContext, d: RunnerDeps): Promise<"done"
   } finally {
     clearInterval(beat);
     clearTimeout(timeout);
+    d.signal?.removeEventListener("abort", stop);
     await events.flush();
     // giữ worktree khi cần người xem lại (lỗi/hỏi); xong thì dọn sau khi đã đẩy nhánh (sprint 12)
     if (cancelled) await removeWorktree(d.workspaceRoot, worktree);

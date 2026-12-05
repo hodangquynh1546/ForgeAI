@@ -1,3 +1,4 @@
+import { LiveEvent, toolEvent, toolResultEvent } from "./liveEvents";
 import { toolDecision } from "./policy";
 
 /**
@@ -21,6 +22,8 @@ export interface AgentRunOptions {
   /** phiên Agent SDK để chạy tiếp (sau khi người dùng trả lời câu hỏi) */
   resume?: string;
   onSession?: (sessionId: string) => void;
+  /** sự kiện có cấu trúc cho khung theo dõi trực tiếp (công cụ, diff, kết quả) */
+  onEvent?: (e: LiveEvent) => void;
 }
 
 export interface AgentRunResult {
@@ -73,6 +76,7 @@ export async function runAgent(o: AgentRunOptions): Promise<AgentRunResult> {
         if (d.allow) return { behavior: "allow", updatedInput: input };
         denied.push({ tool, reason: d.reason });
         o.onDenied?.(tool, d.reason);
+        o.onEvent?.({ kind: "denied", at: Date.now(), tool, reason: d.reason });
         log(`⛔ ${tool}: ${d.reason}`);
         return { behavior: "deny", message: d.reason };
       },
@@ -91,22 +95,26 @@ export const emptyResult = (denied: AgentRunResult["denied"] = []): AgentRunResu
  * Một message của agent (Agent SDK hoặc `claude -p --output-format stream-json`: cùng định dạng) → log + kết quả.
  * Hàm thuần trừ các callback log/onSession (có test).
  */
-export function consumeMessage(m: any, result: AgentRunResult, o: Pick<AgentRunOptions, "onLog" | "onSession" | "model">): void {
+export function consumeMessage(m: any, result: AgentRunResult, o: Partial<Pick<AgentRunOptions, "onLog" | "onSession" | "model" | "onEvent" | "cwd">>): void {
   const log = o.onLog ?? (() => undefined);
+  const emit = o.onEvent ?? (() => undefined);
   if (m.type === "system" && m.subtype === "init") {
     result.sessionId = m.session_id ?? null;
     if (result.sessionId) o.onSession?.(result.sessionId);
     log(`▶ phiên ${result.sessionId} · model ${m.model ?? o.model ?? "?"}`);
+    emit({ kind: "session", at: Date.now(), sessionId: result.sessionId, model: m.model ?? o.model ?? null });
   } else if (m.type === "assistant") {
     for (const block of m.message?.content ?? []) {
-      if (block.type === "text" && block.text?.trim()) log(block.text.trim());
-      if (block.type === "tool_use") log(`🔧 ${block.name} ${summarize(block.input)}`);
+      if (block.type === "text" && block.text?.trim()) { log(block.text.trim()); emit({ kind: "text", at: Date.now(), text: block.text.trim() }); }
+      if (block.type === "tool_use") { log(`🔧 ${block.name} ${summarize(block.input)}`); emit(toolEvent(block, o.cwd)); }
     }
-    if (m.error) log(`⚠ ${m.error}`);
+    if (m.error) { log(`⚠ ${m.error}`); emit({ kind: "log", at: Date.now(), level: "warning", text: String(m.error) }); }
   } else if (m.type === "user") {
-    // CLI: công cụ bị từ chối hiện thành tool_result lỗi kèm lý do
     for (const block of m.message?.content ?? []) {
-      if (block.type === "tool_result" && block.is_error && /permission|not allowed|denied|quyền/i.test(String(block.content ?? ""))) {
+      if (block.type !== "tool_result") continue;
+      emit(toolResultEvent(block));
+      // CLI: công cụ bị từ chối hiện thành tool_result lỗi kèm lý do
+      if (block.is_error && /permission|not allowed|denied|quyền/i.test(String(block.content ?? ""))) {
         log(`⛔ ${String(typeof block.content === "string" ? block.content : JSON.stringify(block.content)).slice(0, 200)}`);
       }
     }
@@ -121,6 +129,7 @@ export function consumeMessage(m: any, result: AgentRunResult, o: Pick<AgentRunO
       input: m.usage?.input_tokens ?? 0, output: m.usage?.output_tokens ?? 0,
       cacheRead: m.usage?.cache_read_input_tokens ?? 0, cacheWrite: m.usage?.cache_creation_input_tokens ?? 0,
     };
+    emit({ kind: "result", at: Date.now(), ok: result.ok, subtype: result.subtype, turns: result.turns, costUsd: result.costUsd });
   }
 }
 

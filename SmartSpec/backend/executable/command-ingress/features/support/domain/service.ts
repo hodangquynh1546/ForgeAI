@@ -182,8 +182,10 @@ export async function replyAsAdmin(threadId: string, adminId: string, body: unkn
 }
 
 async function notifyUser(userId: string, adminId: string, text: string) {
-  await Notification.create({ recipient_id: userId, sender_id: adminId, type: "SUPPORT", title: "Quản trị viên đã trả lời", message: preview(text), link: "?support=admin" });
-  void emit(`user_${userId}`, "notification", { type: "SUPPORT" });
+  const title = "Quản trị viên đã trả lời";
+  await Notification.create({ recipient_id: userId, sender_id: adminId, type: "SUPPORT", title, message: preview(text), link: "?support=admin" });
+  // giao diện hiện toast bằng title/message của sự kiện (thiếu thì ra "undefined")
+  void emit(`user_${userId}`, "notification", { type: "SUPPORT", title, message: preview(text) });
   if (await isOnline(userId)) return;
   const user: any = await User.findById(userId).select("email name setting").lean();
   if (!user?.email || !wantsEmail(user, "support")) return;

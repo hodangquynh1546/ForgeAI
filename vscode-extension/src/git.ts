@@ -93,3 +93,19 @@ export async function pushBranch(dir: string, pushUrl: string, branch: string, t
   }
   return git(dir, ["rev-parse", "HEAD"]);
 }
+
+/**
+ * Diff của nhánh lượt chạy so với nhánh gốc, đọc trong kho đang mở (khung theo dõi → "Xem thay đổi"). Lấy nhánh từ
+ * remote nếu máy chưa có (lượt chạy ở máy khác); chỉ nhận tên nhánh/tệp an toàn để không thành tham số git.
+ */
+export async function branchDiff(root: string, remote: string, base: string, branch: string, file?: string): Promise<string> {
+  const safe = (s: string) => /^[A-Za-z0-9._/-]+$/.test(s) && !s.startsWith("-") && !s.includes("..");
+  if (!safe(base) || !safe(branch) || (file && (file.startsWith("-") || file.includes("\0")))) throw new Error("Tên nhánh/tệp không hợp lệ");
+  await git(root, ["fetch", remote, base], 300_000).catch(() => undefined);
+  await git(root, ["fetch", remote, `${branch}:refs/remotes/${remote}/${branch}`], 300_000).catch(() => undefined);
+  const head = (await git(root, ["rev-parse", "--verify", "--quiet", `refs/remotes/${remote}/${branch}`]).catch(() => ""))
+    ? `${remote}/${branch}`
+    : (await git(root, ["rev-parse", "--verify", "--quiet", `refs/heads/${branch}`]).catch(() => "")) ? branch : null;
+  if (!head) throw new Error(`Chưa có nhánh ${branch} (agent chưa đẩy nhánh lên)`);
+  return git(root, ["diff", "--stat", "--patch", `${remote}/${base}...${head}`, ...(file ? ["--", file] : [])]);
+}

@@ -76,20 +76,18 @@
             <div class="form-group">
               <label for="gender">Giới tính</label>
               <select id="gender" class="form-control" v-model="localUser.gender">
+                <option value="">Chưa chọn</option>
                 <option value="male">Nam</option>
                 <option value="female">Nữ</option>
                 <option value="other">Khác</option>
               </select>
             </div>
             <div class="form-group">
-              <label for="status">Trạng thái</label>
-              <input
-                id="status"
-                type="text"
-                class="form-control"
-                v-model="localUser.status"
-                readonly
-              />
+              <span class="label-like">Trạng thái</span>
+              <span class="status-value">
+                <i class="status-dot" :class="{ off: localUser.status === 'INACTIVE' }" aria-hidden="true"></i>
+                {{ localUser.status === 'INACTIVE' ? 'Đã khoá' : 'Đang hoạt động' }}
+              </span>
             </div>
           </div>
         </div>
@@ -367,7 +365,7 @@ export default {
         this.localUser = {
           name: user.name || '',
           email: user.email || '',
-          gender: user.gender || 'female',
+          gender: (user.gender || '').toLowerCase(),
           status: user.status || 'ACTIVE',
           avatar_url: user.avatar_url || '',
           dob: dobObject,
@@ -495,7 +493,7 @@ export default {
           email: this.localUser.email,
           name: this.localUser.name,
           dob: this.localUser.dob.year ? this.localUser.dob : null,
-          gender: this.localUser.gender?.toLowerCase(),
+          gender: this.localUser.gender ? this.localUser.gender.toLowerCase() : undefined, // chưa chọn thì không ghi
           status: this.localUser.status?.toUpperCase(),
           // KHÔNG gửi avatar_url ở đây vì đã upload riêng
         }
@@ -1007,11 +1005,20 @@ export default {
 .modal-header h2 { font-size: 1.05rem !important; }
 .avatar-img, .avatar-circle.large { width: 72px !important; height: 72px !important; font-size: 28px !important; border-width: 2px !important; }
 .profile-header { gap: 14px !important; }
-.profile-page label { font-size: 12px !important; }
+.profile-page label, .profile-page .label-like { font-size: 12px !important; font-weight: 500; color: var(--text-secondary); }
 .form-control { padding: 7px 10px !important; font-size: 13px !important; }
 .security-section h3 { font-size: 0.95rem !important; }
 .security-item h4 { font-size: 13px !important; }
 .security-item p { font-size: 12px !important; }
 .security-item { padding: 8px 0 !important; }
 .form-actions { margin-top: 12px !important; }
+/* .modal-header / .form-group toàn cục (ProjectSharingModal…) chen padding/margin vào: tiêu đề thụt, các hàng giãn xa */
+.modal-header { padding: 0 0 12px !important; margin-bottom: 18px !important; }
+.form-group { margin: 0 !important; gap: 4px; }
+.form-control { height: 36px !important; box-sizing: border-box; line-height: 20px; }
+/* màn hình thấp: cuộn trong hộp thay vì cắt mất phần dưới */
+.modal-content { overflow-y: auto !important; max-height: calc(100vh - 32px) !important; }
+.status-value { display: flex; align-items: center; gap: 6px; height: 36px; font-size: 13px; color: var(--text); }
+.status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--success); }
+.status-dot.off { background: var(--muted); }
 </style>

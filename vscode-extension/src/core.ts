@@ -24,6 +24,33 @@ export interface MyTask {
 }
 export interface MyProjectTasks { projectId: string; projectName: string; projectKey: string | null; tasks: MyTask[] }
 
+export interface UserRef { id: string; name: string; avatarUrl: string | null }
+/** Lượt chạy AI như Lõi trả (`view()` ở ai_runs); `events` chỉ có ở chi tiết. */
+export interface RunView {
+  id: string; projectId: string; status: string; attempt: number; branch: string; instructions: string;
+  task: { work_issue_id: string; key: string | null; title: string };
+  repo: { full_name: string; base_branch: string };
+  pr: { number: number | null; url: string | null; state?: string | null; review_state?: string | null } | null;
+  ci: { status: string | null; conclusion: string | null; url: string | null } | null;
+  result: { summary: string | null; files_changed: string[]; tests: any; turns: number; cost_usd: number; tokens: number } | null;
+  question: string | null; error: string | null; budgetUsd: number | null;
+  events?: Array<{ at: string; type: string; message: string; data?: any }>;
+  createdAt: string; updatedAt: string; startedAt: string | null; finishedAt: string | null;
+}
+/** Chi tiết task cho khung ForgeAI (`GET /my-tasks/:id?projectId=`). */
+export interface TaskDetail {
+  id: string; key: string; title: string; type: string; status: string; priority: string; dueDate: string | null; storyPoints: number | null;
+  blocked: boolean; blockedReason: string | null; labels: string[]; sprint: string | null; description: string; acceptanceCriteria: string;
+  reporter: UserRef | null; assignee: UserRef | null; parent: { key: string; title: string } | null;
+  children: Array<{ id: string; key: string; title: string; status: string }>; checklist: Array<{ text: string; done: boolean }>;
+  spec: { usecaseId: string; version: string | null } | null; usecaseName: string | null;
+  requirementChange: { fromVersion: string | null; toVersion: string | null; removed: boolean; diff: string } | null;
+  canEdit: boolean; canComment: boolean;
+  comments: Array<{ id: string; author: UserRef | null; body: string; at: string | null; edited: boolean }>;
+  webUrl: string; projectId: string; runs: RunView[];
+}
+export type RunAction = "cancel" | "answer" | "retry" | "follow-up";
+
 export class CoreClient {
   constructor(private base: () => string, private token: () => Promise<string | null>, private fetchImpl: typeof fetch = fetch) {}
 
@@ -51,9 +78,16 @@ export class CoreClient {
   gitToken(id: string) { return this.call<{ token: string; expiresAt: string; pushUrl: string; branch: string }>("POST", `/runs/${id}/git-token`); }
   myTasks() { return this.call<MyProjectTasks[]>("GET", "/my-tasks"); }
   setTaskStatus(issueId: string, status: string) { return this.call("PUT", `/my-tasks/${encodeURIComponent(issueId)}/status`, { status }); }
-  runTask(issueId: string, projectId: string, instructions?: string) {
-    return this.call<{ id: string; status: string }>("POST", `/my-tasks/${encodeURIComponent(issueId)}/run`, { projectId, instructions });
+  runTask(issueId: string, projectId: string, instructions?: string, budgetUsd?: number | null) {
+    return this.call<RunView>("POST", `/my-tasks/${encodeURIComponent(issueId)}/run`, { projectId, instructions, budgetUsd: budgetUsd ?? undefined });
   }
+  taskDetail(issueId: string, projectId: string) {
+    return this.call<TaskDetail>("GET", `/my-tasks/${encodeURIComponent(issueId)}?projectId=${encodeURIComponent(projectId)}`);
+  }
+  addComment(issueId: string, projectId: string, body: string) { return this.call("POST", `/my-tasks/${encodeURIComponent(issueId)}/comments`, { projectId, body }); }
+  myRuns(limit = 20) { return this.call<RunView[]>("GET", `/my-runs?limit=${limit}`); }
+  run(runId: string) { return this.call<RunView>("GET", `/my-runs/${encodeURIComponent(runId)}`); }
+  runAction(runId: string, action: RunAction, text?: string) { return this.call<RunView>("POST", `/my-runs/${encodeURIComponent(runId)}/${action}`, { text }); }
   pushed(id: string, headSha: string | null) { return this.call<{ pr: { number: number; url: string } }>("POST", `/runs/${id}/pushed`, { headSha }); }
 }
 

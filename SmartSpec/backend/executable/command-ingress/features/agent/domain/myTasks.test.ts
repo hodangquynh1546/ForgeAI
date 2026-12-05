@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@jest/globals";
-import { toMyTasks } from "./myTasks";
+import { toMyTasks, toTaskDetail } from "./myTasks";
 
 const issue = (over: any) => ({ id: "i", key: "K-1", title: "t", type: "TASK", status: "TO_DO", priority: "MEDIUM", ...over });
 
@@ -23,5 +23,26 @@ describe("toMyTasks", () => {
     expect(r.requirementChanged).toBe(true);
     const [done] = toMyTasks([issue({ sprint: { name: "S0", status: "COMPLETED" } })], "w", "p");
     expect(done.sprint).toBeNull();
+  });
+});
+
+describe("toTaskDetail", () => {
+  it("gom chi tiết, việc con, checklist, bình luận và quyền", () => {
+    const d = toTaskDetail({
+      issue: { id: "i1", key: "K-1", title: "Đăng nhập", type: "STORY", status: "TO_DO", priority: "HIGH", description: "mô tả", acceptanceCriteria: "AC",
+        assignee: { id: "u1", fullName: "An" }, labels: ["web"], sprint: { name: "S2", status: "ACTIVE" },
+        spec: { usecaseId: "L1", specVersion: "1.0", change: { fromVersion: "1.0", toVersion: "1.1", removed: false, diff: "+a" } } },
+      children: [{ id: "c1", key: "K-2", title: "con", status: "DONE" }],
+      checklist: [{ text: "x", done: true }],
+      permissions: ["VIEW", "COMMENT"],
+    }, [{ id: "m1", author: { id: "u2", fullName: "Bình" }, body: "ok", createdAt: "t1", updatedAt: "t2" }], "http://web", "p1");
+    expect(d.webUrl).toBe("http://web/project/p1/work/issues/i1");
+    expect(d.assignee?.name).toBe("An");
+    expect(d.children[0].key).toBe("K-2");
+    expect(d.spec).toEqual({ usecaseId: "L1", version: "1.0" });
+    expect(d.requirementChange?.toVersion).toBe("1.1");
+    expect(d.canEdit).toBe(false);
+    expect(d.canComment).toBe(true);
+    expect(d.comments[0]).toMatchObject({ body: "ok", edited: true });
   });
 });
